@@ -60,7 +60,7 @@ export function NotificationsScreen() {
           <EmptyState
             icon={BellOff}
             title="No notifications"
-            body="Updates from OnusFit, achievements and reports will show up here."
+            body="Updates from FitOnus, achievements and reports will show up here."
             actionLabel="Notification settings"
             onAction={() => navigate('notificationPreferences')}
           />

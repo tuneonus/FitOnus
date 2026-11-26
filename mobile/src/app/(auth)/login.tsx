@@ -61,7 +61,7 @@ export default function LoginScreen() {
             <Logo size={64} />
           </View>
           <Text variant="displaySmall" style={styles.title}>Welcome Back</Text>
-          <Text variant="bodyLarge" color="textSecondary">Sign in to continue to OnusFit</Text>
+          <Text variant="bodyLarge" color="textSecondary">Sign in to continue to FitOnus</Text>
         </View>
 
         {globalError && (

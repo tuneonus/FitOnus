@@ -166,12 +166,12 @@ export function SettingsScreen() {
         </View>
 
         <Text style={[styles.footerText, { color: colors.muted }]}>
-          OnusFit 1.0 · Own Your Fitness · by TuneOnus
+          FitOnus 1.0 · Own Your Fitness · by TuneOnus
         </Text>
 
       <ConfirmDialog
         open={confirmLogout}
-        title="Log out of OnusFit?"
+        title="Log out of FitOnus?"
         message="Your data stays in your account. You’ll need to log in again to see it on this device."
         confirmLabel="Log out"
         destructive

@@ -87,7 +87,7 @@ function AppleWatchScreenContent() {
         <StatusBanner
           tone="warning"
           title="Apple Health is disconnected"
-          body="Watch data reaches OnusFit through Apple Health."
+          body="Watch data reaches FitOnus through Apple Health."
           actionLabel="Fix"
           onAction={() => navigate('healthIntegration')}
         />
@@ -168,7 +168,7 @@ function AppleWatchScreenContent() {
         </View>
         <View style={styles.futureList}>
           <Text style={[styles.futureItem, { color: colors.muted }]}>
-            • OnusFit watch app with live set logging
+            • FitOnus watch app with live set logging
           </Text>
           <Text style={[styles.futureItem, { color: colors.muted }]}>
             • Wear OS companion via Health Connect
@@ -191,7 +191,7 @@ function AppleWatchScreenContent() {
           variant="ghost"
           onPress={() => {
             setWatchConnected(false);
-            showToast({ message: 'Apple Watch removed from OnusFit' });
+            showToast({ message: 'Apple Watch removed from FitOnus' });
           }}
         >
           Stop using this watch

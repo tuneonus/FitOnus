@@ -2,7 +2,7 @@ import { images } from '@/shared/constants/images';
 import { SEED_UUID_TO_SLUG } from '../data/workoutsMock';
 
 /**
- * OnusFit Exercise Asset Standardization Specification.
+ * FitOnus Exercise Asset Standardization Specification.
  *
  * Defines canonical dimensions, formats, and content rules for workout infographics.
  */
@@ -29,7 +29,7 @@ export const EXERCISE_ASSET_STANDARD = {
     {
       width: 1080,
       height: 1350,
-      aspectRatio: 1080 / 1350, // 4:5 portrait (0.8) - OnusFit workout infographic
+      aspectRatio: 1080 / 1350, // 4:5 portrait (0.8) - FitOnus workout infographic
       format: 'image/webp' as const,
     },
   ],
@@ -45,12 +45,12 @@ export const EXERCISE_ASSET_STANDARD = {
     labels: 'Bottom horizontal primary and secondary muscle tags',
     prohibited:
       'No sets, reps, rest, difficulty badges, or How-to instructions embedded inside image assets',
-    required: 'Legible exercise name, anatomical muscle highlighting, and OnusFit brand identity',
+    required: 'Legible exercise name, anatomical muscle highlighting, and FitOnus brand identity',
   },
 } as const;
 
 /**
- * 4:5 portrait (1080 x 1350) OnusFit workout infographic.
+ * 4:5 portrait (1080 x 1350) FitOnus workout infographic.
  *
  * This is only the placeholder ratio used until an image's real size is known. What is
  * actually displayed always follows the image's own width and height, so any ratio

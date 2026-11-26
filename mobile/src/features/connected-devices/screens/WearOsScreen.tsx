@@ -58,7 +58,7 @@ function WearOsScreenContent() {
 
         <Text style={[styles.cardDescription, { color: colors.ink }]}>
           Wear OS and Health Connect syncing are planned. This build shows fitness data you log
-          directly in OnusFit.
+          directly in FitOnus.
         </Text>
 
         <Button variant="secondary" fullWidth onPress={() => navigate('healthIntegration')}>

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEGAL_URLS } from '../src/shared/constants/legalUrls';
 
-describe('OnusFit legal URL constants', () => {
+describe('FitOnus legal URL constants', () => {
   it('every URL starts with https://', () => {
     for (const [key, url] of Object.entries(LEGAL_URLS)) {
       assert.ok(

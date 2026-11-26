@@ -1,4 +1,4 @@
-/** Official TuneOnus web URLs for OnusFit legal and support pages. */
+/** Official TuneOnus web URLs for FitOnus legal and support pages. */
 export const LEGAL_URLS = {
   privacy: 'https://www.tuneonus.com/privacy/onusfit',
   terms: 'https://www.tuneonus.com/onusfit/terms',

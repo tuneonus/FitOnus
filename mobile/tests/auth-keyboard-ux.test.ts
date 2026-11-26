@@ -183,7 +183,7 @@ describe('FitOnus Auth Keyboard UX Integration', () => {
       const html = renderToStaticMarkup(loginElement);
 
       assert.match(html, /Welcome Back/);
-      assert.match(html, /Sign in to continue to OnusFit/);
+      assert.match(html, /Sign in to continue to FitOnus/);
       assert.match(html, /Email/);
       assert.match(html, /Password/);
       assert.match(html, /Forgot Password\?/);

@@ -22,7 +22,7 @@ export interface PermissionPromptCopy {
 }
 
 export const PERMISSION_PROMPT_COPY: PermissionPromptCopy = {
-  title: 'Stay on track with OnusFit',
+  title: 'Stay on track with FitOnus',
   message:
     'Allow notifications to get workout and hydration reminders and updates from your coach. You can change this any time in Settings.',
   confirmLabel: 'Allow notifications',

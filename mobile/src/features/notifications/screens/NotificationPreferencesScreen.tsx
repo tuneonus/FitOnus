@@ -345,8 +345,8 @@ export function NotificationPreferencesScreen() {
         })}
       </View>
 
-      {/* Updates sent by OnusFit (push + inbox). Each choice is saved to the server. */}
-      <Text style={[styles.sectionHeading, { color: colors.muted }]}>Updates from OnusFit</Text>
+      {/* Updates sent by FitOnus (push + inbox). Each choice is saved to the server. */}
+      <Text style={[styles.sectionHeading, { color: colors.muted }]}>Updates from FitOnus</Text>
       <View
         style={[
           styles.listCard,

@@ -13,7 +13,7 @@ try {
   } catch {
     pushUpWebp = e3;
   }
-  // Approved OnusFit app icon — the same artwork shipped as the launcher icon.
+  // Approved FitOnus app icon — the same artwork shipped as the launcher icon.
   brandIcon = require('../../../assets/images/icon.png');
 } catch {
   d6 = { uri: 'asset://d6' };

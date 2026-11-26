@@ -1,7 +1,7 @@
 import { premium } from './premium';
 
 /**
- * OnusFit motion language: the one place durations, curves, springs and distances are decided.
+ * FitOnus motion language: the one place durations, curves, springs and distances are decided.
  *
  * Where the numbers come from (none are invented here):
  * - `press` and `settle` are `premium.motion`, which ActionButton already uses.
