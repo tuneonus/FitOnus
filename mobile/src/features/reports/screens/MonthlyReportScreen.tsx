@@ -38,7 +38,7 @@ export function MonthlyReportScreen() {
       tintColor={colors.accentStrong}
     />
   );
-  const { navigate } = useNavigation();
+  const { navigate, switchTab } = useNavigation();
 
   if (!monthlyReport || !hasReportRecords(monthlyReport)) {
     return (
@@ -52,7 +52,7 @@ export function MonthlyReportScreen() {
           title="No monthly report"
           body="Log workouts and nutrition consistently to generate your monthly report."
           actionLabel="Go to Workouts"
-          onAction={() => navigate('workouts')}
+          onAction={() => switchTab('train')}
         />
       </Screen>
     );

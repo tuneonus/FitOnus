@@ -146,12 +146,13 @@ describe('Navigation, Gestures & Motion Thresholds', () => {
   });
 
   describe('6. Navigation Architecture & Tab State Contracts', () => {
-    it('verifies all 5 tabs have defined root routes', () => {
-      const expectedTabs: TabKey[] = ['home', 'activity', 'coach', 'progress', 'profile'];
+    it('verifies every tab stack (5 bar tabs plus the Progress stack) has a defined root route', () => {
+      const expectedTabs: TabKey[] = ['home', 'activity', 'train', 'coach', 'progress', 'profile'];
       for (const tab of expectedTabs) {
         assert.ok(tabRoots[tab], `Missing tab root for ${tab}`);
         assert.strictEqual(tabForRoute(tabRoots[tab]), tab);
       }
+      assert.strictEqual(tabRoots.train, 'workouts');
     });
 
     it('simulates tab state preservation across switches', () => {

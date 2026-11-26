@@ -19,7 +19,7 @@ import { historyForPresentation } from '../utils/premium-workout';
 
 export function WorkoutHistoryScreen() {
   const { colors } = useTheme();
-  const { navigate } = useNavigation();
+  const { navigate, switchTab } = useNavigation();
   const saved = useWorkoutStore((state) => state.history);
   const query = useQuery({
     queryKey: ['dashboard', 'premium-workout-history'],
@@ -103,7 +103,7 @@ export function WorkoutHistoryScreen() {
                 title="Your first session starts a story"
                 body="Completed and saved workouts will appear here."
                 actionLabel="Choose a workout"
-                onAction={() => navigate('workouts')}
+                onAction={() => switchTab('train')}
               />
             ) : null}
           </>

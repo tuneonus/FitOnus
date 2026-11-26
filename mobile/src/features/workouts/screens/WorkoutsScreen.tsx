@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
-import { CardSheen, GlassGradient, GlassHeader, PillGradient } from '@/shared/components/glass';
+import { CardSheen, GlassGradient, GlassHeader, PillGradient, tabBarClearance } from '@/shared/components/glass';
 import { TrainingPlanCard } from '../components/TrainingPlanCard';
 import { useWorkoutStore } from '../store/workoutStore';
 import { useTrainingStyles } from './training.styles';
@@ -119,7 +119,7 @@ export function WorkoutsScreen() {
       <StatusBar barStyle={p.statusBar} />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[s.content, { paddingBottom: Math.max(insets.bottom + 20, 36) }]}
+        contentContainerStyle={[s.content, { paddingBottom: tabBarClearance(insets.bottom) }]}
       >
         <GlassHeader
           title="Training"

@@ -15,7 +15,7 @@ type Props = {
 
 /** Workouts, Recovery, Sleep and Weight & Body entry cards. */
 export function ActivityLinks({ workoutLine, recovery, sleep, weight }: Props) {
-  const { navigate } = useNavigation();
+  const { navigate, switchTab } = useNavigation();
   const { s, u, g: p } = useActivityStyles();
   const chevron = <ChevronRight size={u(14)} color={p.ink} strokeWidth={2.2} style={s.chevronCenter} />;
   const halfChevron = (
@@ -29,7 +29,7 @@ export function ActivityLinks({ workoutLine, recovery, sleep, weight }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Workouts. ${workoutLine}`}
-        onPress={() => navigate('workouts')}
+        onPress={() => switchTab('train')}
         style={({ pressed }) => [s.workoutsCard, pressed && s.pressed]}
       >
         <CardSheen />

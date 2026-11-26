@@ -27,7 +27,7 @@ export function WeeklyReportScreen() {
       tintColor={colors.accentStrong}
     />
   );
-  const { navigate } = useNavigation();
+  const { navigate, switchTab } = useNavigation();
   const [accepted, setAccepted] = useState<string[]>([]);
 
   if (!r || !hasReportRecords(r)) {
@@ -42,7 +42,7 @@ export function WeeklyReportScreen() {
           title="No weekly report"
           body="Log workouts and nutrition consistently to generate your weekly report."
           actionLabel="Go to Workouts"
-          onAction={() => navigate('workouts')}
+          onAction={() => switchTab('train')}
         />
       </Screen>
     );

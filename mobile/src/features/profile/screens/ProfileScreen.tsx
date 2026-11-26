@@ -14,6 +14,7 @@ import {
   Scale,
   Settings,
   Target,
+  TrendingUp,
   Trophy,
   User,
   Utensils,
@@ -121,6 +122,15 @@ export function ProfileScreen() {
       title: 'Nutrition Preferences',
       subtitle: `${setup.diet[0]?.toUpperCase() ?? ''}${setup.diet.slice(1)} · ${setup.cuisines.join(', ') || 'Any cuisine'}`,
       onPress: () => navigate('nutritionPreferences'),
+    },
+    {
+      key: 'progress',
+      icon: TrendingUp,
+      color: pal.amber,
+      tint: '#4A2E12',
+      title: 'Progress',
+      subtitle: 'Trends, goals and AI reports',
+      onPress: () => navigate('progress'),
     },
     {
       key: 'goals',

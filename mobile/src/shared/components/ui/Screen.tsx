@@ -63,7 +63,7 @@ export function Screen({
   const { canGoBack, goBack, isTabRoot, route } = useNavigation();
 
   const isHero = tone === 'hero';
-  const isTabScreen = ['home', 'activity', 'coach', 'progress', 'profile'].includes(route?.name);
+  const isTabScreen = ['home', 'activity', 'workouts', 'coach', 'progress', 'profile'].includes(route?.name);
   const hasBottomNav = isTabRoot || isTabScreen;
   const backVisible = showBack ?? (canGoBack && !isTabRoot && !isTabScreen);
 

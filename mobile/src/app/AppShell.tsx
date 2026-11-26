@@ -259,7 +259,7 @@ export function AppShell() {
 
   const isHero = heroStatusRoutes.includes(route.name);
   const isTabScreen =
-    isTabRoot || ['home', 'activity', 'coach', 'progress', 'profile'].includes(route.name);
+    isTabRoot || ['home', 'activity', 'workouts', 'coach', 'progress', 'profile'].includes(route.name);
   const showBottomNav = isTabScreen && !isKeyboardVisible;
 
   // Smooth BottomNav transitions on keyboard open/close or route change

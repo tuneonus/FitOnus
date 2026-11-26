@@ -7,7 +7,7 @@ import { GlassGradient } from '@/shared/components/glass';
 
 /** Four tinted glass tiles: meal (orange), water (blue), workout (green), weight (purple). */
 export function QuickActions({ onLogMeal, onLogWater }: { onLogMeal: () => void; onLogWater: () => void }) {
-  const { navigate } = useNavigation();
+  const { navigate, switchTab } = useNavigation();
   const { s: styles, u, g } = useHomeStyles();
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 360 || fontScale > 1.25;
@@ -32,7 +32,7 @@ export function QuickActions({ onLogMeal, onLogWater }: { onLogMeal: () => void;
       icon: <Dumbbell size={u(18)} color={g.green} strokeWidth={2.4} />,
       border: 'rgba(60, 190, 120, 0.4)',
       stops: [[0, '#173A33', 1], [1, '#13282A', 1]] as const,
-      onPress: () => navigate('workouts'),
+      onPress: () => switchTab('train'),
     },
     {
       label: 'Log Weight',
