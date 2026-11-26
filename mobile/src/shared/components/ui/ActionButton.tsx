@@ -14,6 +14,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { useGlass } from '@/shared/theme/use-glass';
+import { PillGradient } from '@/shared/components/glass/artwork';
 import { useTheme } from '@/hooks/use-theme';
 import { premium } from '@/shared/theme/premium';
 
@@ -42,13 +44,14 @@ export function ActionButton({
   style,
 }: Props) {
   const { colors } = useTheme();
+  const g = useGlass();
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const ink =
     variant === 'primary' ? colors.accentInk : variant === 'inverse' ? colors.heroInk : colors.ink;
   const background =
-    variant === 'primary' ? colors.accent : variant === 'inverse' ? colors.hero : colors.surface2;
+    variant === 'primary' ? colors.accent : variant === 'inverse' ? colors.hero : g.field(0.85);
   const unavailable = disabled || loading;
 
   return (
@@ -74,6 +77,7 @@ export function ActionButton({
         style,
       ]}
     >
+      {variant === 'primary' ? <PillGradient from={g.amberLight} to={g.orange} /> : null}
       {loading ? (
         <ActivityIndicator size="small" color={ink} />
       ) : Icon ? (
@@ -89,7 +93,9 @@ const styles = StyleSheet.create({
     minHeight: 50,
     paddingHorizontal: 18,
     paddingVertical: 13,
-    borderRadius: premium.radius.control + 2,
+    // Glass buttons are pills.
+    borderRadius: 25,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

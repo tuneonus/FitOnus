@@ -26,15 +26,16 @@ export function Toggle({
   disabled = false,
   style,
 }: ToggleProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const reduceMotion = useReduceMotion();
   const isChecked = checked !== undefined ? checked : Boolean(value);
   const handleChange = onValueChange || onChange || (() => {});
 
   // The thumb slides on the snappy spring while track and thumb colours fade, instead of jumping to the new state.
   const position = useSharedValue(isChecked ? 1 : 0);
-  const trackColor = useAnimatedColor(isChecked ? colors.ink : colors.surface2);
-  const thumbColor = useAnimatedColor(isChecked ? colors.accent : colors.surface);
+  // Glass toggle: amber track with a white thumb when on, a frosted track when off.
+  const trackColor = useAnimatedColor(isChecked ? colors.accent : colors.surface2);
+  const thumbColor = useAnimatedColor(isChecked ? '#FFFFFF' : isDark ? '#AEB7C6' : '#FFFFFF');
 
   useEffect(() => {
     const target = isChecked ? 1 : 0;

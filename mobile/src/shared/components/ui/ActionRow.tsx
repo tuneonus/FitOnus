@@ -28,7 +28,7 @@ export function ActionRow({
         { borderBottomColor: colors.line, opacity: pressed ? 0.65 : 1 },
       ]}
     >
-      <View style={[styles.icon, { backgroundColor: colors.surface2 }]}>
+      <View style={[styles.icon, { backgroundColor: colors.accentSoft }]}>
         <Icon size={20} color={colors.ink} />
       </View>
       <View style={styles.copy}>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { useGlass } from '@/shared/theme/use-glass';
 import { useTheme } from '@/hooks/use-theme';
 import { useTween } from '@/hooks/use-tween';
 import { progressOffset } from '@/shared/theme/motion';
@@ -43,8 +44,9 @@ export function ProgressBar({
   const numValue = value ?? progress ?? 0;
   const ratio = max && max > 0 ? numValue / max : numValue;
   const clamped = Math.max(0, Math.min(1, isNaN(ratio) ? 0 : ratio));
-  const fillColor = color ?? colors.accentStrong;
-  const bgTrack = trackColor ?? colors.surface2;
+  const g = useGlass();
+  const fillColor = color ?? colors.accent;
+  const bgTrack = trackColor ?? g.track;
 
   // The fill is a full-width bar slid along the clipped track with a transform (cheap, runs on the UI thread),
   // not a width that changes every frame. It stays hidden until the track has been measured, so it never flashes full.

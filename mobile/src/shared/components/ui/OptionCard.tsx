@@ -31,7 +31,7 @@ export function OptionCard({
       style={[
         styles.card,
         {
-          borderColor: selected ? colors.ink : colors.line,
+          borderColor: selected ? colors.accent : colors.line,
           backgroundColor: colors.surface,
         },
         style,
@@ -67,12 +67,12 @@ export function OptionCard({
           styles.checkIndicator,
           multi ? styles.checkbox : styles.radio,
           {
-            borderColor: selected ? colors.ink : colors.line,
-            backgroundColor: selected ? colors.ink : 'transparent',
+            borderColor: selected ? colors.accent : colors.line,
+            backgroundColor: selected ? colors.accent : 'transparent',
           },
         ]}
       >
-        {selected ? <Check size={13} color={colors.bg} strokeWidth={3} /> : null}
+        {selected ? <Check size={13} color={colors.accentInk} strokeWidth={3} /> : null}
       </View>
     </TouchableOpacity>
   );
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    borderRadius: 20,
+    borderRadius: 16,
     borderWidth: 1.5,
     marginVertical: 4,
   },

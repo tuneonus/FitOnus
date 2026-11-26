@@ -1,19 +1,20 @@
-// OnusFit brand: blue and orange sampled from the logo.
+// FitOnus Premium Glassmorphism palette for the themed (legacy) components. Values mirror the glass tokens in
+// `glass.ts` as 6-digit hex, because screens append alpha suffixes (e.g. `${colors.accent}20`).
 export const colorTokens = {
-  primary: '#0D1B4C', // TuneStack navy — primary actions, links, active states
-  primaryInk: '#FFFFFF', // Text on primary
-  primaryStrong: '#0D1B4C', // Navy readable on light surfaces
-  highlight: '#FD6D01', // Brand orange — highlights, streaks, AI Coach
-  highlightInk: '#1A1200', // Text on orange (white on orange is only 2.9:1)
-  background: '#FFFFFF',
+  primary: '#FFB21E', // Amber: primary actions, active states, chart fills
+  primaryInk: '#111111', // Text on amber
+  primaryStrong: '#8F5600', // Amber readable as text on light surfaces
+  highlight: '#FF7A00', // Brand orange: highlights, streaks, AI Coach
+  highlightInk: '#1A1200', // Text on orange
+  background: '#EEF2F8', // Frosted light canvas
   surface: '#FFFFFF',
-  surfaceAlt: '#F3F5F9',
-  border: '#D5DBE5',
-  text: '#0E1726',
-  mutedText: '#667084',
-  hero: '#0D1B4C', // Inverse AI surfaces (TuneStack navy)
-  heroInk: '#FFFFFF',
-  heroMuted: '#C4CFE5',
+  surfaceAlt: '#E9EEF6',
+  border: '#D9E0EB',
+  text: '#0E1626',
+  mutedText: '#5B6578',
+  hero: '#121A2A', // Inverse glass surfaces (deep navy card)
+  heroInk: '#F5F7FB',
+  heroMuted: '#AEB7C6',
   success: '#0B7F47',
   warning: '#A06200',
   error: '#D6293E',
@@ -23,20 +24,20 @@ export const colorTokens = {
 } as const;
 
 export const darkColorTokens = {
-  primary: '#0A56CC', // TuneStack dark primary fill
-  primaryInk: '#FFFFFF',
-  primaryStrong: '#BBC4D1', // TuneStack dark brand[500]: accent text and icons on dark surfaces
-  highlight: '#FF7801',
+  primary: '#FFB21E',
+  primaryInk: '#111111',
+  primaryStrong: '#FFB21E', // Amber reads on deep navy
+  highlight: '#FF9414',
   highlightInk: '#1A1200',
-  background: '#0B0F17',
-  surface: '#141A25',
-  surfaceAlt: '#1A202C',
-  border: '#2B3342',
-  text: '#F1F4F9',
-  mutedText: '#8A94A8',
-  hero: '#0D1B4C',
-  heroInk: '#F1F4F9',
-  heroMuted: '#C4CFE5',
+  background: '#08101E', // Deep navy canvas
+  surface: '#121A2A', // Glass card
+  surfaceAlt: '#1B2537', // Raised glass
+  border: '#263247',
+  text: '#F5F7FB',
+  mutedText: '#AEB7C6',
+  hero: '#1B2537',
+  heroInk: '#F5F7FB',
+  heroMuted: '#AEB7C6',
   success: '#3CCF80',
   warning: '#F2A93B',
   error: '#F26D7C',

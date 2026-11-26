@@ -8,6 +8,8 @@ import {
   ViewStyle,
   useWindowDimensions,
 } from 'react-native';
+import { useGlass } from '@/shared/theme/use-glass';
+import { PillGradient } from '@/shared/components/glass/artwork';
 import { useTheme } from '@/hooks/use-theme';
 
 export type SegmentedControlProps<T extends string> = {
@@ -27,6 +29,7 @@ export function SegmentedControl<T extends string>({
   style,
 }: SegmentedControlProps<T>) {
   const { colors } = useTheme();
+  const g = useGlass();
   const { width, fontScale } = useWindowDimensions();
   const wrapped = appearance === 'premium' && (width < 380 || fontScale > 1.2);
 
@@ -35,11 +38,11 @@ export function SegmentedControl<T extends string>({
       style={[
         styles.container,
         appearance === 'premium' && {
-          borderRadius: premium.radius.control,
+          borderRadius: wrapped ? premium.radius.hero : 999,
           flexWrap: 'wrap',
           gap: 4,
         },
-        { backgroundColor: colors.surface2 },
+        { backgroundColor: g.field(0.8), borderColor: g.line },
         style,
       ]}
     >
@@ -59,23 +62,19 @@ export function SegmentedControl<T extends string>({
                 height: undefined,
                 minHeight: premium.layout.touch,
                 paddingVertical: 12,
-                borderRadius: premium.radius.control,
+                borderRadius: 999,
                 ...(wrapped ? { flexBasis: '45%', flexGrow: 1 } : {}),
               },
-              active && [
-                styles.activeButton,
-                {
-                  backgroundColor: colors.surface,
-                },
-              ],
+              active && styles.activeButton,
             ]}
           >
+            {active ? <PillGradient from={g.amberLight} to={g.orange} /> : null}
             <Text
               style={[
                 styles.optionText,
                 {
-                  color: active ? colors.ink : colors.muted,
-                  fontWeight: active ? '600' : '500',
+                  color: active ? g.onAccent : colors.ink,
+                  fontWeight: active ? '700' : '500',
                 },
               ]}
               numberOfLines={appearance === 'premium' ? undefined : 1}
@@ -94,24 +93,25 @@ export function SegmentedControl<T extends string>({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    borderRadius: 14,
+    borderRadius: 999,
+    borderWidth: 1,
     padding: 3,
     alignItems: 'center',
   },
   optionButton: {
     flex: 1,
     height: 38,
-    borderRadius: 11,
+    borderRadius: 999,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
   activeButton: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowColor: '#FF9414',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
   },
   optionText: {
     fontSize: 13,

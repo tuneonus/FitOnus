@@ -124,6 +124,7 @@ The architecture proposal and roadmap describe planned work. They do not indicat
 
 - [Mobile README](../../mobile/README.md)
 - [EXPO_GO.md](../../mobile/docs/EXPO_GO.md)
+- [design-system.md](../../mobile/docs/design-system.md): the glass design system: light and dark tokens, layout scale and the shared component kit
 - [push-notifications.md](../../mobile/docs/push-notifications.md)
 - [private-photos.md](../../mobile/docs/private-photos.md): profile picture and progress photos on the phone: signed URLs, image-cache keys and sign-out clearing, upload, picker configuration, and the live screens
 - [WORKOUT_ASSET_STANDARD.md](WORKOUT_ASSET_STANDARD.md): workout exercise image display, 5:4 aspect ratio standard, static WebP, character consistency, and stable ID mapping

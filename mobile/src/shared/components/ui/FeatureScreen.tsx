@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, Keyboard } from 'react-native';
 import { Screen, type ScreenProps } from './Screen';
 import { premium } from '@/shared/theme/premium';
 import { useTheme } from '@/hooks/use-theme';
+import { useGlassKit } from '@/shared/components/glass/glass.styles';
 
 /** Premium content presentation over the existing screen and gesture infrastructure. */
 export function FeatureScreen({
@@ -15,6 +16,7 @@ export function FeatureScreen({
   ...props
 }: ScreenProps) {
   const { colors } = useTheme();
+  const { s: kit, g } = useGlassKit();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
@@ -33,13 +35,13 @@ export function FeatureScreen({
       {!keyboardOpen && (largeTitle || title) ? (
         <View style={styles.heading}>
           {eyebrow ? (
-            <Text style={[styles.eyebrow, { color: colors.muted }]}>{eyebrow}</Text>
+            <Text style={[styles.eyebrow, { color: g.amberText }]}>{eyebrow}</Text>
           ) : null}
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
+          <Text accessibilityRole="header" style={[kit.title, { color: colors.ink }]}>
             {largeTitle || title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>
+            <Text style={[kit.subtitle, { color: colors.muted }]}>{subtitle}</Text>
           ) : null}
         </View>
       ) : null}
@@ -54,8 +56,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: premium.layout.gutter,
   },
-  heading: { paddingTop: 4, paddingBottom: 20 },
+  heading: { paddingTop: 0, paddingBottom: 16 },
   eyebrow: { ...premium.type.eyebrow, textTransform: 'uppercase', marginBottom: 4 },
-  title: { ...premium.type.screenTitle },
-  subtitle: { ...premium.type.bodySm, marginTop: 4 },
 });

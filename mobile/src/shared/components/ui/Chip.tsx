@@ -1,6 +1,7 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ViewStyle } from 'react-native';
 import { premium } from '@/shared/theme/premium';
+import { useGlass } from '@/shared/theme/use-glass';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ChipProps = {
@@ -23,10 +24,12 @@ export function Chip({
   icon: Icon,
 }: ChipProps) {
   const { colors } = useTheme();
+  const g = useGlass();
 
   const textLabel = label ?? (typeof children === 'string' ? children : '');
-  const bgColor = selected ? colors.ink : colors.surface2;
-  const textColor = selected ? colors.bg : colors.muted;
+  // Glass chip: frosted field, peach when selected.
+  const bgColor = selected ? g.peach : g.field(0.8);
+  const textColor = selected ? g.peachInk : colors.ink;
 
   return (
     <TouchableOpacity
@@ -41,10 +44,11 @@ export function Chip({
           height: undefined,
           minHeight: premium.layout.touch,
           paddingVertical: 12,
-          borderRadius: premium.radius.control,
+          borderRadius: 999,
         },
         {
           backgroundColor: bgColor,
+          borderColor: selected ? g.peach : g.line,
         },
         style,
       ]}
@@ -59,6 +63,7 @@ const styles = StyleSheet.create({
   chip: {
     height: 34,
     borderRadius: 17,
+    borderWidth: 1,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',

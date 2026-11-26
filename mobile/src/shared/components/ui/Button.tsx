@@ -14,6 +14,8 @@ import { motion } from '@/shared/theme/motion';
 import { motionEase } from '@/shared/theme/motion-animations';
 import { useTheme } from '@/hooks/use-theme';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
+import { useGlass } from '@/shared/theme/use-glass';
+import { PillGradient } from '@/shared/components/glass/artwork';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -52,6 +54,7 @@ export function Button({
   textStyle,
 }: ButtonProps) {
   const { colors } = useTheme();
+  const g = useGlass();
 
   const iconSize = size === 'sm' ? 16 : size === 'lg' ? 20 : 18;
 
@@ -66,14 +69,16 @@ export function Button({
       textColor = colors.accentInk;
       break;
     case 'secondary':
-      bgColor = colors.surface2;
+      bgColor = g.field(0.85);
       textColor = colors.ink;
+      borderColor = g.line;
+      borderWidth = 1;
       break;
     case 'outline':
-      bgColor = 'transparent';
+      bgColor = g.shade(0.3);
       textColor = colors.ink;
-      borderColor = colors.line;
-      borderWidth = 1;
+      borderColor = g.isDark ? g.glassWhite(0.45) : g.line;
+      borderWidth = 1.5;
       break;
     case 'ghost':
       bgColor = 'transparent';
@@ -93,7 +98,8 @@ export function Button({
   const paddingH = size === 'sm' ? 14 : size === 'lg' ? 24 : 18;
   const fontSize = size === 'sm' ? 13.5 : size === 'lg' ? 16 : 15;
 
-  const radius = size === 'lg' ? 18 : size === 'sm' ? 12 : premium.radius.control + 2;
+  // Glass buttons are pills.
+  const radius = height / 2;
 
   // The pressed look (a 0.98 scale and 0.86 opacity) is the one this button always had; it now eases in and out
   // instead of snapping. With reduced motion the scale is dropped and the dimming happens at once.
@@ -145,6 +151,7 @@ export function Button({
         style,
       ]}
     >
+      {variant === 'primary' ? <PillGradient from={g.amberLight} to={g.orange} /> : null}
       {loading ? (
         <ActivityIndicator size="small" color={textColor} />
       ) : (
@@ -198,6 +205,7 @@ const styles = StyleSheet.create({
   button: {
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
   },
   content: {
     flexShrink: 1,

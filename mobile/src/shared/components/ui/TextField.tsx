@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TextInputProps, StyleSheet, ViewStyle, type TextInputInstance } from 'react-native';
 import { premium } from '@/shared/theme/premium';
+import { useGlass } from '@/shared/theme/use-glass';
 import { useTheme } from '@/hooks/use-theme';
 
 export type TextFieldProps = Omit<TextInputProps, 'style'> & {
@@ -28,8 +29,9 @@ export const TextField = React.forwardRef<TextInputInstance, TextFieldProps>(({
   const { colors, isDark } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
 
-  const defaultPlaceholderColor = isDark ? 'rgba(241, 244, 249, 0.55)' : 'rgba(92, 93, 86, 0.65)';
-  const defaultBorderColor = isDark ? 'rgba(255, 255, 255, 0.25)' : colors.line;
+  const g = useGlass();
+  const defaultPlaceholderColor = isDark ? 'rgba(241, 244, 249, 0.55)' : 'rgba(91, 101, 120, 0.75)';
+  const defaultBorderColor = isDark ? 'rgba(150, 172, 210, 0.3)' : colors.line;
 
   return (
     <View style={[styles.wrapper, style]}>
@@ -39,11 +41,11 @@ export const TextField = React.forwardRef<TextInputInstance, TextFieldProps>(({
         style={[
           styles.inputContainer,
           {
-            backgroundColor: isFocused ? colors.surface : colors.surface2,
+            backgroundColor: g.field(isFocused ? 1 : 0.85),
             ...(appearance === 'premium'
               ? { minHeight: 56, height: undefined, borderRadius: premium.radius.control }
               : {}),
-            borderColor: error ? colors.bad : isFocused ? colors.accentStrong : defaultBorderColor,
+            borderColor: error ? colors.bad : isFocused ? colors.accent : defaultBorderColor,
             borderWidth: isFocused || error ? 2 : 1.5,
           },
         ]}
