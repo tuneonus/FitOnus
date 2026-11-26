@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import { ArrowRight } from 'lucide-react-native';
 import { Logo } from '@/shared/components/common/Logo';
 import { useLoginTheme } from '../screens/login.styles';
 
@@ -49,22 +50,29 @@ export function LoginGradient({ variant }: { variant: 'photo' | 'glass' | 'butto
   );
 }
 
+/** Arrow on the amber Login / Register buttons, in the dark "on accent" colour for both themes. */
+export function LoginArrow({ size = 20 }: { size?: number }) {
+  const { palette: loginPalette } = useLoginTheme();
+  return <ArrowRight size={size} color={loginPalette.onAccent} aria-hidden />;
+}
+
 /** Decorative fitness hero; the brand and all copy remain native and accessible. */
-export function LoginHero() {
-  const { styles, palette: loginPalette } = useLoginTheme();
+export function LoginHero({ compact = false }: { compact?: boolean }) {
+  const { styles } = useLoginTheme();
   const { height, width, fontScale } = useWindowDimensions();
+  // Sized so Login (and the compact Register) fit a phone screen without scrolling.
+  const minHeight = compact
+    ? Math.max(Math.min(120, height * 0.13), 96 * fontScale)
+    : Math.max(Math.min(200, Math.max(160, height * 0.2)), 142 * fontScale);
   return (
-    <View
-      style={[
-        styles.hero,
-        { minHeight: Math.max(Math.min(230, Math.max(176, height * 0.23)), 142 * fontScale) },
-      ]}
-    >
+    <View style={[styles.hero, { minHeight }]}>
       <View pointerEvents="none" style={styles.photo}>
         <Image
           source={require('../../../../assets/images/login-athlete.png')}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
+          // Anchored to the top: a shorter hero (Register) crops from the bottom, never the athlete's head.
+          contentPosition="top"
           accessible={false}
         />
         <LoginGradient variant="photo" />
@@ -75,8 +83,8 @@ export function LoginHero() {
         accessibilityRole="image"
         accessibilityLabel="FitOnus. Train, eat, track, transform."
       >
-        <Logo size={width < 360 ? 44 : 52} />
-        <Text style={styles.wordmark}>
+        <Logo size={compact ? 36 : width < 360 ? 44 : 52} />
+        <Text style={[styles.wordmark, compact && styles.wordmarkSmall]}>
           Fit<Text style={styles.brandAccent}>Onus</Text>
         </Text>
         <Text style={styles.tagline}>Train • Eat • Track • Transform</Text>

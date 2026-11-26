@@ -8,8 +8,22 @@ import { useNavigation } from '@/app/navigation/NavigationContext';
 import { useLoginTheme } from '../screens/login.styles';
 import { LoginHero, LoginSweep } from './login-artwork';
 
-/** A screen-local, keyboard-aware canvas for the existing Login form. */
-export function LoginLayout({ children }: { children: React.ReactNode }) {
+/** The keyboard-aware glass canvas shared by Login and Register (hero, brand, title and form). */
+export function LoginLayout({
+  children,
+  title = 'Welcome',
+  accent = 'back',
+  subtitle = 'Log in to pick up your training, meals and progress.',
+  compact = false,
+}: {
+  children: React.ReactNode;
+  /** Shorter hero and one-line title so a longer form (Register) fits the screen without scrolling. */
+  compact?: boolean;
+  /** Title text before the amber accent word. */
+  title?: string;
+  accent?: string;
+  subtitle?: string;
+}) {
   const { styles, palette: loginPalette } = useLoginTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -44,17 +58,15 @@ export function LoginLayout({ children }: { children: React.ReactNode }) {
             >
               <ArrowLeft size={24} color={loginPalette.white} aria-hidden />
             </Pressable>
-            <LoginHero />
+            <LoginHero compact={compact} />
             <View style={styles.introduction}>
               <Text
                 accessibilityRole="header"
-                style={[styles.title, width < 360 && styles.titleCompact]}
+                style={[styles.title, compact ? styles.titleSmall : width < 360 && styles.titleCompact]}
               >
-                Welcome <Text style={styles.brandAccent}>back</Text>
+                {title} <Text style={styles.brandAccent}>{accent}</Text>
               </Text>
-              <Text style={styles.subtitle}>
-                Log in to pick up your training, meals and progress.
-              </Text>
+              <Text style={[styles.subtitle, compact && styles.subtitleSmall]}>{subtitle}</Text>
             </View>
             {children}
           </View>

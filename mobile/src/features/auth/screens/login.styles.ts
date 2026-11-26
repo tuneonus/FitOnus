@@ -14,8 +14,8 @@ const darkLogin = {
   onAccent: '#070F20',
   backFill: 'rgba(217, 230, 255, 0.06)',
   inputBorder: '#62738D',
-  inputFill: 'rgba(180, 202, 235, 0.07)',
-  inputFillFocused: 'rgba(180, 202, 235, 0.11)',
+  inputFill: '#101A2C', // navy glass (the gray-blue wash read as gray)
+  inputFillFocused: '#142238',
   glass: '#C7DBF8',
   statusBar: 'light-content' as 'light-content' | 'dark-content',
 };
@@ -31,7 +31,7 @@ const lightLogin: LoginPalette = {
   onAccent: '#111111',
   backFill: 'rgba(255, 255, 255, 0.85)',
   inputBorder: '#C5CEDB',
-  inputFill: 'rgba(255, 255, 255, 0.85)',
+  inputFill: '#FFFFFF',
   inputFillFocused: '#FFFFFF',
   glass: '#FFFFFF',
   statusBar: 'dark-content',
@@ -67,6 +67,7 @@ function createLoginStyles(loginPalette: LoginPalette) {
     marginTop: 6,
     textAlign: 'center',
   },
+  wordmarkSmall: { fontSize: 24, lineHeight: 30, marginTop: 2 },
   brandAccent: { color: loginPalette.amberText },
   tagline: {
     fontSize: 9,
@@ -85,6 +86,13 @@ function createLoginStyles(loginPalette: LoginPalette) {
     color: loginPalette.white,
   },
   titleCompact: { fontSize: 29, lineHeight: 37 },
+  // Register's longer form: one-line title and subtitle and tighter spacing between fields. The inputs themselves
+  // (label, height, padding, text size) are exactly Login's.
+  titleSmall: { fontSize: 28, lineHeight: 34 },
+  subtitleSmall: { fontSize: 14.5, lineHeight: 20, marginTop: 4 },
+  fieldsCompact: { marginTop: 18, gap: 14 },
+  loginButtonWrapCompact: { marginTop: 18 },
+  signupCompact: { marginTop: 6, marginBottom: 0 },
   subtitle: {
     ...premium.type.body,
     fontSize: 16,
@@ -137,19 +145,41 @@ function createLoginStyles(loginPalette: LoginPalette) {
     boxShadow: '0 5px 28px rgba(255, 132, 0, 0.2)',
   },
   buttonFill: { ...StyleSheet.absoluteFill, borderRadius: premium.radius.pill, overflow: 'hidden' },
-  loginButton: { backgroundColor: 'transparent', minHeight: 56, borderRadius: premium.radius.pill },
-  loginButtonText: { fontSize: 19, lineHeight: 27, color: loginPalette.onAccent },
+  loginButton: { backgroundColor: 'transparent', minHeight: 50, borderRadius: premium.radius.pill },
+  loginButtonText: { fontSize: 17, lineHeight: 24, color: loginPalette.onAccent },
   signup: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 20,
-    marginBottom: 32,
+    marginBottom: 8,
   },
   signupText: { ...premium.type.bodySm, color: loginPalette.muted, textAlign: 'center' },
   signupLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
   underlined: { textDecorationLine: 'underline' },
+  // Consent is a light row (small checkbox + small text), not a card; the touch target stays 44 pt tall.
+  consent: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: 14,
+    minHeight: 44,
+    paddingVertical: 4,
+  },
+  checkbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: loginPalette.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  checkboxInvalid: { borderColor: loginPalette.error },
+  checkboxOn: { borderColor: loginPalette.amber, backgroundColor: loginPalette.amber },
+  consentText: { flex: 1, fontSize: 12, lineHeight: 17, color: loginPalette.muted },
   sweep: { position: 'absolute', left: 0, right: 0, bottom: 0, opacity: 0.7 },
 });
 }

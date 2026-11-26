@@ -12,7 +12,7 @@ const darkWelcome = {
   muted: '#C4CDD5',
   onAccent: '#03131F',
   cardBorder: 'rgba(232, 241, 250, 0.22)',
-  cardFill: 'rgba(203, 222, 240, 0.045)',
+  cardFill: 'rgba(16, 26, 44, 0.78)', // deep navy glass (the dark blur tint read as gray)
   ghostBorder: 'rgba(240, 245, 250, 0.5)',
   glassTop: '#E7F3FF',
   glassMid: '#D4E5F5',
@@ -27,7 +27,7 @@ const lightWelcome: WelcomePalette = {
   muted: '#5B6578',
   onAccent: '#111111',
   cardBorder: 'rgba(20, 40, 80, 0.14)',
-  cardFill: 'rgba(255, 255, 255, 0.75)',
+  cardFill: 'rgba(255, 255, 255, 0.92)',
   ghostBorder: 'rgba(14, 22, 38, 0.35)',
   glassTop: '#FFFFFF',
   glassMid: '#F2F5FA',

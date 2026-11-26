@@ -1,6 +1,5 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, useWindowDimensions, StatusBar } from 'react-native';
-import { BlurTargetView, BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import {
   Apple,
@@ -26,27 +25,12 @@ const pillars = [
   { icon: ChartNoAxesColumnIncreasing, label: 'Progress' },
 ] as const;
 
-function WelcomeFeatures({
-  blurTarget,
-  expanded,
-}: {
-  blurTarget: React.RefObject<React.ComponentRef<typeof View> | null>;
-  expanded: boolean;
-}) {
+function WelcomeFeatures({ expanded }: { expanded: boolean }) {
   const { styles, palette: welcomePalette } = useWelcomeTheme();
   return (
     <View style={styles.pillars}>
       {pillars.map(({ icon: Icon, label }) => (
         <View key={label} style={[styles.pillar, expanded && styles.pillarExpanded]}>
-          <BlurView
-            pointerEvents="none"
-            blurTarget={blurTarget}
-            blurMethod="dimezisBlurViewSdk31Plus"
-            intensity={24}
-            tint="dark"
-            style={StyleSheet.absoluteFill}
-          />
-          <WelcomeGradient variant="glass" />
           <View style={styles.pillarContent}>
             <Icon size={28} color={welcomePalette.amber} strokeWidth={1.8} aria-hidden />
             <Text style={styles.pillarText}>{label}</Text>
@@ -59,7 +43,7 @@ function WelcomeFeatures({
 
 function WelcomeArrow({ size = 22 }: { size?: number }) {
   const { styles, palette: welcomePalette } = useWelcomeTheme();
-  return <ArrowRight size={size} color={welcomePalette.navy} strokeWidth={2} aria-hidden />;
+  return <ArrowRight size={size} color={welcomePalette.onAccent} strokeWidth={2} aria-hidden />;
 }
 
 function WelcomeActions() {
@@ -120,18 +104,10 @@ function WelcomeLegal() {
   );
 }
 
-function WelcomeBackdrop({
-  blurTarget,
-  top,
-  height,
-}: {
-  blurTarget: React.RefObject<React.ComponentRef<typeof View> | null>;
-  top: number;
-  height: number;
-}) {
+function WelcomeBackdrop({ top, height }: { top: number; height: number }) {
   const { styles, palette: welcomePalette } = useWelcomeTheme();
   return (
-    <BlurTargetView ref={blurTarget} pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View style={[styles.photoWrap, { top, height }]}>
         <Image
           source={require('../../../../assets/images/welcome-balance.png')}
@@ -142,7 +118,7 @@ function WelcomeBackdrop({
         <WelcomeGradient variant="photo" />
       </View>
       <WelcomeSweep />
-    </BlurTargetView>
+    </View>
   );
 }
 
@@ -168,7 +144,6 @@ export function WelcomeScreen() {
   const { styles, palette: welcomePalette } = useWelcomeTheme();
   const insets = useSafeAreaInsets();
   const { height, width, fontScale } = useWindowDimensions();
-  const blurTarget = useRef<React.ComponentRef<typeof View> | null>(null);
   const heroHeight = Math.min(260, Math.max(144, (height - insets.top - insets.bottom) * 0.26));
   const gutter = width < 360 ? 18 : 24;
 
@@ -182,7 +157,6 @@ export function WelcomeScreen() {
       >
         <View style={styles.stage}>
           <WelcomeBackdrop
-            blurTarget={blurTarget}
             top={insets.top + Math.max(54, 59 * fontScale - 5)}
             height={heroHeight + 80}
           />
@@ -200,7 +174,7 @@ export function WelcomeScreen() {
             <WelcomeBrand />
             <View pointerEvents="none" style={{ height: heroHeight }} />
             <WelcomeIntroduction compact={width < 360} />
-            <WelcomeFeatures blurTarget={blurTarget} expanded={fontScale > 1.3} />
+            <WelcomeFeatures expanded={fontScale > 1.3} />
             <WelcomeActions />
             <WelcomeLegal />
           </View>

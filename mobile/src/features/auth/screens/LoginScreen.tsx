@@ -1,22 +1,16 @@
 import React, { useRef, useState } from 'react';
 
 import { View, Text, Pressable, Keyboard, type TextInputInstance } from 'react-native';
-import { ArrowRight } from 'lucide-react-native';
 import { useNavigation } from '../../../app/navigation/NavigationContext';
 import { Button } from '../../../shared/components/ui/Button';
 import { StatusBanner } from '../../../shared/components/ui/StatusBanner';
 import { LoginField } from '../components/LoginField';
 import { LoginLayout } from '../components/LoginLayout';
-import { LoginGradient } from '../components/login-artwork';
+import { LoginArrow, LoginGradient } from '../components/login-artwork';
 import { authService } from '../services/authService';
 import { isValidEmail } from '../utils/validation';
 import { profileApi } from '@/features/profile/api/profile-api';
 import { useLoginTheme } from './login.styles';
-
-function LoginArrow({ size = 22 }: { size?: number }) {
-  const { styles, palette: loginPalette } = useLoginTheme();
-  return <ArrowRight size={size} color={loginPalette.navy} aria-hidden />;
-}
 
 /** Reference-inspired presentation of the existing email/password authentication flow. */
 export function LoginScreen() {
@@ -134,7 +128,7 @@ export function LoginScreen() {
         </View>
         <Button
           title={loading ? 'Logging in…' : 'Log in'}
-          size="lg"
+          size="md"
           fullWidth
           iconRight={LoginArrow}
           loading={loading}

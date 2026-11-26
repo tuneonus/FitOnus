@@ -7,25 +7,27 @@ import {
   type TextInputProps,
   type TextInputInstance,
 } from 'react-native';
-import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react-native';
+import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react-native';
 
 import { useLoginTheme } from '../screens/login.styles';
-import { LoginGradient } from './login-artwork';
 
 type LoginFieldProps = Omit<TextInputProps, 'style'> & {
   label: string;
-  kind: 'email' | 'password';
+  kind: 'name' | 'email' | 'password';
   error?: string | undefined;
 };
 
-/** Login-only glass input; forwards the native ref and keeps password visibility accessible. */
+/**
+ * Login / Register glass input; forwards the native ref and keeps password visibility accessible.
+ * One size on both screens, so the two forms read as the same design.
+ */
 export const LoginField = React.forwardRef<TextInputInstance, LoginFieldProps>(
   ({ label, kind, error, onFocus, onBlur, ...inputProps }, ref) => {
     const { styles, palette: loginPalette } = useLoginTheme();
     const [focused, setFocused] = useState(false);
     const [visible, setVisible] = useState(false);
     const isPassword = kind === 'password';
-    const LabelIcon = isPassword ? LockKeyhole : Mail;
+    const LabelIcon = isPassword ? LockKeyhole : kind === 'name' ? UserRound : Mail;
     const VisibilityIcon = visible ? EyeOff : Eye;
     return (
       <View>
@@ -40,7 +42,6 @@ export const LoginField = React.forwardRef<TextInputInstance, LoginFieldProps>(
             Boolean(error) && styles.inputInvalid,
           ]}
         >
-          <LoginGradient variant="glass" />
           <TextInput
             {...inputProps}
             ref={ref}
