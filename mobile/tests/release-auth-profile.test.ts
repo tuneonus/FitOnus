@@ -14,11 +14,12 @@ function stub(request: string, exports: unknown) {
 
 // Exercise the actual screen composition with only native/context boundaries stubbed.
 const host = (tag: string) => ({ children }: any) => React.createElement(tag, null, children);
-const button = ({ children, title, onPress }: any) => {
-  if (onPress) actions.set(title ?? children, onPress);
+const button = ({ children, title, accessibilityLabel, onPress }: any) => {
+  if (onPress) actions.set(title ?? accessibilityLabel ?? children, onPress);
   return React.createElement('button', null, title ?? children);
 };
 const actions = new Map<string, () => unknown>();
+const navigations: string[] = [];
 stub('react-native', {
   View: host('div'), Text: host('span'), ScrollView: host('section'), Image: host('img'),
   TouchableOpacity: button, Pressable: button,
@@ -66,6 +67,15 @@ stub('../src/shared/components/ui/TextField', {
 stub('../src/features/auth/components/PasswordField', {
   PasswordField: ({ label }: any) => React.createElement('label', null, label),
 });
+stub('../src/features/auth/components/LoginField', {
+  LoginField: ({ label }: { label: string }) => React.createElement('label', null, label),
+});
+stub('../src/features/auth/components/LoginLayout', {
+  LoginLayout: host('main'),
+});
+stub('../src/features/auth/components/login-artwork', {
+  LoginGradient: () => null,
+});
 stub('../src/shared/components/ui/StatusBanner', {
   StatusBanner: ({ title, body, actionLabel, onAction }: any) => {
     if (onAction) actions.set(actionLabel, onAction);
@@ -73,7 +83,7 @@ stub('../src/shared/components/ui/StatusBanner', {
   },
 });
 stub('../src/app/navigation/NavigationContext', {
-  useNavigation: () => ({ navigate: () => {}, reset: () => {} }),
+  useNavigation: () => ({ navigate: (name: string) => navigations.push(name), reset: () => {} }),
 });
 stub('../src/features/auth/services/authService', {
   authService: { login: () => { throw new Error('Unexpected authentication during rendering'); } },
@@ -95,6 +105,7 @@ beforeEach(() => {
   retryCount = 0;
   query = { data: undefined, isPending: false, isError: false, refetch: () => { retryCount++; } };
   actions.clear();
+  navigations.length = 0;
 });
 
 describe('Release profile renders account data without fabricated metrics', () => {
@@ -156,6 +167,15 @@ describe('Release login exposes only implemented authentication', () => {
     assert.match(html, /Create one/);
     assert.match(html, /Forgot password/);
     assert.doesNotMatch(html, /Apple|Google|or continue with/);
+  });
+
+  it('keeps password recovery and account creation wired to their existing routes', () => {
+    renderToStaticMarkup(React.createElement(LoginScreen));
+    assert.ok(actions.has('Forgot password?'));
+    assert.ok(actions.has('Create one'));
+    actions.get('Forgot password?')?.();
+    actions.get('Create one')?.();
+    assert.deepEqual(navigations, ['forgotPassword', 'signup']);
   });
 });
 

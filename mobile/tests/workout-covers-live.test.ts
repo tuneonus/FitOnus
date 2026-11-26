@@ -97,9 +97,10 @@ describe('the live navigation path (what users actually see)', () => {
     }
   });
 
-  it('the Training screen and Home both show the planned workout through RecommendedWorkout', () => {
-    assert.match(read('features/workouts/screens/WorkoutsScreen.tsx'), /<RecommendedWorkout\b/);
-    assert.match(read('features/home/screens/HomeScreen.tsx'), /<RecommendedWorkout\b/);
+  it('the Training screen shows the planned workout through TrainingPlanCard and Home through TodayWorkout', () => {
+    assert.match(read('features/workouts/screens/WorkoutsScreen.tsx'), /<TrainingPlanCard\b/);
+    assert.match(read('features/home/screens/HomeScreen.tsx'), /<TodayWorkout\b/);
+    assert.match(read('features/home/components/TodayWorkout.tsx'), /coverImageUrl/);
   });
 
   it('there is no live "Curated Templates" list or template detail screen: the legacy ones are the only users of the template APIs, EXCEPT that any live file which reads plans must carry the cover', () => {
@@ -199,28 +200,27 @@ describe('the planned session in the store keeps its cover while the member cust
 
 // -------------------------------------------------------------------------------------------------
 describe('the live components draw the cover and keep their layouts', () => {
-  const card = read('features/home/components/RecommendedWorkout.tsx');
+  const card = read('features/workouts/components/TrainingPlanCard.tsx');
   const planScreen = read('features/workouts/screens/WorkoutPlanScreen.tsx');
   const cover = read('features/workouts/components/workout-cover.tsx');
 
-  it('RecommendedWorkout (Home and Training) shows the planned routine’s cover through the shared component', () => {
-    assert.match(card, /import \{ WorkoutCover \} from '@\/features\/workouts\/components\/workout-cover'/);
+  it('TrainingPlanCard (Training) shows the planned routine’s cover through the shared component', () => {
+    assert.match(card, /import \{ WorkoutCover \} from '\.\/workout-cover'/);
     assert.match(card, /<WorkoutCover uri=\{plannedSession\?\.coverImageUrl\}/);
   });
 
   it('it shows the cover only on the planned/in-progress card: not when empty, not for a finished session', () => {
     assert.equal((card.match(/<WorkoutCover/g) ?? []).length, 1);
-    assert.match(card, /\{!completed \? <WorkoutCover [^>]*\/> : null\}/);
-    // The empty state ("No workout planned") is the first return and contains no cover.
-    const emptyState = card.slice(card.indexOf('if (!completed && !inProgress && !hasExercises)'), card.indexOf('return (\n    <View>\n      <SectionHeader'));
-    assert.doesNotMatch(emptyState, /WorkoutCover/);
+    assert.match(card, /\{!completed && !empty \? <WorkoutCover [^>]*\/> : null\}/);
+    assert.match(card, /const empty = !completed && !inProgress && !hasExercises;/);
   });
 
-  it('the cover sits inside the card’s padding: the card’s own style, shadow and radius are untouched', () => {
-    assert.match(card, /card: \{ padding: 20 \},/);
-    assert.match(card, /cover: \{ borderRadius: premium\.radius\.control, marginBottom: 16 \}/);
-    assert.doesNotMatch(card, /overflow: 'hidden'/);
-    assert.doesNotMatch(card, /marginHorizontal: -/);
+  it('the cover sits inside the card’s padding with its own corners, never bleeding past the card', () => {
+    const styles = read('features/workouts/screens/training.styles.ts');
+    assert.match(card, /<WorkoutCover uri=\{plannedSession\?\.coverImageUrl\} style=\{s\.cover\} \/>/);
+    assert.match(styles, /cover: \{ borderRadius: u\(10\), marginBottom: u\(12\) \}/);
+    assert.match(styles, /plan: \{ \.\.\.glass, padding: u\(14\) \}/);
+    assert.doesNotMatch(styles, /cover: \{[^}]*margin(Horizontal|Left|Right): -/);
   });
 
   it('the workout plan screen puts the cover first in its header area, ahead of the stats', () => {

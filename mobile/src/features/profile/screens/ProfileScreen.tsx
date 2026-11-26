@@ -1,68 +1,83 @@
 import React from 'react';
+import { View, Text, ScrollView, RefreshControl, Pressable, StatusBar } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { workoutApi } from '@/features/workouts/api/workout-api';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Award,
+  Bell,
   Brain,
   Camera,
   Dumbbell,
+  Goal,
   HeartPulse,
+  Images,
+  Ruler,
+  Scale,
   Settings,
   Target,
+  Trophy,
   User,
   Utensils,
   Watch,
+  type LucideIcon,
 } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
-import { Screen } from '@/shared/components/ui/Screen';
-import { IconButton } from '@/shared/components/ui/IconButton';
-import { ListGroup, ListRow } from '@/shared/components/ui/ListRow';
-import { Badge } from '@/shared/components/ui/Badge';
+import { workoutApi } from '@/features/workouts/api/workout-api';
+import { getNotificationRuntime } from '@/features/notifications/services/notification-runtime';
+import { GlassGradient, GlassHeader, GlassList, RoundIconButton, type GlassRow } from '@/shared/components/glass';
+import { useSettingsStore } from '@/shared/stores/settingsStore';
+import { formatWeight, formatHeight } from '@/shared/utils/unit-conversion';
+import { WEARABLES_ENABLED } from '@/shared/constants/featureFlags';
+import { useAuthStore } from '@/features/auth/stores/auth-store';
 import { useProfileSetupStore } from '../../onboarding/store/profileSetupStore';
 import { useGoalsStore } from '../../goals/store/goalsStore';
 import { useMemoryStore } from '../../ai-memory/store/memoryStore';
 import { useHealthStore } from '../../health-integration/store/healthStore';
-import { useWorkoutStore } from '../../workouts/store/workoutStore';
-import { useAuthStore } from '@/features/auth/stores/auth-store';
 import { fitnessGoals } from '../../onboarding/constants/options';
-import { useTheme } from '@/hooks/use-theme';
 import { useProfile } from '../hooks/use-profile';
 import { AvatarEditorSheet } from '../components/avatar-editor-sheet';
 import { MemberAvatar } from '../components/member-avatar';
-import { useSettingsStore } from '@/shared/stores/settingsStore';
-import { formatWeight, formatHeight } from '@/shared/utils/unit-conversion';
-import { WEARABLES_ENABLED } from '@/shared/constants/featureFlags';
+import { useProfileStyles } from './profile.styles';
+
+
+const refreshLists = () => {
+  void useGoalsStore
+    .getState()
+    .fetchGoals({ force: true })
+    .catch(() => {});
+  void useMemoryStore
+    .getState()
+    .fetchMemories()
+    .catch(() => {});
+};
 
 export function ProfileScreen() {
-  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { s, u, g: pal } = useProfileStyles();
   const { navigate } = useNavigation();
   const profile = useProfile();
   const { data: serverProfile } = profile;
-  const user = useAuthStore((s) => s.user);
+  const user = useAuthStore((st) => st.user);
+  const isAuthenticated = useAuthStore((st) => st.isAuthenticated);
   const workoutTotals = useQuery({
     queryKey: ['dashboard', 'profile-workout-count', user?.id],
     queryFn: () => workoutApi.getWorkoutSessions({ limit: 1 }),
     enabled: !!user?.id,
   });
-  const workoutCount = workoutTotals.data?.total;
-  React.useEffect(() => {
-    void useGoalsStore
-      .getState()
-      .fetchGoals({ force: true })
-      .catch(() => {});
-    void useMemoryStore
-      .getState()
-      .fetchMemories()
-      .catch(() => {});
-  }, []);
+  const unread = useQuery({
+    queryKey: ['notifications', 'unread-count', user?.id],
+    queryFn: () => getNotificationRuntime().inboxApi.unreadCount(),
+    enabled: isAuthenticated,
+    staleTime: 60_000,
+  });
+  React.useEffect(refreshLists, []);
   const [avatarSheetOpen, setAvatarSheetOpen] = React.useState(false);
-  const p = useProfileSetupStore();
-  const activeGoals = useGoalsStore((s) => s.goals.filter((g) => g.status === 'active').length);
+  const setup = useProfileSetupStore();
+  const activeGoals = useGoalsStore((st) => st.goals.filter((g) => g.status === 'active').length);
   const { connection, platform, watchConnected } = useHealthStore();
+  const units = useSettingsStore((st) => st.units);
 
-  const displayName = serverProfile?.name || user?.name || p.name || 'User';
-  const goalLabel = fitnessGoals.find((g) => g.value === p.goal)?.label ?? 'Fitness';
+  const displayName = serverProfile?.name || user?.name || setup.name || 'User';
+  const goalLabel = fitnessGoals.find((g) => g.value === setup.goal)?.label ?? 'Fitness';
   const initials =
     displayName
       .split(' ')
@@ -70,247 +85,220 @@ export function ProfileScreen() {
       .join('')
       .slice(0, 2)
       .toUpperCase() || 'U';
-
-  const units = useSettingsStore((s) => s.units);
-  const rawWeight =
-    serverProfile?.currentWeightKg != null ? Number(serverProfile.currentWeightKg) : null;
+  const rawWeight = serverProfile?.currentWeightKg != null ? Number(serverProfile.currentWeightKg) : null;
   const rawHeight = serverProfile?.heightCm != null ? Number(serverProfile.heightCm) : null;
+  const weight = formatWeight(rawWeight, units, { includeUnit: false });
+  const weightUnit = rawWeight ? (units === 'imperial' ? 'lb' : 'kg') : '';
+  const height = formatHeight(rawHeight, units, { includeUnit: false, compactImperial: true });
+  const heightUnit = rawHeight ? (units === 'imperial' ? '' : 'cm') : '';
+  const hasUnread = (unread.data ?? 0) > 0;
+  const healthConnected = connection === 'connected';
 
-  const displayWeight = formatWeight(rawWeight, units, { includeUnit: false });
-  const weightUnitLabel = rawWeight ? (units === 'imperial' ? 'lb' : 'kg') : '';
+  const preferences: GlassRow[] = [
+    {
+      key: 'personal',
+      icon: User,
+      color: pal.amber,
+      tint: '#4A2E12',
+      title: 'Personal Information',
+      subtitle: 'Name, birthday, height, weight',
+      onPress: () => navigate('personalInfo'),
+    },
+    {
+      key: 'fitness',
+      icon: Dumbbell,
+      color: pal.blue,
+      tint: '#16335E',
+      title: 'Fitness & Workout Preferences',
+      subtitle: `${setup.daysPerWeek} days · ${setup.durationMin} min · ${setup.place.charAt(0).toUpperCase()}${setup.place.slice(1)}`,
+      onPress: () => navigate('fitnessPreferences'),
+    },
+    {
+      key: 'nutrition',
+      icon: Utensils,
+      color: pal.green,
+      tint: '#15402B',
+      title: 'Nutrition Preferences',
+      subtitle: `${setup.diet[0]?.toUpperCase() ?? ''}${setup.diet.slice(1)} · ${setup.cuisines.join(', ') || 'Any cuisine'}`,
+      onPress: () => navigate('nutritionPreferences'),
+    },
+    {
+      key: 'goals',
+      icon: Target,
+      color: pal.purple,
+      tint: '#2B1F57',
+      title: 'Goals',
+      badge: { text: `${activeGoals} active`, tone: 'neutral' },
+      onPress: () => navigate('goals'),
+    },
+    {
+      key: 'photos',
+      icon: Images,
+      color: '#5FD4E8',
+      tint: '#123A44',
+      title: 'Progress Photos',
+      subtitle: 'Private · only you can see them',
+      onPress: () => navigate('progressPhotos'),
+    },
+    {
+      key: 'challenges',
+      icon: Trophy,
+      color: pal.amber,
+      tint: '#4A3A12',
+      title: 'Challenges & Badges',
+      onPress: () => navigate('challenges'),
+    },
+  ];
+  const integrations: GlassRow[] = [
+    {
+      key: 'health',
+      icon: HeartPulse,
+      color: '#FF7A8A',
+      tint: '#4A1E2A',
+      title: platform === 'ios' ? 'Apple Health' : 'Health Connect',
+      badge: healthConnected ? { text: 'Connected', tone: 'good' } : { text: 'Not connected', tone: 'warn' },
+      onPress: () => navigate('healthIntegration'),
+    },
+    ...(WEARABLES_ENABLED
+      ? [
+          {
+            key: 'watch',
+            icon: Watch,
+            color: pal.blue,
+            tint: '#16335E',
+            title: 'Apple Watch',
+            badge: { text: watchConnected ? 'Series 9' : 'Not paired', tone: 'neutral' as const },
+            onPress: () => navigate('appleWatch'),
+          },
+        ]
+      : []),
+    {
+      key: 'memory',
+      icon: Brain,
+      color: pal.purple,
+      tint: '#2B1F57',
+      title: 'AI Memory',
+      badge: { text: 'On hold', tone: 'neutral' },
+      onPress: () => navigate('aiMemory'),
+    },
+  ];
 
-  const displayHeight = formatHeight(rawHeight, units, {
-    includeUnit: false,
-    compactImperial: true,
-  });
-  const heightUnitLabel = rawHeight ? (units === 'imperial' ? '' : 'cm') : '';
+  const stats: { label: string; icon: LucideIcon; value: string; unit: string }[] = [
+    { label: 'Weight', icon: Scale, value: weight, unit: weightUnit },
+    { label: 'Height', icon: Ruler, value: height, unit: heightUnit },
+    { label: 'Workouts', icon: Dumbbell, value: workoutTotals.data?.total != null ? String(workoutTotals.data.total) : '—', unit: '' },
+  ];
 
   return (
-    <Screen
-      title="Profile"
-      showBack={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={profile.isRefetching || workoutTotals.isRefetching}
-          onRefresh={() => {
-            void profile.refetch();
-            void workoutTotals.refetch();
-            void useGoalsStore
-              .getState()
-              .fetchGoals({ force: true })
-              .catch(() => {});
-            void useMemoryStore
-              .getState()
-              .fetchMemories()
-              .catch(() => {});
-          }}
-          tintColor={colors.accentStrong}
-        />
-      }
-      headerRight={
-        <IconButton icon={Settings} label="Settings" onPress={() => navigate('settings')} />
-      }
-      contentContainerStyle={styles.container}
-    >
-      {/* User Card */}
-      <View style={styles.userSection}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Change your profile picture"
-          onPress={() => setAvatarSheetOpen(true)}
-          style={({ pressed }) => [
-            styles.avatarCircle,
-            { backgroundColor: colors.ink, opacity: pressed ? 0.7 : 1 },
-          ]}
-        >
-          <MemberAvatar
-            size={80}
-            fallback={<Text style={[styles.avatarText, { color: colors.bg }]}>{initials}</Text>}
+    <View style={s.root}>
+      <StatusBar barStyle={pal.statusBar} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[s.content, { paddingBottom: Math.max(insets.bottom, 12) + 96 }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={profile.isRefetching || workoutTotals.isRefetching}
+            onRefresh={() => {
+              void profile.refetch();
+              void workoutTotals.refetch();
+              void unread.refetch();
+              refreshLists();
+            }}
+            tintColor={pal.orange}
+            colors={[pal.orange]}
           />
-          <View style={[styles.avatarBadge, { backgroundColor: colors.accentStrong, borderColor: colors.bg }]}>
-            <Camera size={12} color={colors.bg} />
-          </View>
-        </Pressable>
-        <Text style={[styles.userName, { color: colors.ink }]}>{displayName}</Text>
-        <Text style={[styles.userMeta, { color: colors.muted }]}>
-          {user?.email ? `${user.email} · ` : ''}
-          {goalLabel}
-        </Text>
-      </View>
-
-      {/* Quick Stats 3 Columns */}
-      <View
-        style={[styles.statsCard, { backgroundColor: colors.surface, borderColor: colors.line }]}
+        }
       >
-        <View style={styles.statCol}>
-          <Text style={[styles.statLabel, { color: colors.muted }]}>Weight</Text>
-          <Text style={[styles.statVal, { color: colors.ink }]}>
-            {displayWeight}
-            {weightUnitLabel ? (
-              <Text style={[styles.statUnit, { color: colors.muted }]}> {weightUnitLabel}</Text>
-            ) : null}
-          </Text>
-        </View>
-        <View style={[styles.statDivider, { backgroundColor: colors.line }]} />
-        <View style={styles.statCol}>
-          <Text style={[styles.statLabel, { color: colors.muted }]}>Height</Text>
-          <Text style={[styles.statVal, { color: colors.ink }]}>
-            {displayHeight}
-            {heightUnitLabel ? (
-              <Text style={[styles.statUnit, { color: colors.muted }]}> {heightUnitLabel}</Text>
-            ) : null}
-          </Text>
-        </View>
-        <View style={[styles.statDivider, { backgroundColor: colors.line }]} />
-        <View style={styles.statCol}>
-          <Text style={[styles.statLabel, { color: colors.muted }]}>Workouts</Text>
-          <Text style={[styles.statVal, { color: colors.ink }]}>{workoutCount ?? '—'}</Text>
-        </View>
-      </View>
-
-      {/* Preferences Group */}
-      <ListGroup>
-        <ListRow
-          icon={User}
-          title="Personal information"
-          subtitle="Name, birthday, height, weight"
-          onPress={() => navigate('personalInfo')}
-        />
-        <ListRow
-          icon={Dumbbell}
-          title="Fitness & workout preferences"
-          subtitle={`${p.daysPerWeek} days · ${p.durationMin} min · ${p.place}`}
-          onPress={() => navigate('fitnessPreferences')}
-        />
-        <ListRow
-          icon={Utensils}
-          title="Nutrition preferences"
-          subtitle={`${p.diet[0]?.toUpperCase() ?? ''}${p.diet.slice(1)} · ${
-            p.cuisines.join(', ') || 'Any cuisine'
-          }`}
-          onPress={() => navigate('nutritionPreferences')}
-        />
-        <ListRow
-          icon={Target}
-          title="Goals"
-          value={`${activeGoals} active`}
-          onPress={() => navigate('goals')}
-        />
-        <ListRow
-          icon={Camera}
-          title="Progress photos"
-          subtitle="Private · only you can see them"
-          onPress={() => navigate('progressPhotos')}
-        />
-        <ListRow icon={Award} title="Challenges & Badges" onPress={() => navigate('challenges')} />
-      </ListGroup>
-
-      {/* Devices & Integrations Group */}
-      <ListGroup>
-        <ListRow
-          icon={HeartPulse}
-          title={platform === 'ios' ? 'Apple Health' : 'Health Connect'}
-          trailing={
-            connection === 'connected' ? (
-              <Badge tone="good">Connected</Badge>
-            ) : (
-              <Badge tone="warn">Not connected</Badge>
-            )
+        <GlassHeader
+          title="Profile"
+          subtitle="Manage your account and preferences"
+          photo={{
+            source: require('../../../../assets/images/profile-hero.jpg'),
+            width: '100%',
+            top: u(40),
+            height: u(225),
+            fadeTop: true,
+            fadeLeft: false,
+            contentPosition: 'right',
+          }}
+          actions={
+            <>
+              <RoundIconButton
+                icon={Bell}
+                label={hasUnread ? 'Notifications, unread' : 'Notifications'}
+                onPress={() => navigate('notifications')}
+                dot={hasUnread}
+              />
+              <RoundIconButton icon={Settings} label="Settings" onPress={() => navigate('settings')} />
+            </>
           }
-          onPress={() => navigate('healthIntegration')}
-        />
-        {WEARABLES_ENABLED && (
-          <ListRow
-            icon={Watch}
-            title="Apple Watch"
-            value={watchConnected ? 'Series 9' : 'Not paired'}
-            onPress={() => navigate('appleWatch')}
-          />
-        )}
-        <ListRow
-          icon={Brain}
-          title="AI memory"
-          value="On hold"
-          onPress={() => navigate('aiMemory')}
-        />
-      </ListGroup>
+          style={{ paddingBottom: u(14) }}
+        >
+          <View style={s.identity}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change your profile picture"
+              onPress={() => setAvatarSheetOpen(true)}
+              style={({ pressed }) => pressed && s.pressed}
+            >
+              <View style={s.avatar}>
+                <MemberAvatar size={u(87)} fallback={<Text style={s.initials}>{initials}</Text>} />
+              </View>
+              <View style={s.camera}>
+                <Camera size={u(14)} color={pal.ink} strokeWidth={2} />
+              </View>
+            </Pressable>
+            <Text style={s.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+              {displayName}
+            </Text>
+            {user?.email ? (
+              <Text style={s.email} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {user.email}
+              </Text>
+            ) : null}
+            <View style={s.goalPill}>
+              <Goal size={u(14)} color={pal.amber} strokeWidth={2.2} />
+              <Text style={s.goalText}>{goalLabel}</Text>
+            </View>
+          </View>
+        </GlassHeader>
 
-      {/* Settings Group */}
-      <ListGroup>
-        <ListRow icon={Settings} title="Settings" onPress={() => navigate('settings')} />
-      </ListGroup>
+        <View style={s.sections}>
+          <View style={s.stats}>
+            <GlassGradient
+              direction="diagonal"
+              stops={[
+                [0, pal.tint('#5A3412'), 1],
+                [0.35, pal.card, 1],
+                [0.7, pal.card, 1],
+                [1, pal.tint('#4A2E12'), 1],
+              ]}
+            />
+            {stats.map(({ label, icon: Icon, value, unit }, i) => (
+              <React.Fragment key={label}>
+                {i > 0 ? <View style={s.statDivider} /> : null}
+                <View style={s.stat} accessible accessibilityLabel={`${label} ${value} ${unit}`}>
+                  <View style={s.statHead}>
+                    <Icon size={u(17)} color={pal.amber} strokeWidth={2.1} />
+                    <Text style={s.statLabel} numberOfLines={1}>
+                      {label}
+                    </Text>
+                  </View>
+                  <Text style={s.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                    {value}
+                    {unit ? <Text style={s.statUnit}> {unit}</Text> : null}
+                  </Text>
+                </View>
+              </React.Fragment>
+            ))}
+          </View>
+
+          <GlassList rows={preferences} />
+          <GlassList rows={integrations} />
+        </View>
+      </ScrollView>
 
       <AvatarEditorSheet open={avatarSheetOpen} onClose={() => setAvatarSheetOpen(false)} />
-    </Screen>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    paddingBottom: 24,
-    gap: 18,
-  },
-  userSection: {
-    alignItems: 'center',
-    paddingVertical: 10,
-    gap: 6,
-  },
-  avatarCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 26,
-    fontWeight: '700',
-  },
-  avatarBadge: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  userName: {
-    fontSize: 24,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-  },
-  userMeta: {
-    fontSize: 14,
-  },
-  statsCard: {
-    flexDirection: 'row',
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingVertical: 16,
-  },
-  statCol: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-  },
-  statDivider: {
-    width: 1,
-    height: '80%',
-    alignSelf: 'center',
-  },
-  statLabel: {
-    fontSize: 12,
-  },
-  statVal: {
-    fontSize: 18,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  statUnit: {
-    fontSize: 11,
-    fontWeight: 'normal',
-  },
-});

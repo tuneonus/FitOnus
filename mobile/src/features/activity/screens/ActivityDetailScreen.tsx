@@ -130,7 +130,7 @@ export function ActivityDetailScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 4,
     marginBottom: 16,
   },
   subtitle: {

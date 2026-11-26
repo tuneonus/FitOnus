@@ -99,3 +99,4 @@ describe('WorkoutPlanGenerator Safety & Red-Flag Offline Enforcement', () => {
     }
   });
 });
+

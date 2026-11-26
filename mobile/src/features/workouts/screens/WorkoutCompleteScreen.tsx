@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: premium.layout.gutter,
     paddingTop: 24,
     paddingBottom: 24,
   },

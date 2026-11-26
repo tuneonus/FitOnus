@@ -1,32 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-} from 'react-native';
-import { Award, BarChart3, FileText, Medal, Scale, Target, Trophy } from 'lucide-react-native';
+import React, { useEffect } from 'react';
+import { View, ScrollView, RefreshControl, StatusBar } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@/app/navigation/NavigationContext';
-import { Screen } from '@/shared/components/ui/Screen';
-import { SegmentedControl } from '@/shared/components/ui/SegmentedControl';
-import { Chip } from '@/shared/components/ui/Chip';
-import { ListGroup, ListRow } from '@/shared/components/ui/ListRow';
-import { SectionHeader } from '@/shared/components/ui/SectionHeader';
-import { EmptyState } from '@/shared/components/ui/EmptyState';
-import { LineChart } from '@/shared/components/charts/LineChart';
-import { BarChart } from '@/shared/components/charts/BarChart';
-import type { TimeRange } from '@/shared/types/health';
 import { useHasDeviceData } from '../../health-integration/store/healthStore';
-import { MetricKey, progressMetrics, rangeLabels } from '../constants/progress-metrics';
+import { progressMetrics, rangeLabels } from '../constants/progress-metrics';
 import { useCoachInsights } from '@/features/ai-coach/hooks/use-coach-insights';
-import { InsightCard } from '../components/InsightCard';
-import { useTheme } from '@/hooks/use-theme';
 import { useProgressStore } from '../store/progressStore';
 import { useAdvancedAnalyticsStore } from '../store/advancedAnalyticsStore';
 import { WEARABLES_ENABLED } from '@/shared/constants/featureFlags';
+import { MetricChips, ProgressHero, RangeSwitch } from '../components/ProgressHero';
+import { MetricCard } from '../components/MetricCard';
+import { AchievementsCard, ComparisonCard, InsightsCard, ProgressLinks } from '../components/ProgressSections';
+import { useProgressStyles } from './progress.styles';
 
 const fmt = (v: number, unit: string) =>
   unit === 'h'
@@ -34,7 +19,8 @@ const fmt = (v: number, unit: string) =>
     : `${v.toLocaleString()}${unit ? ` ${unit}` : ''}`;
 
 export function ProgressScreen() {
-  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { s, g: p } = useProgressStyles();
   const { navigate } = useNavigation();
   const hasDevice = useHasDeviceData();
   const { range, setRange, metric, setMetric } = useProgressStore();
@@ -209,531 +195,113 @@ export function ProgressScreen() {
           ] as const);
 
   const activeAchievements = storeAchievements ?? [];
+  const insights = (coachInsightsData?.insights ?? []).filter((i) => hasDevice || !i.requiresDevice);
+  const emptyBody =
+    metric === 'workouts'
+      ? 'Complete a workout session to see frequency and volume trends.'
+      : metric === 'calories' || metric === 'protein'
+        ? 'Log meals to track your nutrition and macronutrient targets.'
+        : metric === 'water'
+          ? 'Log your daily water intake to track hydration consistency.'
+          : metric === 'weight'
+            ? 'Record your weigh-in to begin tracking weight progression.'
+            : WEARABLES_ENABLED
+              ? 'Connect wearable health data to display activity metrics.'
+              : 'No activity metrics recorded yet.';
+  const unitless = m.unit === 'h' ? fmt(last, 'h') : Number(last.toFixed(1)).toLocaleString();
+  const deltaText =
+    m.unit === 'h'
+      ? fmt(Math.abs(delta), 'h')
+      : `${delta > 0 ? '+' : '−'}${Math.abs(Number(delta.toFixed(1))).toLocaleString()}${m.unit && m.unit !== 'sessions' ? ` ${m.unit}` : ''}`;
+
+  const nutrition = advNutrition[range];
+  const workouts = advWorkouts[range];
+  const hydration = advHydration[range];
+  const summary =
+    (metric === 'calories' || metric === 'protein') && nutrition?.macroSplit?.length
+      ? nutrition.macroSplit.map((split) => ({ label: split.label, value: `${split.grams}g (${split.pct}%)` }))
+      : metric === 'workouts' && workouts
+        ? [
+            { label: 'Avg Duration', value: `${workouts.avgDurationMin} min` },
+            { label: 'Consistency', value: `${workouts.consistencyPct}%` },
+            {
+              label: 'Total Volume',
+              value:
+                workouts.totalVolumeKg >= 1000
+                  ? `${(workouts.totalVolumeKg / 1000).toFixed(1)} t`
+                  : `${Math.round(workouts.totalVolumeKg)} kg`,
+            },
+          ]
+        : metric === 'water' && hydration
+          ? [
+              {
+                label: 'Daily Avg',
+                value:
+                  hydration.avgWaterMl >= 1000
+                    ? `${(hydration.avgWaterMl / 1000).toFixed(1)} L`
+                    : `${hydration.avgWaterMl} ml`,
+              },
+              { label: 'Goal Adherence', value: `${hydration.adherencePct}%` },
+              { label: 'Target', value: `${(hydration.targetWaterMl / 1000).toFixed(1)} L` },
+            ]
+          : undefined;
 
   return (
-    <Screen
-      title="Progress"
-      subtitle="Trends, goals and AI reports"
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={handleRefresh}
-          tintColor={colors.accentStrong}
-        />
-      }
-    >
-      <View style={styles.container}>
-        <SegmentedControl
-          options={[
-            { value: 'D', label: 'Daily' },
-            { value: 'W', label: 'Weekly' },
-            { value: 'M', label: 'Monthly' },
-            { value: 'Y', label: 'Yearly' },
-          ]}
-          value={range}
-          onChange={(val) => setRange(val as TimeRange)}
-        />
-
-        {/* Metric selection chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.chipsBleed}
-          contentContainerStyle={styles.chipsScroll}
-        >
-          {(Object.keys(progressMetrics) as MetricKey[]).map((k) => (
-            <Chip
-              key={k}
-              label={progressMetrics[k].label}
-              selected={k === metric}
-              onPress={() => setMetric(k)}
-            />
-          ))}
-        </ScrollView>
-
-        {/* Metric chart card */}
-        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-          {blocked ? (
-            <EmptyState
-              compact
-              icon={m.label === 'Sleep' ? FileText : Target}
-              title={
-                WEARABLES_ENABLED
-                  ? `${m.label} needs a wearable`
-                  : `${m.label} data unavailable`
-              }
-              body={
-                WEARABLES_ENABLED
-                  ? 'Connect Apple Health or Health Connect to see this trend.'
-                  : 'No records available to display for this metric.'
-              }
-              actionLabel={WEARABLES_ENABLED ? 'Connect' : undefined}
-              onAction={WEARABLES_ENABLED ? () => navigate('healthIntegration') : undefined}
-            />
-          ) : (
-            <>
-              <Text style={[styles.metricLabel, { color: colors.muted }]}>
-                {m.label} · {rangeLabels[range]}
-              </Text>
-              <View style={styles.metricValRow}>
-                <Text style={[styles.metricNumber, { color: colors.ink }]}>
-                  {noValue ? '—' : fmt(last, m.unit)}
-                </Text>
-                {noValue ? null : (
-                  <Text
-                    style={[
-                      styles.metricDelta,
-                      {
-                        color: improving ? colors.good : colors.warn,
-                        backgroundColor: improving ? colors.successLight : colors.warningLight,
-                      },
-                    ]}
-                  >
-                    {delta > 0 ? '+' : ''}
-                    {m.unit === 'h'
-                      ? fmt(Math.abs(delta), 'h')
-                      : `${Number(delta.toFixed(1)).toLocaleString()}`}{' '}
-                    vs start
-                  </Text>
-                )}
-              </View>
-              <View style={styles.chartWrapper}>
-                {hasEmptyPoints ? (
-                  <EmptyState
-                    compact
-                    icon={metric === 'weight' ? Scale : BarChart3}
-                    title={`No ${m.label.toLowerCase()} data for ${rangeLabels[range].toLowerCase()}`}
-                    body={
-                      metric === 'workouts'
-                        ? 'Complete a workout session to see frequency and volume trends.'
-                        : metric === 'calories' || metric === 'protein'
-                          ? 'Log meals to track your nutrition and macronutrient targets.'
-                          : metric === 'water'
-                            ? 'Log your daily water intake to track hydration consistency.'
-                            : metric === 'weight'
-                              ? 'Record your weigh-in to begin tracking weight progression.'
-                              : WEARABLES_ENABLED
-                                ? 'Connect wearable health data to display activity metrics.'
-                                : 'No activity metrics recorded yet.'
-                    }
-                  />
-                ) : m.chart === 'line' ? (
-                  <LineChart
-                    key={`${metric}-${range}`}
-                    points={points}
-                    target={liveData?.goal}
-                    targetLabel={liveData?.goal != null ? `Goal ${liveData.goal}` : undefined}
-                    subtitle={metric === 'weight' ? 'EMA trend smoothed' : undefined}
-                    formatValue={(v) => fmt(v, m.unit)}
-                    height={170}
-                    strokeColor={colors.accent}
-                  />
-                ) : (
-                  <BarChart
-                    key={`${metric}-${range}`}
-                    data={points}
-                    goal={liveData?.goal}
-                    formatValue={(v) => fmt(v, m.unit)}
-                    height={150}
-                    barColor={colors.accent}
-                  />
-                )}
-              </View>
-
-              {/* Macro breakdown when viewing nutrition */}
-              {(metric === 'calories' || metric === 'protein') &&
-                advNutrition[range]?.macroSplit &&
-                advNutrition[range].macroSplit.length > 0 &&
-                !hasEmptyPoints && (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-around',
-                      marginTop: 12,
-                      paddingTop: 10,
-                      borderTopWidth: 1,
-                      borderTopColor: colors.line,
-                    }}
-                  >
-                    {advNutrition[range].macroSplit.map((split) => (
-                      <View key={split.label} style={{ alignItems: 'center' }}>
-                        <Text style={{ fontSize: 11, color: colors.muted }}>{split.label}</Text>
-                        <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>
-                          {split.grams}g{' '}
-                          <Text style={{ fontSize: 10, color: colors.muted }}>({split.pct}%)</Text>
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-
-              {/* Workout performance summary */}
-              {metric === 'workouts' && advWorkouts[range] && !hasEmptyPoints && (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-around',
-                    marginTop: 12,
-                    paddingTop: 10,
-                    borderTopWidth: 1,
-                    borderTopColor: colors.line,
-                  }}
-                >
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 11, color: colors.muted }}>Avg Duration</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>
-                      {advWorkouts[range].avgDurationMin} min
-                    </Text>
-                  </View>
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 11, color: colors.muted }}>Consistency</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>
-                      {advWorkouts[range].consistencyPct}%
-                    </Text>
-                  </View>
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 11, color: colors.muted }}>Total Volume</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>
-                      {advWorkouts[range].totalVolumeKg >= 1000
-                        ? `${(advWorkouts[range].totalVolumeKg / 1000).toFixed(1)} t`
-                        : `${Math.round(advWorkouts[range].totalVolumeKg)} kg`}
-                    </Text>
-                  </View>
-                </View>
-              )}
-
-              {/* Hydration consistency summary */}
-              {metric === 'water' && advHydration[range] && !hasEmptyPoints && (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-around',
-                    marginTop: 12,
-                    paddingTop: 10,
-                    borderTopWidth: 1,
-                    borderTopColor: colors.line,
-                  }}
-                >
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 11, color: colors.muted }}>Daily Avg</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>
-                      {advHydration[range].avgWaterMl >= 1000
-                        ? `${(advHydration[range].avgWaterMl / 1000).toFixed(1)} L`
-                        : `${advHydration[range].avgWaterMl} ml`}
-                    </Text>
-                  </View>
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 11, color: colors.muted }}>Goal Adherence</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>
-                      {advHydration[range].adherencePct}%
-                    </Text>
-                  </View>
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 11, color: colors.muted }}>Target</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>
-                      {(advHydration[range].targetWaterMl / 1000).toFixed(1)} L
-                    </Text>
-                  </View>
-                </View>
-              )}
-            </>
-          )}
-        </View>
-
-        {/* Month comparison */}
-        <View style={styles.sectionBlock}>
-          <SectionHeader
+    <View style={s.root}>
+      <StatusBar barStyle={p.statusBar} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[s.content, { paddingBottom: Math.max(insets.bottom, 12) + 96 }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => {
+              void handleRefresh();
+            }}
+            tintColor={p.orange}
+            colors={[p.orange]}
+          />
+        }
+      >
+        <ProgressHero />
+        <View style={s.sections}>
+          <RangeSwitch value={range} onChange={setRange} />
+          <MetricChips value={metric} onChange={setMetric} />
+          <MetricCard
+            metric={metric}
+            label={m.label}
+            rangeLabel={rangeLabels[range]}
+            unit={m.unit}
+            chart={m.chart}
+            points={points}
+            latest={noValue ? null : unitless}
+            delta={noValue ? 0 : delta}
+            deltaText={deltaText}
+            improving={improving}
+            blocked={Boolean(blocked)}
+            empty={hasEmptyPoints}
+            emptyBody={emptyBody}
+            summary={summary}
+            onSettings={() => navigate('goals')}
+            onConnect={() => navigate('healthIntegration')}
+          />
+          <ComparisonCard
             title={comparisonTitle}
-            action="Ask coach"
-            onAction={() => navigate('coach', { q: 'Compare this month with last month' })}
+            items={comparisonItems.map(([label, a, b, better]) => [String(label), String(a), String(b), Boolean(better)] as const)}
           />
-          <View
-            style={[
-              styles.compareCard,
-              { backgroundColor: colors.surface, borderColor: colors.line },
-            ]}
-          >
-            {comparisonItems.map(([label, a, b, better], idx, arr) => (
-              <View
-                key={label as string}
-                style={[
-                  styles.compareRow,
-                  { borderBottomColor: colors.line },
-                  idx === arr.length - 1 && { borderBottomWidth: 0 },
-                ]}
-              >
-                <Text style={[styles.compareLabel, { color: colors.ink }]}>{label as string}</Text>
-                <View style={styles.compareVals}>
-                  <Text
-                    style={[
-                      styles.compareA,
-                      {
-                        color: better ? colors.good : colors.ink,
-                        fontWeight: better ? '700' : '500',
-                      },
-                    ]}
-                  >
-                    {a as string}
-                  </Text>
-                  <Text style={[styles.compareB, { color: colors.muted }]}>{b as string}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
+          <InsightsCard
+            insights={insights}
+            loading={isCoachLoading && !coachInsightsData}
+            error={isCoachError && !coachInsightsData}
+            onRetry={() => {
+              void refetchCoachInsights();
+            }}
+            onAsk={(q) => navigate('coach', { q })}
+          />
+          <AchievementsCard achievements={activeAchievements} />
+          <ProgressLinks />
         </View>
-
-        {/* AI Insights */}
-        <View style={styles.sectionBlock}>
-          <SectionHeader title="AI insights" />
-          {isCoachLoading && !coachInsightsData ? (
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.line,
-                  padding: 20,
-                  alignItems: 'center',
-                },
-              ]}
-            >
-              <ActivityIndicator size="small" color={colors.accentStrong} />
-              <Text style={{ color: colors.muted, marginTop: 8, fontSize: 13 }}>
-                Analyzing your progress patterns...
-              </Text>
-            </View>
-          ) : isCoachError && !coachInsightsData ? (
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.line,
-                  padding: 16,
-                  alignItems: 'center',
-                },
-              ]}
-            >
-              <Text style={{ color: colors.muted, fontSize: 13 }}>
-                Unable to load AI insights right now.
-              </Text>
-              <TouchableOpacity onPress={() => refetchCoachInsights()} style={{ marginTop: 6 }}>
-                <Text
-                  style={{
-                    color: colors.ink,
-                    fontWeight: '600',
-                    textDecorationLine: 'underline',
-                    fontSize: 13,
-                  }}
-                >
-                  Tap to retry
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : !coachInsightsData?.insights || coachInsightsData.insights.length === 0 ? (
-            <View
-              style={[
-                styles.card,
-                { backgroundColor: colors.surface, borderColor: colors.line, padding: 16 },
-              ]}
-            >
-              <Text
-                style={{ color: colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 18 }}
-              >
-                No insights available yet. Log workouts, nutrition, or weight to generate AI
-                progress insights.
-              </Text>
-            </View>
-          ) : (
-            <View style={{ gap: 10 }}>
-              {coachInsightsData.insights
-                .filter((i) => hasDevice || !i.requiresDevice)
-                .map((i) => (
-                  <InsightCard
-                    key={i.id}
-                    insight={i}
-                    onAsk={() => navigate('coach', { q: i.question })}
-                  />
-                ))}
-            </View>
-          )}
-          <Text style={[styles.footnote, { color: colors.muted }]}>
-            Insights are patterns in your data, not diagnoses.
-          </Text>
-        </View>
-
-        {/* Achievements */}
-        <View style={styles.sectionBlock}>
-          <SectionHeader title="Achievements" />
-          {activeAchievements.length === 0 ? (
-            <View
-              style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}
-            >
-              <Text style={{ color: colors.muted, textAlign: 'center', padding: 12, fontSize: 13 }}>
-                No achievements earned yet. Log workouts, nutrition and weigh-ins to unlock
-                milestones.
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.achievementsGrid}>
-              {activeAchievements.map((a) => (
-                <View
-                  key={a.title}
-                  style={[
-                    styles.achCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.line,
-                      borderStyle: a.earned ? 'solid' : 'dashed',
-                    },
-                  ]}
-                >
-                  <Medal size={20} color={a.earned ? colors.accentStrong : colors.muted} />
-                  <Text style={[styles.achTitle, { color: colors.ink }]}>{a.title}</Text>
-                  <Text style={[styles.achDetail, { color: colors.muted }]}>
-                    {a.earned ? a.detail : `In progress · ${a.detail}`}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-
-        {/* Quick Nav Links */}
-        <ListGroup>
-          <ListRow
-            icon={Award}
-            title="Challenges & Badges"
-            subtitle="Earn points, level up, and unlock rewards"
-            onPress={() => navigate('challenges')}
-          />
-          <ListRow
-            icon={FileText}
-            title="AI reports"
-            subtitle="Weekly every Sunday · monthly on the 1st"
-            onPress={() => navigate('reports')}
-          />
-          <ListRow
-            icon={Target}
-            title="Goals"
-            subtitle="View and track your targets"
-            onPress={() => navigate('goals')}
-          />
-          <ListRow icon={Scale} title="Weight & body" onPress={() => navigate('weight')} />
-          <ListRow
-            icon={Trophy}
-            title="Personal records"
-            onPress={() => navigate('personalRecords')}
-          />
-        </ListGroup>
-      </View>
-    </Screen>
+      </ScrollView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    paddingBottom: 32,
-    gap: 18,
-  },
-  chipsScroll: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 20,
-  },
-  chipsBleed: {
-    marginHorizontal: -20,
-    flexGrow: 0,
-  },
-  card: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 18,
-  },
-  metricLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-  metricValRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 12,
-    marginTop: 4,
-  },
-  metricNumber: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -1,
-  },
-  metricDelta: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  chartWrapper: {
-    marginTop: 12,
-  },
-  sectionBlock: {
-    gap: 10,
-  },
-  compareCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  compareRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  compareLabel: {
-    fontSize: 14.5,
-    fontWeight: '500',
-  },
-  compareVals: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  compareA: {
-    fontSize: 13.5,
-    fontVariant: ['tabular-nums'],
-  },
-  compareB: {
-    fontSize: 13.5,
-    fontVariant: ['tabular-nums'],
-  },
-  footnote: {
-    fontSize: 11.5,
-    paddingHorizontal: 4,
-  },
-  achievementsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  achCard: {
-    width: '48.5%',
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
-    gap: 6,
-  },
-  achTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  achDetail: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
-});

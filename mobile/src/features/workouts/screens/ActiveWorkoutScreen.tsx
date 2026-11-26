@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 4,
-    paddingHorizontal: 20,
+    paddingHorizontal: premium.layout.gutter,
     marginTop: 8,
   },
   stripSlot: {
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: premium.layout.gutter,
     paddingTop: 12,
     paddingBottom: 24,
   },

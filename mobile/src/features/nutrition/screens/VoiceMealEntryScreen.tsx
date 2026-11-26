@@ -316,7 +316,7 @@ export function VoiceMealEntryScreen() {
                 onPress={handleParseManualText}
                 accessibilityLabel="Parse text"
               >
-                <Send size={18} color={colors.ink} />
+                <Send size={18} color={colors.accentInk} />
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -545,7 +545,7 @@ export function VoiceMealEntryScreen() {
                     onPress={handleParseManualText}
                     accessibilityLabel="Parse text"
                   >
-                    <Send size={18} color={colors.ink} />
+                    <Send size={18} color={colors.accentInk} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -599,9 +599,9 @@ export function VoiceMealEntryScreen() {
                   accessibilityLabel={phase === 'listening' ? 'Stop listening' : 'Start listening'}
                 >
                   {phase === 'listening' ? (
-                    <View style={[styles.stopSquare, { backgroundColor: colors.ink }]} />
+                    <View style={[styles.stopSquare, { backgroundColor: colors.accentInk }]} />
                   ) : (
-                    <Mic size={30} color={colors.ink} />
+                    <Mic size={30} color={colors.accentInk} />
                   )}
                 </TouchableOpacity>
               </View>
@@ -616,7 +616,7 @@ export function VoiceMealEntryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: premium.layout.gutter,
     justifyContent: 'space-between',
   },
   header: {

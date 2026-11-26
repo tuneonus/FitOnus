@@ -1,194 +1,211 @@
-import React from 'react';
-import { View, Text, Image, Pressable, ScrollView, StyleSheet } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Text, Pressable, ScrollView, StyleSheet, useWindowDimensions, StatusBar } from 'react-native';
+import { BlurTargetView, BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
+import {
+  Apple,
+  ArrowRight,
+  ChartNoAxesColumnIncreasing,
+  Dumbbell,
+  Flower2,
+} from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Dumbbell, Sparkles, Utensils } from 'lucide-react-native';
-import { useNavigation } from '../../../app/navigation/NavigationContext';
-import { Logo } from '../../../shared/components/common/Logo';
-import { Button } from '../../../shared/components/ui/Button';
-import { images } from '../../../shared/constants/images';
-import { useTheme } from '@/hooks/use-theme';
-import { premium } from '@/shared/theme/premium';
+
+import { useNavigation } from '@/app/navigation/NavigationContext';
+import { Button } from '@/shared/components/ui/Button';
+import { LEGAL_URLS } from '@/shared/constants/legalUrls';
+import { openUrl } from '@/shared/utils/openUrl';
+
+import { WelcomeBrand, WelcomeGradient, WelcomeSweep } from '../components/welcome-artwork';
+import { useWelcomeTheme } from './welcome.styles';
 
 const pillars = [
-  { icon: Dumbbell, label: 'Training' },
-  { icon: Utensils, label: 'Nutrition' },
-  { icon: Sparkles, label: 'AI coach' },
+  { icon: Dumbbell, label: 'Workout' },
+  { icon: Apple, label: 'Nutrition' },
+  { icon: Flower2, label: 'Wellness' },
+  { icon: ChartNoAxesColumnIncreasing, label: 'Progress' },
 ] as const;
 
-export function WelcomeScreen() {
-  const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+function WelcomeFeatures({
+  blurTarget,
+  expanded,
+}: {
+  blurTarget: React.RefObject<React.ComponentRef<typeof View> | null>;
+  expanded: boolean;
+}) {
+  const { styles, palette: welcomePalette } = useWelcomeTheme();
+  return (
+    <View style={styles.pillars}>
+      {pillars.map(({ icon: Icon, label }) => (
+        <View key={label} style={[styles.pillar, expanded && styles.pillarExpanded]}>
+          <BlurView
+            pointerEvents="none"
+            blurTarget={blurTarget}
+            blurMethod="dimezisBlurViewSdk31Plus"
+            intensity={24}
+            tint="dark"
+            style={StyleSheet.absoluteFill}
+          />
+          <WelcomeGradient variant="glass" />
+          <View style={styles.pillarContent}>
+            <Icon size={28} color={welcomePalette.amber} strokeWidth={1.8} aria-hidden />
+            <Text style={styles.pillarText}>{label}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function WelcomeArrow({ size = 22 }: { size?: number }) {
+  const { styles, palette: welcomePalette } = useWelcomeTheme();
+  return <ArrowRight size={size} color={welcomePalette.navy} strokeWidth={2} aria-hidden />;
+}
+
+function WelcomeActions() {
+  const { styles, palette: welcomePalette } = useWelcomeTheme();
   const { navigate } = useNavigation();
+  return (
+    <View style={styles.actions}>
+      <View style={styles.primaryGlow}>
+        <View pointerEvents="none" style={styles.primaryFill}>
+          <WelcomeGradient variant="amber" />
+        </View>
+        <Button
+          title="Get Started"
+          size="lg"
+          fullWidth
+          iconRight={WelcomeArrow}
+          onPress={() => navigate('signup')}
+          style={styles.primaryButton}
+          textStyle={styles.primaryButtonText}
+        />
+      </View>
+      <Button
+        title="I already have an account"
+        variant="outline"
+        size="lg"
+        fullWidth
+        onPress={() => navigate('login')}
+        style={styles.secondaryButton}
+        textStyle={styles.secondaryButtonText}
+      />
+    </View>
+  );
+}
+
+function WelcomeLegal() {
+  const { styles, palette: welcomePalette } = useWelcomeTheme();
+  return (
+    <View style={styles.legal}>
+      <Text style={styles.legalText}>By continuing, you agree to our</Text>
+      <View style={styles.legalLinks}>
+        <Pressable
+          accessibilityRole="link"
+          style={styles.legalLinkTarget}
+          onPress={() => void openUrl(LEGAL_URLS.terms)}
+        >
+          <Text style={styles.legalLink}>Terms</Text>
+        </Pressable>
+        <Text style={styles.legalText}>and</Text>
+        <Pressable
+          accessibilityRole="link"
+          style={styles.legalLinkTarget}
+          onPress={() => void openUrl(LEGAL_URLS.privacy)}
+        >
+          <Text style={styles.legalLink}>Privacy Policy</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function WelcomeBackdrop({
+  blurTarget,
+  top,
+  height,
+}: {
+  blurTarget: React.RefObject<React.ComponentRef<typeof View> | null>;
+  top: number;
+  height: number;
+}) {
+  const { styles, palette: welcomePalette } = useWelcomeTheme();
+  return (
+    <BlurTargetView ref={blurTarget} pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={[styles.photoWrap, { top, height }]}>
+        <Image
+          source={require('../../../../assets/images/welcome-balance.png')}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          accessible={false}
+        />
+        <WelcomeGradient variant="photo" />
+      </View>
+      <WelcomeSweep />
+    </BlurTargetView>
+  );
+}
+
+function WelcomeIntroduction({ compact }: { compact: boolean }) {
+  const { styles, palette: welcomePalette } = useWelcomeTheme();
+  return (
+    <View style={styles.introduction}>
+      <Text accessibilityRole="header" style={[styles.headline, compact && styles.headlineCompact]}>
+        Fitness & Wellness{'\n'}
+        <Text style={styles.headlineAccent}>in Balance.</Text>
+      </Text>
+      <View style={styles.divider} />
+      <Text style={styles.subheadline}>
+        Workouts, nutrition and progress in one place — with an AI coach that guides you in plain
+        language.
+      </Text>
+    </View>
+  );
+}
+
+/** The public entry screen; authentication and navigation stay in the existing flow. */
+export function WelcomeScreen() {
+  const { styles, palette: welcomePalette } = useWelcomeTheme();
+  const insets = useSafeAreaInsets();
+  const { height, width, fontScale } = useWindowDimensions();
+  const blurTarget = useRef<React.ComponentRef<typeof View> | null>(null);
+  const heroHeight = Math.min(260, Math.max(144, (height - insets.top - insets.bottom) * 0.26));
+  const gutter = width < 360 ? 18 : 24;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.hero }]}>
-      {/* Full-bleed photo that fades into the brand surface behind the content. */}
-      <View style={styles.photoWrap} pointerEvents="none">
-        <Image source={images.welcomeHero} style={styles.photo} resizeMode="cover" />
-        <Svg
-          width="100%"
-          height="100%"
-          style={StyleSheet.absoluteFill}
-          preserveAspectRatio="none"
-          viewBox="0 0 1 1"
-        >
-          <Defs>
-            <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.hero} stopOpacity="0.55" />
-              <Stop offset="0.28" stopColor={colors.hero} stopOpacity="0" />
-              <Stop offset="0.62" stopColor={colors.hero} stopOpacity="0.35" />
-              <Stop offset="1" stopColor={colors.hero} stopOpacity="1" />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="1" height="1" fill="url(#fade)" />
-        </Svg>
-      </View>
-
+    <View style={styles.container}>
+      <StatusBar barStyle={welcomePalette.statusBar} />
       <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: Math.max(insets.top + 12, 40),
-            paddingBottom: Math.max(insets.bottom + 16, 28),
-          },
-        ]}
         bounces={false}
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
       >
-        <Logo size={52} withWordmark tone="hero" />
-
-        <View style={styles.spacer} />
-
-        <View>
-          <Text style={[styles.eyebrow, { color: colors.highlight }]}>OWN YOUR FITNESS.</Text>
-          <Text accessibilityRole="header" style={[styles.headline, { color: colors.heroInk }]}>
-            Train with intent.{'\n'}Eat with purpose.{'\n'}See real progress.
-          </Text>
-          <Text style={[styles.subheadline, { color: colors.heroMuted }]}>
-            Workouts, meals and progress in one place — with an AI coach that answers in plain
-            language.
-          </Text>
-
-          <View style={styles.pillars}>
-            {pillars.map(({ icon: Icon, label }) => (
-              <View
-                key={label}
-                style={[styles.pillar, { backgroundColor: 'rgba(244, 244, 238, 0.08)' }]}
-              >
-                <Icon size={15} color={colors.highlight} strokeWidth={2.2} />
-                <Text style={[styles.pillarText, { color: colors.heroInk }]}>{label}</Text>
-              </View>
-            ))}
+        <View style={styles.stage}>
+          <WelcomeBackdrop
+            blurTarget={blurTarget}
+            top={insets.top + Math.max(54, 59 * fontScale - 5)}
+            height={heroHeight + 80}
+          />
+          <View
+            style={[
+              styles.content,
+              {
+                paddingTop: insets.top + 12,
+                paddingBottom: Math.max(insets.bottom + 16, 28),
+                paddingLeft: gutter + insets.left,
+                paddingRight: gutter + insets.right,
+              },
+            ]}
+          >
+            <WelcomeBrand />
+            <View pointerEvents="none" style={{ height: heroHeight }} />
+            <WelcomeIntroduction compact={width < 360} />
+            <WelcomeFeatures blurTarget={blurTarget} expanded={fontScale > 1.3} />
+            <WelcomeActions />
+            <WelcomeLegal />
           </View>
-
-          <View style={styles.buttonStack}>
-            <Button title="Get started" size="lg" fullWidth onPress={() => navigate('signup')} />
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => navigate('login')}
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                {
-                  borderColor: 'rgba(244, 244, 238, 0.22)',
-                  backgroundColor: pressed ? 'rgba(244, 244, 238, 0.08)' : 'transparent',
-                },
-              ]}
-            >
-              <Text style={[styles.secondaryButtonText, { color: colors.heroInk }]}>
-                I already have an account
-              </Text>
-            </Pressable>
-          </View>
-
-          <Text style={[styles.legalText, { color: colors.heroMuted }]}>
-            By continuing you agree to our Terms and Privacy Policy.
-          </Text>
         </View>
       </ScrollView>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  photoWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: '30%',
-  },
-  photo: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-  },
-  spacer: {
-    flex: 1,
-    minHeight: 180,
-  },
-  eyebrow: {
-    ...premium.type.eyebrow,
-    letterSpacing: 2,
-    marginBottom: 12,
-  },
-  headline: {
-    fontSize: 34,
-    lineHeight: 39,
-    fontWeight: '800',
-    letterSpacing: -1.2,
-  },
-  subheadline: {
-    ...premium.type.body,
-    marginTop: 14,
-  },
-  pillars: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 20,
-  },
-  pillar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 32,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-  },
-  pillarText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  buttonStack: {
-    marginTop: 28,
-    gap: 10,
-  },
-  secondaryButton: {
-    height: 56,
-    borderRadius: 18,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  legalText: {
-    fontSize: 12,
-    lineHeight: 17,
-    textAlign: 'center',
-    marginTop: 18,
-  },
-});
