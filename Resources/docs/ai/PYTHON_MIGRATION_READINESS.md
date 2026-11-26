@@ -1,7 +1,7 @@
 # OnusFit — Python AI Backend Migration Readiness Assessment
 
 **Date:** 2026-11-18 · **Type:** read-only assessment; no application code, schema, config or dependency was changed.
-**Background (not overwritten):** [AI baseline](../../AI_ENGINEERING_BASELINE.md) · [AI roadmap](../../AI_ENGINEERING_ROADMAP.md) · [AI architecture proposal](../../AI_ARCHITECTURE_PROPOSAL.md) · [project structure](../architecture/PROJECT_STRUCTURE.md)
+**Background (not overwritten):** [AI baseline](AI_ENGINEERING_BASELINE.md) · [AI roadmap](AI_ENGINEERING_ROADMAP.md) · [AI architecture proposal](AI_ARCHITECTURE_PROPOSAL.md) · [project structure](../architecture/PROJECT_STRUCTURE.md)
 
 > **Status update (2026-11-19):** coach chat, coach insights, voice meal, speech transcription and meal photo analysis have since been migrated and made Python-only on branch `development` (no Node fallback, no flag); see `docs/ai/learning/02-python-only-ai-architecture.md`, `03-voice-meal-python-migration.md` and `04-python-speech-transcription.md` and `05-python-meal-photo-analysis.md` and `06-python-coach-insights.md`. No user-facing AI feature calls Gemini from Node any more. Sections below describe the state *before* that work and remain as the assessment of record. The Node `GeminiClient`, `GeminiExecutor` and `GeminiRuntimeService.executeWithTelemetry` they mention were removed in Phase 8 (2026-11-19); see `docs/architecture/PROJECT_STRUCTURE.md` §10 #15.
 

@@ -1,6 +1,6 @@
 # OnusFit — AI Architecture Proposal
 
-**Date:** 2026-11-18 · **Status:** Proposal only. The only part that exists is a health-endpoint foundation in `ai-backend/` (see [docs/architecture/PROJECT_STRUCTURE.md](Resources/docs/architecture/PROJECT_STRUCTURE.md)); no AI feature is implemented in Python.
+**Date:** 2026-11-18 · **Status:** Proposal only. The only part that exists is a health-endpoint foundation in `ai-backend/` (see [docs/architecture/PROJECT_STRUCTURE.md](../architecture/PROJECT_STRUCTURE.md)); no AI feature is implemented in Python.
 **Naming decision (2026-11-18):** the Python application lives in **`ai-backend/`** with package **`onusfit_ai`**. Earlier drafts of this document and the roadmap called it `ai-service/`; "AI service" in the prose below means that application. The `graphs/` folder is named **`workflows/`**.
 **Inputs:** `AI_ENGINEERING_BASELINE.md` (what exists) · `AI_ENGINEERING_ROADMAP.md` (how to get there)
 

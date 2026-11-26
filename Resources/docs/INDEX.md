@@ -28,16 +28,18 @@ Keep the context needed to maintain the application: agent instructions, product
 
 ## AI engineering context
 
-- [Baseline findings](../../AI_ENGINEERING_BASELINE.md)
-- [Architecture proposal](../../AI_ARCHITECTURE_PROPOSAL.md)
-- [Engineering roadmap](../../AI_ENGINEERING_ROADMAP.md)
+- [Baseline findings](ai/AI_ENGINEERING_BASELINE.md)
+- [Architecture proposal](ai/AI_ARCHITECTURE_PROPOSAL.md)
+- [Engineering roadmap](ai/AI_ENGINEERING_ROADMAP.md)
+- [Complete AI engineering audit](ai/ONUSFIT_AI_ENGINEERING_AUDIT.md)
+- [AI implementation roadmap](ai/ONUSFIT_AI_IMPLEMENTATION_ROADMAP.md)
 - [AI learning guides](ai-learning/existing-ai-engineering/00-learning-index.md)
 - [Phase 09: AI Agent Fundamentals](ai-learning/phase-09-ai-agent-fundamentals.md)
 - [Phase 10: LangGraph Agent Workflows](ai-learning/phase-10-langgraph-agent-workflows.md)
 - [Phase 11: AI Workout Planner](ai-learning/phase-11-ai-workout-planner.md)
 - [Phase 12: Model Context Protocol (MCP)](ai-learning/phase-12-model-context-protocol.md)
 - [Phase 12: AI Agent Protocols & Tool Ecosystem](ai-learning/phase-12-ai-agent-protocols-and-tool-ecosystem.md)
-- [Phase 12 Learning Guide](../../PHASE_12_LEARNING_GUIDE.md)
+- [Phase 12 Learning Guide](ai-learning/PHASE_12_LEARNING_GUIDE.md)
 - [Phase 13: Multi-Agent Systems](ai-learning/phase-13-multi-agent-systems.md)
 - [Phase 17: AI Observability](ai-learning/phase-17-ai-observability.md)
 - [Phase 15: Multimodal AI Engineering](ai-learning/phase-15-multimodal-ai-engineering.md)

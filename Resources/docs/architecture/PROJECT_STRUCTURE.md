@@ -2,7 +2,7 @@
 
 **Last verified:** 2026-11-19 against the working tree. The source code is the source of truth; if this file disagrees with the code, fix this file.
 
-Related: [AI baseline](../../AI_ENGINEERING_BASELINE.md) · [AI architecture proposal](../../AI_ARCHITECTURE_PROPOSAL.md) · [AI roadmap](../../AI_ENGINEERING_ROADMAP.md) · [backend architecture](../../backend/docs/architecture.md) · [AI reliability](../../backend/docs/ai-reliability.md)
+Related: [AI baseline](../ai/AI_ENGINEERING_BASELINE.md) · [AI architecture proposal](../ai/AI_ARCHITECTURE_PROPOSAL.md) · [AI roadmap](../ai/AI_ENGINEERING_ROADMAP.md) · [backend architecture](../../../backend/docs/architecture.md) · [AI reliability](../../../backend/docs/ai-reliability.md)
 
 ---
 
@@ -18,10 +18,12 @@ FitOnus/
 ├── Resources/     Design source (Figma exports) and the real docs/ folder
 ├── .github/       CI (backend, mobile, admin, secret scan, docker build; `ai-backend.yml`: pytest, Ruff, mypy, Docker build + smoke test)
 ├── AGENTS.md      Entry point for coding agents
-└── AI_*.md        AI engineering baseline / roadmap / architecture proposal (root, linked from the docs index)
+├── README.md      Project entry point and links to component guides
+└── compose.yaml   Local service composition
 ```
 
 Root-level configuration (`.gitignore`, `.gitleaksignore`, `.github/`) stays at the root on purpose.
+AI audits, proposals, and roadmaps live in `Resources/docs/ai/`; learning guides live in `Resources/docs/ai-learning/`.
 
 ---
 

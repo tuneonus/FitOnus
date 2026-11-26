@@ -46,12 +46,15 @@ Thumbs.db
 .idea/
 .vscode/
 
-# TypeScript & Build Caches
+# Build and tool caches
 *.tsbuildinfo
 .turbo/
 .cache/
 .vite/
 .vitest-cache/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
 
 # Temporary files and editor recovery files
 *.tmp

@@ -3,7 +3,7 @@
 > **Component:** Model Context Protocol (MCP) & Autonomous AI Agent Subsystem  
 > **Status:** IMPLEMENTED & PRODUCTION-VERIFIED  
 > **Frameworks:** Python 3.12 (`FastAPI`, `mcp==2.3.0`, `Pydantic v2`), Node.js / Express 5 (`TypeScript`, `Zod v4`)  
-> **Master Learning Guide:** [PHASE_12_LEARNING_GUIDE.md](../../../PHASE_12_LEARNING_GUIDE.md)
+> **Master Learning Guide:** [PHASE_12_LEARNING_GUIDE.md](PHASE_12_LEARNING_GUIDE.md)
 
 ---
 
@@ -61,5 +61,5 @@ ai-backend/src/onusfit_ai/features/mcp/
 - **Offline Evaluation Benchmark**: 7 tests passing in `ai-backend/tests/evals/offline/test_mcp_eval.py` across 32 golden test cases in `mcp_tools_benchmark.json`
 - **Node.js Typecheck & Tests**: 191 test files, 2917 passed in `backend`
 
-For detailed deep-dive explanations, request lifecycles, debugging patterns, and interview questions, refer to the master [PHASE_12_LEARNING_GUIDE.md](../../../PHASE_12_LEARNING_GUIDE.md).
+For detailed deep-dive explanations, request lifecycles, debugging patterns, and interview questions, refer to the master [PHASE_12_LEARNING_GUIDE.md](PHASE_12_LEARNING_GUIDE.md).
 
