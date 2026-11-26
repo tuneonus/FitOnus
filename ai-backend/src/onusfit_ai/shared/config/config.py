@@ -7,6 +7,8 @@ never from code or request bodies, and are never logged.
 import os
 from dataclasses import dataclass
 
+from onusfit_ai.shared.config.langsmith import langsmith_configuration_problems
+
 # Minimum length of the shared secret used to verify Node's service tokens (HS256).
 MIN_SERVICE_SECRET_LENGTH = 32
 
@@ -157,4 +159,7 @@ def configuration_problems() -> list[str]:
         problems.append("AI_COACH_STREAMING_ENABLED must be true/false (failing closed)")
     if not 0.05 <= settings.stream_heartbeat_interval_s <= 60.0:
         problems.append("AI_STREAM_HEARTBEAT_INTERVAL_S must be between 0.05 and 60")
+    # LangSmith: an unsafe tracing setup (content capture in production, the SDK-wide switch, a
+    # missing key, ...) stops a production start like any other bad setting.
+    problems.extend(langsmith_configuration_problems(os.environ, environment=settings.environment))
     return problems

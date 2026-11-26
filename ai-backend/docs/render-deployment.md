@@ -60,6 +60,7 @@ Keep **one instance**. The replay-protection cache for tokens and the Gemini mod
 | `LOG_FORMAT` | no | `json` (default) | One JSON object per line: what you want on Render. `text` is for local development. An unknown value stops a production start. |
 | `GEMINI_ATTEMPT_TIMEOUT_S` | no | `20` (default) | Longest single Gemini attempt. Leave unless you have measured a reason. |
 | `AI_SERVICE_JWT_ISSUER`, `AI_SERVICE_JWT_AUDIENCE` | no | leave unset | Must match the Node code's constants. |
+| `AI_LANGSMITH_TRACING_ENABLED` | no | `false` (default) | `true` sends metadata-only LangSmith traces for a sample of AI requests. Then also set `LANGSMITH_API_KEY` (a production **service key**, marked as a secret); optionally `LANGSMITH_ENDPOINT` (EU region) and `AI_LANGSMITH_SAMPLE_RATE` (default `0.1`). Production refuses to start with `AI_LANGSMITH_CAPTURE_CONTENT=true`, `LANGSMITH_TRACING=true` or a development project name. See [langsmith.md](langsmith.md). |
 | `PORT` | **do not set** | – | Render sets it (default `10000`, verified). The container listens on `0.0.0.0:$PORT`. |
 
 Never put a secret in the Dockerfile, in a build argument, or in the repository. (Render turns environment variables into Docker build arguments too (verified); the Dockerfile does not reference any, so nothing secret is baked into a layer.)

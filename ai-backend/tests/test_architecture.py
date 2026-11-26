@@ -67,7 +67,11 @@ PURE_SHARED = (
 )
 # The one module allowed to import each provider/security library.
 SDK_HOMES = {
-    "google": {"shared.llm.gemini"},
+    # dependencies.py is the composition root: when LangSmith is on it builds the SDK client
+    # itself, so the traced wrapper can be injected through GeminiClient(sdk_client=...).
+    "google": {"shared.llm.gemini", "shared.llm.dependencies"},
+    # The rest of shared/langsmith uses the SDK only through runtime.py.
+    "langsmith": {"shared.langsmith.runtime"},
     "httpx": {"shared.llm.errors", "shared.tools.client"},
     "jwt": {"shared.auth.auth"},
     "mcp": {
@@ -386,8 +390,13 @@ def _tree(tmp_path: Path, files: dict[str, str]) -> Path:
         ),
         pytest.param(
             {"features/a/presentation/r.py": "from google import genai\n"},
-            "only ['shared.llm.gemini'] may import 'google'",
+            "only ['shared.llm.dependencies', 'shared.llm.gemini'] may import 'google'",
             id="sdk-outside-its-home",
+        ),
+        pytest.param(
+            {"shared/langsmith/llm.py": "from langsmith import RunTree\n"},
+            "only ['shared.langsmith.runtime'] may import 'langsmith'",
+            id="langsmith-outside-its-home",
         ),
         pytest.param(
             {

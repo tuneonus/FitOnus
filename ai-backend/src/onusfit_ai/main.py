@@ -1,6 +1,7 @@
 """Application entry point: `uvicorn onusfit_ai.main:app`."""
 
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -36,6 +37,8 @@ from onusfit_ai.shared.contracts.common import AudioInput, ImageInput, ModelSele
 from onusfit_ai.shared.errors import register_error_handlers
 from onusfit_ai.shared.health import router as health_router
 from onusfit_ai.shared.health import set_shutting_down
+from onusfit_ai.shared.langsmith.middleware import LangSmithTracingMiddleware
+from onusfit_ai.shared.langsmith.setup import setup_langsmith_from_env, shutdown_langsmith
 from onusfit_ai.shared.logging import configure_logging, log_event
 from onusfit_ai.shared.observability import RequestObservabilityMiddleware
 from onusfit_ai.shared.observability.router import router as observability_router
@@ -241,6 +244,9 @@ def run_startup_checks() -> None:
             geminiKeyConfigured=bool(settings.gemini_api_key),  # presence only, never the value
             serviceSecretConfigured=bool(settings.service_jwt_secret),
         )
+        # After the checks above: an unsafe LangSmith setup has already stopped a production start;
+        # elsewhere any LangSmith problem leaves tracing off.
+        setup_langsmith_from_env(os.environ, environment=settings.environment)
 
 
 @asynccontextmanager
@@ -252,6 +258,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         set_shutting_down(True)
+        await shutdown_langsmith()  # bounded: sends queued traces for at most a few seconds
         await close_shared_http_client()
 
 
@@ -272,7 +279,9 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     # Middleware added last is outermost: the body limit sits inside observability, so a refused
-    # request is still logged with its correlation ids.
+    # request is still logged with its correlation ids. LangSmith is innermost: it reads the ids the
+    # observability middleware binds, and never traces a request the body limit refused.
+    app.add_middleware(LangSmithTracingMiddleware)
     app.add_middleware(RequestBodyLimitMiddleware, max_bytes=MAX_REQUEST_BODY_BYTES)
     # Observability middleware wraps requests to bind correlation IDs into contextvars for logging.
     app.add_middleware(RequestObservabilityMiddleware)

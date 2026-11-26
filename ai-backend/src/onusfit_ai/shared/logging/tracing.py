@@ -11,8 +11,8 @@ import secrets
 import threading
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager, contextmanager
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import AbstractContextManager, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -254,6 +254,48 @@ class SpanHandle:
         self.error_category = error_category
 
 
+# An optional exporter for live spans (LangSmith registers one when tracing is configured: see
+# shared/langsmith/spans.py). It is called as each span opens and returns a context manager that
+# wraps the span's body, so the exporter sees the real start, end, outcome and nesting. Kept as a
+# plain callable so this module stays free of any SDK.
+SpanObserver = Callable[[str, "SpanHandle"], AbstractContextManager[object]]
+_span_observer: SpanObserver | None = None
+
+
+def set_span_observer(observer: SpanObserver | None) -> None:
+    """Install (or remove, with None) the exporter that also receives every live span."""
+    global _span_observer
+    _span_observer = observer
+
+
+@contextmanager
+def _observed(operation: str, handle: "SpanHandle") -> Iterator[None]:
+    """Run the span body inside the observer's context; the observer can never break it."""
+    observer = _span_observer
+    manager: AbstractContextManager[object] | None = None
+    if observer is not None:
+        try:
+            manager = observer(operation, handle)
+            manager.__enter__()
+        except Exception:  # noqa: BLE001 - observability must never break application flow
+            manager = None
+    try:
+        yield
+    except BaseException as exc:
+        if manager is not None:
+            try:
+                manager.__exit__(type(exc), exc, exc.__traceback__)
+            except Exception:  # noqa: BLE001
+                pass
+        raise
+    else:
+        if manager is not None:
+            try:
+                manager.__exit__(None, None, None)
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def _finalize_span(
     recorder: BoundedSpanRecorder,
     handle: SpanHandle,
@@ -302,7 +344,8 @@ def start_span(
             handle.set_attribute(k, v)
     started = time.monotonic()
     try:
-        yield handle
+        with _observed(operation, handle):
+            yield handle
     except Exception as exc:
         if handle.status != "error":
             handle.mark_error(type(exc).__name__)
@@ -330,7 +373,8 @@ async def start_async_span(
             handle.set_attribute(k, v)
     started = time.monotonic()
     try:
-        yield handle
+        with _observed(operation, handle):
+            yield handle
     except Exception as exc:
         if handle.status != "error":
             handle.mark_error(type(exc).__name__)

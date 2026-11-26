@@ -90,6 +90,7 @@ ai-backend/
 | `LOG_FORMAT` | no (default `json`) | `json`: one JSON object per line (what Render and log tools want; same field names as the Node API). `text`: readable lines for local development. |
 | `GEMINI_ATTEMPT_TIMEOUT_S` | no (default `20`) | Max seconds for one Gemini attempt (0 < value <= 60). |
 | `AI_SERVICE_JWT_ISSUER` / `AI_SERVICE_JWT_AUDIENCE` | no | Defaults match the Node side (`onusfit-node-api` / `onusfit-ai-backend`). |
+| `AI_LANGSMITH_TRACING_ENABLED` | no (default `false`) | LangSmith tracing. Needs `LANGSMITH_API_KEY`. Optional: `LANGSMITH_PROJECT` (default `onusfit-ai-<env>`), `AI_LANGSMITH_SAMPLE_RATE` (default `0.1` in production, `1.0` elsewhere), `LANGSMITH_ENDPOINT`. Traces are metadata-only. `AI_LANGSMITH_CAPTURE_CONTENT` is development-only. `LANGSMITH_TRACING` must stay unset. See [docs/langsmith.md](docs/langsmith.md). |
 
 ## Run locally
 
