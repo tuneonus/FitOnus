@@ -54,6 +54,12 @@ import type { PrivateObjectStore } from './shared/storage/private-object-store.j
 import { R2ObjectStore } from './shared/storage/r2-object-store.js';
 import type { Logger } from './shared/logging/logger.js';
 import { RedisAiRateLimitStore } from './shared/ai/redis-ai-rate-limit-store.js';
+import { PgSemanticCacheIndex } from './shared/ai/semantic-cache/pg-semantic-cache-index.js';
+import {
+  RedisSemanticCacheStore,
+  SemanticCacheCipher,
+} from './shared/ai/semantic-cache/redis-semantic-cache-store.js';
+import { SemanticResponseCache } from './shared/ai/semantic-cache/semantic-response-cache.js';
 import { RedisConnection } from './shared/redis/redis-connection.js';
 import type { RedisGateway } from './shared/redis/redis-gateway.js';
 import { RedisKeyspace } from './shared/redis/redis-keyspace.js';
@@ -335,6 +341,34 @@ export function createContainer(
     ...(logger ? { logger } : {}),
   });
 
+  // Semantic response cache (Phase 03): pgvector finds similar earlier questions, Redis holds the encrypted
+  // answers. Built only when enabled; config validation already guarantees Redis is configured in that case.
+  const semanticCache =
+    config.aiSemanticCache.enabled && redis
+      ? new SemanticResponseCache({
+          config: config.aiSemanticCache,
+          index: new PgSemanticCacheIndex(database),
+          payloads: new RedisSemanticCacheStore(redis.gateway, redis.keyspace),
+          cipher: new SemanticCacheCipher(config.security.hmacSecret),
+          hasher: keyedHasher,
+          estimateCostUsd: (model, inputTokens, outputTokens, cachedTokens) =>
+            appSettings.runtimeService.calculateCostUsd(model, inputTokens, outputTokens, cachedTokens),
+          ...(logger ? { logger } : {}),
+        })
+      : null;
+  if (semanticCache) {
+    logger?.info(
+      {
+        similarityThreshold: config.aiSemanticCache.similarityThreshold,
+        topK: config.aiSemanticCache.topK,
+        ttlSeconds: config.aiSemanticCache.ttlSeconds,
+        rolloutPercent: config.aiSemanticCache.rolloutPercent,
+        promptVersion: config.aiSemanticCache.promptVersion,
+      },
+      'Semantic response cache enabled for AI Coach',
+    );
+  }
+
   const coach = createCoachModule({
     basePath: `${API_PREFIX}/coach`,
     internalToolsBasePath: `${API_PREFIX}/internal/tools`,
@@ -393,6 +427,14 @@ export function createContainer(
     knowledgeService: knowledge.service,
     profileRepo: profile.profileRepo,
     ...(redis ? { redis: { ...redis, replaySecret: config.security.hmacSecret } } : {}),
+    ...(semanticCache
+      ? {
+          semanticCache: {
+            cache: semanticCache,
+            resolveGenerationModel: async () => (await resolveModelsFor('coach_chat')()).primary,
+          },
+        }
+      : {}),
   });
 
   const fcm = config.notifications.fcm;

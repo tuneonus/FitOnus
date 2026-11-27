@@ -12,7 +12,7 @@ import {
   tagAiErrorCategory,
 } from './ai-observability.js';
 import { withAiSpan } from './ai-tracing.js';
-import { markAiRequestDispatched } from './ai-usage.js';
+import { markAiRequestDispatched, recordAiProviderUsage } from './ai-usage.js';
 import { toPublicAiError } from './python-ai-errors.js';
 import type { AiUsageRecorder, PythonAiClient } from './python-ai-client.js';
 import { PythonAiError } from './python-ai-client.js';
@@ -109,6 +109,14 @@ export async function callPythonAi<S extends z.ZodType<PythonReply>>(
       });
     }
     const { usage, outcome } = parsed.data;
+    recordAiProviderUsage({
+      model: usage.model,
+      isFallback: usage.isFallback,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      cachedTokens: usage.cachedTokens,
+      thinkingTokens: usage.thinkingTokens,
+    });
 
     // Isolated, awaited usage persistence for successful provider call
     if (call.usageRecorder && usage) {

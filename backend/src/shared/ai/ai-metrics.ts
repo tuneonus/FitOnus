@@ -1,5 +1,9 @@
 import { LatencyWindow, MAX_LATENCY_SAMPLES, type LatencySummary } from '../metrics/latency-window.js';
 import { AI_ERROR_CATEGORIES } from './ai-observability.js';
+import {
+  SemanticCacheMetrics,
+  type SemanticCacheMetricsSnapshot,
+} from './semantic-cache/semantic-cache-metrics.js';
 
 export { MAX_LATENCY_SAMPLES, type LatencySummary };
 export const MAX_SERIES_PER_GROUP = 64;
@@ -254,6 +258,8 @@ export interface AiMetricsSnapshot {
     readonly validationFailuresByReason: Record<string, number>;
   };
   readonly streaming: StreamingMetricsSummary;
+  /** Phase 03 semantic response cache: hits, misses, bypasses, similarity, latency and ESTIMATED savings. */
+  readonly semanticCache: SemanticCacheMetricsSnapshot;
   readonly cardinality: {
     readonly features: number;
     readonly models: number;
@@ -276,6 +282,8 @@ interface EmbeddingModelSeries {
  */
 export class AiMetricsRegistry {
   private readonly maxSeries: number;
+  /** Semantic response cache counters (closed label sets, see semantic-cache-metrics.ts). */
+  readonly semanticCache = new SemanticCacheMetrics();
   private features = new Map<string, FeatureSeries>();
   private models = new Map<string, FeatureSeries>();
   private errorsByCategory = new Map<string, number>();
@@ -304,6 +312,7 @@ export class AiMetricsRegistry {
   }
 
   reset(): void {
+    this.semanticCache.reset();
     this.features.clear();
     this.models.clear();
     this.errorsByCategory.clear();
@@ -785,6 +794,7 @@ export class AiMetricsRegistry {
         ttft: this.streamStats.ttft.summary(),
         duration: this.streamStats.duration.summary(),
       },
+      semanticCache: this.semanticCache.getSnapshot(),
       cardinality: {
         features: this.features.size,
         models: this.models.size,

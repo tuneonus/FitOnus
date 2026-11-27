@@ -112,6 +112,14 @@ export class FakeRedisGateway implements RedisGateway {
       }
       case 'delete_key':
         return this.data.delete(key) ? 1 : 0;
+      case 'semantic_cache_put':
+        this.data.set(key, { value: arg(0), expiresAt: this.clock + Number(arg(1)) });
+        return 1;
+      case 'semantic_cache_get': {
+        const value = this.data.get(key)?.value;
+        // Like node-redis: a missing key is null.
+        return typeof value === 'string' ? value : null;
+      }
       case 'lock_acquire':
       case 'token_first_use': {
         if (this.data.has(key)) return 0;

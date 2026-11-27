@@ -15,6 +15,7 @@ import {
   sanitizeStreamError,
   type CoachStreamEvent,
 } from '../../domain/coach-stream.types.js';
+import type { PythonStreamUsage } from '../../domain/coach-stream.types.js';
 import type { ChatMessageTurn, CoachResponse } from '../../domain/coach.types.js';
 import type {
   ConversationRepository,
@@ -22,6 +23,7 @@ import type {
   MemoryRepository,
   UserContextRepository,
 } from '../ports.js';
+import type { CoachSemanticCache } from '../services/coach-semantic-cache.js';
 import { CoachContextAssembler } from '../services/context-assembler.js';
 import { InMemoryStreamDedupStore } from '../services/in-memory-stream-dedup-store.js';
 import type { CoachChatStreamService, CoachStreamDedupStore } from '../stream-ports.js';
@@ -62,6 +64,8 @@ export interface StreamCoachChatDeps {
    * the Redis-backed store when Redis is configured so retries are recognised on every instance.
    */
   readonly dedupStore?: CoachStreamDedupStore | undefined;
+  /** Optional semantic response cache (Phase 03). Absent or disabled: every stream calls the model. */
+  readonly semanticCache?: CoachSemanticCache | undefined;
 }
 
 function requestDigest(userId: string, message: string, conversationId?: string): string {
@@ -168,6 +172,8 @@ export class StreamCoachChatUseCase {
       );
     }
 
+    const semanticCache = this.deps.semanticCache;
+    const tryCache = semanticCache?.shouldAttempt('coach_chat_stream', userId, trimmedMessage) ?? false;
     const assembled = await this.contextAssembler.assemble({
       userId,
       message: trimmedMessage,
@@ -176,7 +182,20 @@ export class StreamCoachChatUseCase {
       clientMessageId: userMsgId,
       clientHistory: input.history,
       maxHistoryTokens: input.maxHistoryTokens,
+      ...(tryCache ? { captureQueryEmbedding: true } : {}),
     });
+
+    // Semantic cache, inside the usage gate and after the same context assembly a model call would get.
+    const cacheLookup =
+      tryCache && semanticCache
+        ? await semanticCache.lookup({
+            feature: 'coach_chat_stream',
+            userId,
+            message: trimmedMessage,
+            timezone: input.timezone,
+            assembled,
+          })
+        : null;
 
     const tracker = new NodeStreamTracker({
       requestId,
@@ -186,6 +205,27 @@ export class StreamCoachChatUseCase {
       metrics: this.deps.metrics ?? nodeStreamMetrics,
       ...(this.deps.logger ? { logger: this.deps.logger } : {}),
     });
+
+    if (cacheLookup?.kind === 'hit') {
+      return this.serveCachedAnswer({
+        requestId,
+        userId,
+        conversationId,
+        userMsgId,
+        response: cacheLookup.response,
+        model: cacheLookup.model,
+        tracker,
+        callbacks,
+        signal: input.signal,
+      });
+    }
+
+    // Facts about this generation that decide whether its answer may be cached (mutated by the event callback).
+    const generation: { mode: string | null; toolActivity: boolean; usage: PythonStreamUsage | undefined } = {
+      mode: null,
+      toolActivity: false,
+      usage: undefined,
+    };
 
     const replayEvents: CoachStreamEvent[] = [];
     let accumulatedText = '';
@@ -219,6 +259,11 @@ export class StreamCoachChatUseCase {
         async (event) => {
           ensureStreamStarted();
           lastSeq = Math.max(lastSeq, event.seq);
+          if (event.type === 'start') generation.mode = event.mode;
+          if (event.type === 'status' && (event.stage === 'tool_calling' || event.toolName)) {
+            generation.toolActivity = true;
+          }
+          if (event.type === 'complete') generation.usage = event.usage;
           if (event.type === 'start') {
             const patched: CoachStreamEvent = {
               ...event,
@@ -322,6 +367,15 @@ export class StreamCoachChatUseCase {
         tracker.finish('completed');
       }
 
+      const finalResponse = completedResponse as CoachResponse | null;
+      if (cacheLookup?.kind === 'miss' && semanticCache && finalResponse && !input.signal?.aborted) {
+        // Only the answer's text and references are stored (never this request's conversation id).
+        await semanticCache.storeAnswer(cacheLookup.ticket, finalResponse, generation.usage, {
+          notDirectMode: generation.mode !== 'direct',
+          toolActivity: generation.toolActivity,
+        });
+      }
+
       return completedResponse && !input.signal?.aborted ? replayEvents : null;
     } catch (err) {
       if (input.signal?.aborted) {
@@ -374,6 +428,80 @@ export class StreamCoachChatUseCase {
       });
       return null;
     }
+  }
+
+  /**
+   * Streams a cached answer with the same event sequence a live reply produces (start, delta, complete), persists
+   * it like a live reply and queues memory extraction. Returns the events for idempotent replay when completed.
+   */
+  private async serveCachedAnswer(input: {
+    requestId: string;
+    userId: string;
+    conversationId: string | undefined;
+    userMsgId: string;
+    response: CoachResponse;
+    model: string;
+    tracker: NodeStreamTracker;
+    callbacks: StreamCoachChatCallbacks;
+    signal: AbortSignal | undefined;
+  }): Promise<readonly CoachStreamEvent[] | null> {
+    const { requestId, conversationId, callbacks, tracker } = input;
+    const at = () => new Date().toISOString();
+    const enriched: CoachResponse & { conversationId?: string } = {
+      ...input.response,
+      ...(conversationId ? { conversationId } : {}),
+    };
+    const events: CoachStreamEvent[] = [
+      {
+        type: 'start',
+        traceId: requestId,
+        seq: 1,
+        model: input.model,
+        mode: 'direct',
+        ...(conversationId ? { conversationId } : {}),
+        timestamp: at(),
+      },
+      { type: 'delta', traceId: requestId, seq: 2, textDelta: enriched.text, timestamp: at() },
+      { type: 'complete', traceId: requestId, seq: 3, response: enriched, timestamp: at() },
+    ];
+
+    callbacks.onStreamReady?.();
+    for (const event of events) {
+      if (input.signal?.aborted) {
+        tracker.finish('cancelled', 'STREAM_CANCELLED');
+        return null;
+      }
+      if (event.type === 'delta') tracker.markDelta(event.textDelta.length);
+      if (event.type === 'complete') {
+        // Persisted before the final event, exactly like a live reply.
+        if (this.deps.conversationRepo && conversationId) {
+          await this.deps.conversationRepo.addMessage(input.userId, conversationId, {
+            id: `msg-${randomUUID()}`,
+            conversationId,
+            role: 'assistant',
+            text: enriched.text,
+            sources: enriched.sources,
+            followUps: enriched.followUps,
+            createdAt: at(),
+          });
+        }
+        if (this.deps.jobQueue && this.deps.memoryRepo && conversationId) {
+          this.deps.jobQueue
+            .enqueue(input.userId, conversationId, input.userMsgId)
+            .then(() => this.deps.onJobEnqueued?.())
+            .catch((err: unknown) => {
+              this.deps.logger?.warn(
+                `[CoachStream] Failed to enqueue memory extraction: ${
+                  err instanceof Error ? err.message : String(err)
+                }`,
+              );
+            });
+        }
+        tracker.finish('completed');
+      }
+      await callbacks.onEvent(event);
+    }
+    return events;
   }
 
   private async persistUserMessage(

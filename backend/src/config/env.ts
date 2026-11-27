@@ -4,6 +4,10 @@ import {
   type PrivateMediaConfig,
 } from '../shared/private-media/private-media-config.js';
 import { parseRedisConfig, type RedisConfig } from '../shared/redis/redis-config.js';
+import {
+  parseSemanticCacheConfig,
+  type SemanticCacheConfig,
+} from '../shared/ai/semantic-cache/semantic-cache-config.js';
 
 /** Thrown when configuration is invalid. `issues` name keys and rules, never values. */
 export class ConfigError extends Error {
@@ -205,6 +209,11 @@ export type AppConfig = {
    * PostgreSQL remains the system of record; nothing in Redis is needed to rebuild application data.
    */
   redis: RedisConfig | null;
+  /**
+   * Semantic response cache for eligible AI Coach answers (AI_SEMANTIC_CACHE_*). Disabled by default; requires
+   * Redis (answers) and the pgvector index from migration 0034. See docs/semantic-cache.md.
+   */
+  aiSemanticCache: SemanticCacheConfig;
 };
 
 type Env = Record<string, string | undefined>;
@@ -512,6 +521,9 @@ export function loadConfig(env: Env = process.env): AppConfig {
     nodeEnv: parsed.NODE_ENV,
   });
   issues.push(...redis.issues);
+  // AI_SEMANTIC_CACHE_* has its own parser too; enabling it without Redis is reported here, never silently ignored.
+  const semanticCache = parseSemanticCacheConfig(env, { redisConfigured: redis.config !== null });
+  issues.push(...semanticCache.issues);
   const dispatchSecret = parsed.NOTIFICATIONS_DISPATCH_SECRET?.trim();
   if (dispatchSecret && dispatchSecret.length < 32) {
     issues.push('NOTIFICATIONS_DISPATCH_SECRET: must be at least 32 characters');
@@ -567,5 +579,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
       leaseSeconds: parsed.IDEMPOTENCY_LEASE_SECONDS,
     },
     redis: redis.config,
+    aiSemanticCache: semanticCache.config,
   };
 }

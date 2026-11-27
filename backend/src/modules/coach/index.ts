@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { Database } from '../../database/transaction.js';
 import type { AiUsageGate } from '../../shared/ai/ai-usage.js';
+import type { SemanticCache } from '../../shared/ai/semantic-cache/semantic-cache.types.js';
 import type { RouteGroup } from '../../shared/http/route.js';
 import type { Logger } from '../../shared/logging/logger.js';
 import type {
@@ -21,6 +22,7 @@ import type {
 } from './application/ports.js';
 import type { CoachChatStreamService } from './application/stream-ports.js';
 import { InMemoryStreamDedupStore } from './application/services/in-memory-stream-dedup-store.js';
+import { CoachSemanticCache } from './application/services/coach-semantic-cache.js';
 import {
   FailoverStreamDedupStore,
   RedisStreamDedupStore,
@@ -61,6 +63,8 @@ export * from './domain/intent-router.js';
 export * from './domain/context-deduplicator.js';
 export * from './domain/context-budget.js';
 export * from './domain/coach-stream.types.js';
+export * from './domain/semantic-cache-policy.js';
+export * from './application/services/coach-semantic-cache.js';
 export * from './application/services/context-assembler.js';
 export * from './application/ports.js';
 export * from './application/stream-ports.js';
@@ -106,6 +110,8 @@ export interface CoachModule {
   manageMemories: ManageMemoriesUseCase;
   controller: CoachController;
   internalToolsController?: InternalToolsController;
+  /** Present only when the semantic response cache is enabled. */
+  semanticCache?: CoachSemanticCache;
 }
 
 export interface CreateCoachModuleOptions {
@@ -153,6 +159,15 @@ export interface CreateCoachModuleOptions {
     replaySecret: string;
     logger?: Logger;
   };
+  /**
+   * Semantic response cache (Phase 03), built by the composition root when AI_SEMANTIC_CACHE_ENABLED=true. Omitted:
+   * every coach request calls the model, exactly as before.
+   */
+  semanticCache?: {
+    cache: SemanticCache;
+    /** The model a coach answer would be generated with now (admin console primary model). */
+    resolveGenerationModel: () => Promise<string>;
+  };
 }
 
 export function createCoachModule(options: CreateCoachModuleOptions): CoachModule {
@@ -182,6 +197,22 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
   const conversationRepo = new PgConversationRepository(options.db);
   const memoryRepo = new PgMemoryRepository(options.db);
   const memoryJobQueue = new PgMemoryExtractionJobQueue(options.db);
+  const knowledgeService = options.knowledgeService;
+  const semanticCache =
+    options.semanticCache && options.semanticCache.cache.isEnabled()
+      ? new CoachSemanticCache({
+          cache: options.semanticCache.cache,
+          resolveGenerationModel: options.semanticCache.resolveGenerationModel,
+          ...(knowledgeService ? { embedQuery: (text: string) => knowledgeService.embedQuery(text) } : {}),
+        })
+      : undefined;
+  if (semanticCache && knowledgeService) {
+    // Cached answers are grounded in the knowledge base; when the corpus changes they may be wrong, so drop them.
+    const cache = options.semanticCache!.cache;
+    knowledgeService.onCorpusChanged(() => {
+      void cache.invalidateFeatures(['coach_chat', 'coach_chat_stream'], 'knowledge_changed');
+    });
+  }
   const aiService: GeminiService = {
     generateCoachResponse: (message, context, history, memories, knowledge) =>
       options.chatService.generateCoachResponse(message, context, history, memories, knowledge),
@@ -208,6 +239,8 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
     options.logger,
     memoryJobQueue,
     () => memoryWorker?.kick(),
+    undefined,
+    semanticCache,
   );
   const insightsUseCase = new GetCoachInsightsUseCase(
     userContextRepo,
@@ -216,7 +249,11 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
     options.logger,
   );
   const manageConversations = new ManageConversationsUseCase(conversationRepo);
-  const manageMemories = new ManageMemoriesUseCase(memoryRepo);
+  // Forgetting memories also forgets cached answers that may have been derived from them (erasure, not just staleness).
+  const manageMemories = new ManageMemoriesUseCase(
+    memoryRepo,
+    semanticCache ? (userId) => semanticCache.invalidateUser(userId) : undefined,
+  );
 
   const streamUseCase = options.streamService
     ? new StreamCoachChatUseCase({
@@ -233,6 +270,7 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
           memoryWorker?.kick();
         },
         ...(streamDedupStore ? { dedupStore: streamDedupStore } : {}),
+        ...(semanticCache ? { semanticCache } : {}),
       })
     : undefined;
 
@@ -294,5 +332,6 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
     manageMemories,
     controller,
     internalToolsController,
+    ...(semanticCache ? { semanticCache } : {}),
   };
 }

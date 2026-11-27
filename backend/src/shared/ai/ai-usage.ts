@@ -43,6 +43,20 @@ export interface AiRequestContext {
   readonly action: AiUsageAction;
   /** Set once the provider request is actually sent; decides refund vs. consume on failure. */
   dispatched: boolean;
+  /**
+   * Provider-reported usage of the last successful AI call made for this request (set by `callPythonAi`). Lets a
+   * use case learn which model answered and what it cost without changing every adapter's return type.
+   */
+  providerUsage?: AiProviderUsage | undefined;
+}
+
+export interface AiProviderUsage {
+  readonly model: string;
+  readonly isFallback: boolean;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cachedTokens: number;
+  readonly thinkingTokens: number;
 }
 
 const storage = new AsyncLocalStorage<AiRequestContext>();
@@ -56,4 +70,10 @@ export const currentAiRequestContext = (): AiRequestContext | undefined => stora
 export function markAiRequestDispatched(): void {
   const context = storage.getStore();
   if (context) context.dispatched = true;
+}
+
+/** Provider adapters call this after a successful call; a no-op outside the AI usage gate. */
+export function recordAiProviderUsage(usage: AiProviderUsage): void {
+  const context = storage.getStore();
+  if (context) context.providerUsage = usage;
 }

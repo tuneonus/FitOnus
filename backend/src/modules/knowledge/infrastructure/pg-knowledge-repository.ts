@@ -19,6 +19,7 @@ import type {
   UpdateDocumentMetadataInput,
 } from '../domain/knowledge.types.js';
 import { reciprocalRankFusion } from '../domain/reciprocal-rank-fusion.js';
+import { formatVector } from '../../../shared/ai/vector.js';
 
 interface DocumentRow {
   id: string;
@@ -80,25 +81,8 @@ interface TextChunkRow {
   text_rank: number;
 }
 
-/** Formats array of numbers into standard PostgreSQL pgvector text format: `[0.1,0.2,...]`. */
-export function formatVector(embedding: readonly number[], expectedDimensions?: number): string {
-  if (!Array.isArray(embedding)) {
-    throw new AppError('internal', 'INTERNAL_ERROR', 'Vector embedding must be an array');
-  }
-  if (expectedDimensions !== undefined && embedding.length !== expectedDimensions) {
-    throw new AppError(
-      'internal',
-      'INTERNAL_ERROR',
-      `Vector dimension mismatch: expected ${expectedDimensions}, received ${embedding.length}`,
-    );
-  }
-  for (let i = 0; i < embedding.length; i++) {
-    if (!Number.isFinite(embedding[i])) {
-      throw new AppError('internal', 'INTERNAL_ERROR', `Vector contains non-finite number at index ${i}`);
-    }
-  }
-  return `[${embedding.join(',')}]`;
-}
+// Moved to shared/ai/vector.ts (the semantic cache formats vectors too); re-exported so callers keep working.
+export { formatVector };
 
 /** Parses pgvector text representation `[0.1,0.2,...]` back into array of floats. */
 export function parseVector(vectorStr: string): number[] {

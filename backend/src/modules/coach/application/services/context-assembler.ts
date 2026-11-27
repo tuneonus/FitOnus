@@ -12,7 +12,8 @@
 
 import type { Logger } from '../../../../shared/logging/logger.js';
 import { withAiSpan } from '../../../../shared/ai/ai-tracing.js';
-import type { KnowledgeService } from '../../../knowledge/index.js';
+import type { QueryEmbedding } from '../../../../shared/ai/query-embedding.js';
+import type { HybridChunk, KnowledgeService } from '../../../knowledge/index.js';
 import type {
   ConversationRepository,
   KnowledgeContextPayloadItem,
@@ -37,6 +38,11 @@ export interface AssembleContextInput {
   clientHistory?: ChatMessageTurn[];
   maxHistoryTokens?: number;
   budgets?: Partial<ContextTokenBudgets>;
+  /**
+   * Keep the RETRIEVAL_QUERY embedding the RAG step computes for the message (for the semantic response cache), so
+   * the question is not embedded twice. Off by default: retrieval then runs exactly as before.
+   */
+  captureQueryEmbedding?: boolean;
 }
 
 export interface AssembledCoachContext {
@@ -46,6 +52,10 @@ export interface AssembledCoachContext {
   knowledge: KnowledgeContextPayloadItem[];
   intent: CoachQueryIntent;
   tokenStats: ContextTokenStats;
+  /** The message's query embedding, when `captureQueryEmbedding` was set and RAG retrieval produced one. */
+  queryEmbedding?: QueryEmbedding | null;
+  /** True when the RAG step ran (and therefore already tried to embed the message). */
+  ragAttempted?: boolean;
 }
 
 export interface ContextAssemblerDependencies {
@@ -102,13 +112,23 @@ export class CoachContextAssembler {
 
     // 5. Resolve Grounded Knowledge (RAG) — skipped for greetings/metrics
     let candidateKnowledge: KnowledgeContextPayloadItem[] = [];
+    let queryEmbedding: QueryEmbedding | null = null;
+    const ragAttempted = Boolean(routing.shouldRetrieveRag && this.deps.knowledgeService);
     if (routing.shouldRetrieveRag && this.deps.knowledgeService) {
       try {
         await withAiSpan('coach.rag.retrieve', { attributes: { intent: routing.intent } }, async (span) => {
-          const hybridChunks = await this.deps.knowledgeService!.searchHybrid(trimmedMessage, {
-            limit: 3,
-            minSimilarity: 0.35,
-          });
+          const searchOptions = { limit: 3, minSimilarity: 0.35 };
+          let hybridChunks: HybridChunk[];
+          if (input.captureQueryEmbedding) {
+            const searched = await this.deps.knowledgeService!.searchHybridWithEmbedding(
+              trimmedMessage,
+              searchOptions,
+            );
+            hybridChunks = searched.chunks;
+            queryEmbedding = searched.queryEmbedding;
+          } else {
+            hybridChunks = await this.deps.knowledgeService!.searchHybrid(trimmedMessage, searchOptions);
+          }
 
           if (hybridChunks.length > 0) {
             const ragContext = this.deps.knowledgeService!.buildRagContext(hybridChunks, {
@@ -158,6 +178,7 @@ export class CoachContextAssembler {
       knowledge: budgeted.knowledge,
       intent: routing.intent,
       tokenStats: budgeted.tokenStats,
+      ...(input.captureQueryEmbedding ? { queryEmbedding, ragAttempted } : {}),
     };
   }
 }

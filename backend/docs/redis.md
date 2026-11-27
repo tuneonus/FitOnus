@@ -14,6 +14,7 @@ exact while the API runs as a single instance.
 | AI burst limit (`shared/ai/ai-rate-limit.ts`) | Per-instance | Shared per user | Fail-open to per-instance counters |
 | Coach stream in-flight dedup + replay (`modules/coach`) | A retry on another instance runs the model again | One stream per Idempotency-Key / client message id across instances; completed streams replay on any instance for 5 min | Fail-open to per-instance memory |
 | Internal tool-token replay check (`/internal/tools/*`) | A token replayed against another instance is accepted | Each `jti` is accepted once cluster-wide | **Fail-closed**: 503 |
+| Semantic response cache (`shared/ai/semantic-cache`, opt-in) | Not available (`AI_SEMANTIC_CACHE_ENABLED=true` requires `REDIS_URL`) | Encrypted coach answers, found through the pgvector index | Fail-open: the model answers ([semantic-cache.md](semantic-cache.md)) |
 
 What deliberately does **not** use Redis, because PostgreSQL already does it correctly:
 
@@ -23,7 +24,8 @@ What deliberately does **not** use Redis, because PostgreSQL already does it cor
   `FOR UPDATE SKIP LOCKED`, safe across instances already.
 - **Migrations** (`pg_advisory_lock`), **AI daily quota** (atomic counter, the hard cap on spend), **password-reset
   attempts** (advisory lock + attempt counter).
-- **Caching**: Phase 02 adds no cache. Coach insights keep their per-instance cache.
+- **Caching**: Phase 02 adds no cache. Coach insights keep their per-instance cache; the opt-in semantic response
+  cache in the table above is separate work with its own document.
 
 The Python AI backend does not use Redis. It is reached only by the Node API over the private network and runs as
 one instance; its service-token replay cache is per process (see [Limitations](#limitations)).
@@ -66,6 +68,7 @@ share a server never collide.
 | `lock:coach-stream` | in-flight stream (client message id) | random owner token | 120 s lease |
 | `idem:coach.stream` | stream idempotency record | hash: fingerprint, status, owner token, encrypted replay | 120 s while running, 5 min once completed |
 | `jti:ai-tools` | used tool-token id | `1` | token lifetime + 5 s |
+| `scache:entry` | semantic-cache answer (key digest = HMAC of the entry id) | AES-256-GCM sealed JSON: answer, owner, scope, versions, usage | `AI_SEMANTIC_CACHE_TTL_SECONDS` (default 1 h) |
 
 Every write sets its TTL atomically in the same Lua script, and the rate-limit script re-arms a missing TTL, so no key
 can live forever. Memory is bounded by traffic x TTL; there is no unbounded growth.

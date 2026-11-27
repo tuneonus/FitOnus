@@ -107,3 +107,13 @@ recipes and the privacy design: `docs/ai/learning/07-ai-observability.md`.
   (`eval_report.json` / `eval_report.md`, `LIVE BASELINE: NOT MEASURED`). Live Gemini runs require explicit opt-in
   (`--live` plus `--confirm-live` or `ONUSFIT_ALLOW_LIVE_EVALS=true`), enforce `--max-requests` and `--max-cost-usd`,
   sanitize errors, and write to separate `live_eval_report.json` / `live_eval_report.md` outputs.
+
+## Semantic Response Cache (Phase 03)
+
+Opt-in (`AI_SEMANTIC_CACHE_ENABLED`), coach chat only. Lookups run inside the AI usage gate, after context assembly,
+so a cached answer is subject to the same authentication, feature flag, burst limit and quota as a model call. Only
+the same member's answers are reused, and only when the exact fitness context, memories, prompt version and model
+match; sensitive, personal, time-dependent and tool-using requests are never cached. Every failure falls back to the
+model. A hit writes no `gemini_usage_events` row; savings are reported as estimates in
+`defaultAiMetrics.semanticCache.savings`. Full design, rules and benchmarks: [semantic-cache.md](semantic-cache.md).
+

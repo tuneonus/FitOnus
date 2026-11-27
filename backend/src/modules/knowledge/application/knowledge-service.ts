@@ -6,6 +6,7 @@ import { defaultAiMetrics } from '../../../shared/ai/ai-metrics.js';
 import { ragGroundingFields, ragRetrievalFields } from '../../../shared/ai/ai-observability.js';
 import { withAiSpan } from '../../../shared/ai/ai-tracing.js';
 import type { PythonAiClient } from '../../../shared/ai/python-ai-client.js';
+import type { QueryEmbedding } from '../../../shared/ai/query-embedding.js';
 import { SemanticChunker } from '../domain/semantic-chunker.js';
 import {
   RagContextBuilder,
@@ -45,6 +46,8 @@ export interface SearchSimilarOptions {
 
 export interface SearchHybridOptions {
   limit?: number | undefined;
+  /** A query embedding computed earlier for the same text (skips a second embedding call). */
+  queryEmbedding?: QueryEmbedding | undefined;
   minSimilarity?: number | undefined;
   category?: KnowledgeCategory | undefined;
   rrfK?: number | undefined;
@@ -59,8 +62,13 @@ export interface SearchLexicalOptions {
   category?: KnowledgeCategory | undefined;
 }
 
+/** What changed in the retrievable knowledge corpus. */
+export type KnowledgeCorpusChange =
+  'ingested' | 'reindexed' | 'status_changed' | 'metadata_changed' | 'deleted';
+
 export class KnowledgeService {
   private readonly chunker: SemanticChunker;
+  private readonly corpusListeners = new Set<(reason: KnowledgeCorpusChange) => void>();
 
   constructor(
     private readonly repository: KnowledgeRepository,
@@ -69,6 +77,58 @@ export class KnowledgeService {
     private readonly logger?: Pick<Logger, 'info' | 'warn'>,
   ) {
     this.chunker = chunker ?? new SemanticChunker();
+  }
+
+  /**
+   * Subscribes to changes of the retrievable corpus (ingest, reindex, status, metadata, delete). Answers grounded in
+   * the old corpus may now be wrong, so caches of grounded answers (the semantic response cache) drop them.
+   * Listeners must not throw; a throwing listener is ignored. Returns an unsubscribe function.
+   */
+  onCorpusChanged(listener: (reason: KnowledgeCorpusChange) => void): () => void {
+    this.corpusListeners.add(listener);
+    return () => this.corpusListeners.delete(listener);
+  }
+
+  private notifyCorpusChanged(reason: KnowledgeCorpusChange): void {
+    for (const listener of this.corpusListeners) {
+      try {
+        listener(reason);
+      } catch {
+        // A cache invalidation problem must never fail the admin operation that triggered it.
+      }
+    }
+  }
+
+  /**
+   * Embeds one search query (RETRIEVAL_QUERY, 768-d) via the Python AI backend. The single place query embeddings
+   * are produced: vector search, hybrid search and the semantic response cache all use it, so one request is
+   * embedded once and every caller sees the same model, task type and dimension.
+   */
+  async embedQuery(
+    query: string,
+    options: { correlationId?: string | undefined } = {},
+  ): Promise<QueryEmbedding> {
+    const startedAt = performance.now();
+    const embedResult = await this.pythonAi.embed({
+      userId: 'system',
+      requestId: `query-${crypto.randomUUID()}`,
+      texts: [query],
+      taskType: 'RETRIEVAL_QUERY',
+      dimensions: 768,
+      correlationId: options.correlationId ?? currentCorrelationId(),
+    });
+    const vector = embedResult.embeddings[0];
+    if (!vector || vector.length !== 768) {
+      throw new AppError('internal', 'INTERNAL_ERROR', 'Failed to generate query embedding vector.');
+    }
+    return {
+      vector,
+      model: embedResult.usage.model,
+      taskType: 'RETRIEVAL_QUERY',
+      dimensions: 768,
+      inputTokens: embedResult.usage.inputTokens,
+      durationMs: performance.now() - startedAt,
+    };
   }
 
   /**
@@ -189,6 +249,7 @@ export class KnowledgeService {
       saveChunks,
     );
 
+    this.notifyCorpusChanged('ingested');
     return {
       document,
       chunkCount: saveChunks.length,
@@ -265,6 +326,7 @@ export class KnowledgeService {
 
     // Replace chunks atomically only after complete embedding success
     await this.repository.replaceDocumentChunks(doc.id, saveChunks);
+    this.notifyCorpusChanged('reindexed');
 
     const updated = await this.getDocument(doc.id);
     return {
@@ -281,6 +343,7 @@ export class KnowledgeService {
     if (!updated) {
       throw new AppError('not_found', 'NOT_FOUND', `Document '${idOrSlug}' not found.`);
     }
+    this.notifyCorpusChanged('status_changed');
     return updated;
   }
 
@@ -295,6 +358,7 @@ export class KnowledgeService {
     if (!updated) {
       throw new AppError('not_found', 'NOT_FOUND', `Document '${idOrSlug}' not found.`);
     }
+    this.notifyCorpusChanged('metadata_changed');
     return updated;
   }
 
@@ -311,23 +375,11 @@ export class KnowledgeService {
     return withAiSpan('rag.search_similar', { attributes: { mode: 'vector' } }, async (span) => {
       try {
         // 1. Embed query with RETRIEVAL_QUERY task type
-        const embedResult = await this.pythonAi.embed({
-          userId: 'system',
-          requestId: `query-${crypto.randomUUID()}`,
-          texts: [cleanQuery],
-          taskType: 'RETRIEVAL_QUERY',
-          dimensions: 768,
-          correlationId,
-        });
-
-        const queryEmbedding = embedResult.embeddings[0];
-        if (!queryEmbedding || queryEmbedding.length !== 768) {
-          throw new AppError('internal', 'INTERNAL_ERROR', 'Failed to generate query embedding vector.');
-        }
+        const queryEmbedding = await this.embedQuery(cleanQuery, { correlationId });
 
         // 2. Query repository via pgvector similarity search
         const results = await this.repository.findSimilarChunks({
-          embedding: queryEmbedding,
+          embedding: [...queryEmbedding.vector],
           limit: options.limit ?? 5,
           minSimilarity: options.minSimilarity ?? 0.0,
           category: options.category,
@@ -463,8 +515,20 @@ export class KnowledgeService {
    * using Reciprocal Rank Fusion (RRF). Only active and ready chunks are considered.
    */
   async searchHybrid(query: string, options: SearchHybridOptions = {}): Promise<HybridChunk[]> {
+    return (await this.searchHybridWithEmbedding(query, options)).chunks;
+  }
+
+  /**
+   * `searchHybrid` that also returns the query embedding it used, so the caller can reuse the vector (the semantic
+   * response cache compares the same RETRIEVAL_QUERY vector instead of embedding the question a second time).
+   * `queryEmbedding` is null only for an empty query.
+   */
+  async searchHybridWithEmbedding(
+    query: string,
+    options: SearchHybridOptions = {},
+  ): Promise<{ chunks: HybridChunk[]; queryEmbedding: QueryEmbedding | null }> {
     const cleanQuery = query.trim();
-    if (!cleanQuery) return [];
+    if (!cleanQuery) return { chunks: [], queryEmbedding: null };
 
     const startedAt = performance.now();
     const correlationId = options.correlationId ?? currentCorrelationId();
@@ -473,25 +537,14 @@ export class KnowledgeService {
       { attributes: { mode: 'hybrid', fusionMethod: 'rrf' } },
       async (span) => {
         try {
-          // 1. Embed query with RETRIEVAL_QUERY task type via Python AI / Gemini
-          const embedResult = await this.pythonAi.embed({
-            userId: 'system',
-            requestId: `hybrid-${crypto.randomUUID()}`,
-            texts: [cleanQuery],
-            taskType: 'RETRIEVAL_QUERY',
-            dimensions: 768,
-            correlationId,
-          });
-
-          const queryEmbedding = embedResult.embeddings[0];
-          if (!queryEmbedding || queryEmbedding.length !== 768) {
-            throw new AppError('internal', 'INTERNAL_ERROR', 'Failed to generate query embedding vector.');
-          }
+          // 1. Embed query with RETRIEVAL_QUERY task type via Python AI / Gemini (unless the caller already did)
+          const queryEmbedding =
+            options.queryEmbedding ?? (await this.embedQuery(cleanQuery, { correlationId }));
 
           // 2. Query repository with hybrid retrieval + RRF
           const results = await this.repository.findHybridChunks({
             query: cleanQuery,
-            embedding: queryEmbedding,
+            embedding: [...queryEmbedding.vector],
             limit: options.limit ?? 5,
             minSimilarity: options.minSimilarity ?? 0.0,
             category: options.category,
@@ -536,7 +589,7 @@ export class KnowledgeService {
           } catch {
             // Fail-open observability
           }
-          return results;
+          return { chunks: results, queryEmbedding };
         } catch (err) {
           const durationMs = performance.now() - startedAt;
           span.markError('internal_error');
@@ -597,7 +650,9 @@ export class KnowledgeService {
 
   /** Deletes a document by slug or id, with automatic cascade to all vector chunks. */
   async deleteDocument(idOrSlug: string): Promise<boolean> {
-    return this.repository.deleteDocument(idOrSlug);
+    const deleted = await this.repository.deleteDocument(idOrSlug);
+    if (deleted) this.notifyCorpusChanged('deleted');
+    return deleted;
   }
 
   /** Retrieves a document by id or slug. */

@@ -19,7 +19,14 @@ const VALID_CATEGORIES: MemoryCategory[] = [
 ];
 
 export class ManageMemoriesUseCase {
-  constructor(private readonly memoryRepo: MemoryRepository) {}
+  constructor(
+    private readonly memoryRepo: MemoryRepository,
+    /**
+     * Called after memories are deleted or memory is turned off, so data derived from them (cached coach answers)
+     * is erased too. Must not throw.
+     */
+    private readonly onMemoriesErased?: (userId: string) => Promise<void>,
+  ) {}
 
   async list(userId: string): Promise<MemoryListResponse> {
     if (!userId?.trim()) {
@@ -74,6 +81,7 @@ export class ManageMemoriesUseCase {
     if (!deleted) {
       throw new AppError('not_found', 'NOT_FOUND', 'Memory item not found.');
     }
+    await this.onMemoriesErased?.(userId);
   }
 
   async approveSuggestion(userId: string, memoryId: string): Promise<MemoryItem> {
@@ -102,6 +110,7 @@ export class ManageMemoriesUseCase {
       throw new AppError('unauthorized', 'UNAUTHENTICATED', 'Authentication is required.');
     }
     await this.memoryRepo.clearAll(userId);
+    await this.onMemoriesErased?.(userId);
   }
 
   async setMemoryEnabled(userId: string, enabled: boolean): Promise<{ enabled: boolean }> {
@@ -109,6 +118,7 @@ export class ManageMemoriesUseCase {
       throw new AppError('unauthorized', 'UNAUTHENTICATED', 'Authentication is required.');
     }
     await this.memoryRepo.setMemoryEnabled(userId, enabled);
+    if (!enabled) await this.onMemoriesErased?.(userId);
     return { enabled };
   }
 }

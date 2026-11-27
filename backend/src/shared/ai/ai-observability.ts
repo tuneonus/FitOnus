@@ -140,6 +140,7 @@ export const AI_EVENTS = {
   callCompleted: 'ai.call.completed',
   callFailed: 'ai.call.failed',
   cache: 'ai.cache',
+  semanticCache: 'ai.semantic_cache',
   deterministicFallback: 'ai.deterministic_fallback',
   ragRetrieval: 'ai.rag.retrieval',
   ragGrounding: 'ai.rag.grounding',
@@ -266,6 +267,66 @@ export function insightsCacheFields(input: {
     ...(input.reason ? { reason: input.reason } : {}),
     ...(input.servedFrom ? { servedFrom: input.servedFrom } : {}),
     ...(input.cacheAgeMs !== undefined ? { cacheAgeMs: input.cacheAgeMs } : {}),
+  };
+}
+
+export type SemanticCacheOutcome =
+  'hit' | 'miss' | 'bypass' | 'stored' | 'store_skipped' | 'invalidated' | 'error';
+
+/**
+ * One semantic-cache decision. Metadata only: never the question, the answer, the user id, the partition key or an
+ * entry id. Token and cost figures on a hit are ESTIMATES of the avoided call (`savingsBasis`), not billing data.
+ */
+export function semanticCacheFields(input: {
+  feature: string;
+  outcome: SemanticCacheOutcome;
+  correlationId?: string | undefined;
+  /** A closed-set reason label (bypass/miss/skip reason or error stage). */
+  reason?: string | undefined;
+  similarity?: number | undefined;
+  bestSimilarity?: number | null | undefined;
+  threshold?: number | undefined;
+  candidates?: number | undefined;
+  entryAgeMs?: number | undefined;
+  embeddingSource?: 'rag_reuse' | 'cache_embed' | undefined;
+  durations?: Partial<
+    Record<'totalMs' | 'embeddingMs' | 'vectorSearchMs' | 'redisReadMs' | 'redisWriteMs', number>
+  >;
+  estimatedTokensSaved?: number | undefined;
+  estimatedCostUsdSaved?: number | undefined;
+  removedEntries?: number | undefined;
+}) {
+  const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
+  const durations = Object.fromEntries(
+    Object.entries(input.durations ?? {})
+      .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]))
+      .map(([key, value]) => [key, Math.round(value * 100) / 100]),
+  );
+  return {
+    event: AI_EVENTS.semanticCache,
+    feature: safeLabel(input.feature),
+    outcome: input.outcome,
+    ...(input.correlationId ? { correlationId: input.correlationId } : {}),
+    ...(input.reason ? { reason: safeLabel(input.reason) } : {}),
+    ...(input.similarity !== undefined ? { similarity: round4(input.similarity) } : {}),
+    ...(input.bestSimilarity !== undefined && input.bestSimilarity !== null
+      ? { bestSimilarity: round4(input.bestSimilarity) }
+      : {}),
+    ...(input.threshold !== undefined ? { threshold: input.threshold } : {}),
+    ...(input.candidates !== undefined ? { candidates: input.candidates } : {}),
+    ...(input.entryAgeMs !== undefined ? { entryAgeMs: Math.round(input.entryAgeMs) } : {}),
+    ...(input.embeddingSource ? { embeddingSource: input.embeddingSource } : {}),
+    ...durations,
+    ...(input.estimatedTokensSaved !== undefined
+      ? {
+          estimatedTokensSaved: input.estimatedTokensSaved,
+          savingsBasis: 'estimated_from_original_generation_usage' as const,
+        }
+      : {}),
+    ...(input.estimatedCostUsdSaved !== undefined
+      ? { estimatedCostUsdSaved: input.estimatedCostUsdSaved }
+      : {}),
+    ...(input.removedEntries !== undefined ? { removedEntries: input.removedEntries } : {}),
   };
 }
 

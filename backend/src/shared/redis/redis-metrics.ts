@@ -16,6 +16,9 @@ export const REDIS_OPERATIONS = [
   'idempotency.complete',
   'idempotency.release',
   'replay.check',
+  'semantic_cache.get',
+  'semantic_cache.set',
+  'semantic_cache.delete',
 ] as const;
 export type RedisOperation = (typeof REDIS_OPERATIONS)[number];
 
@@ -25,6 +28,7 @@ export const REDIS_COMPONENTS = [
   'ai_rate_limit',
   'coach_stream_dedup',
   'tool_replay',
+  'semantic_cache',
 ] as const;
 export type RedisComponent = (typeof REDIS_COMPONENTS)[number];
 

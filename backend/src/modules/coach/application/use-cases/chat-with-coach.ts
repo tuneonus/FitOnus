@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { AiUsageGate } from '../../../../shared/ai/ai-usage.js';
+import { currentAiRequestContext, type AiUsageGate } from '../../../../shared/ai/ai-usage.js';
 import { AppError, isAppError } from '../../../../shared/errors/app-error.js';
 import type { Logger } from '../../../../shared/logging/logger.js';
 import type { KnowledgeService } from '../../../knowledge/index.js';
-import { CoachContextAssembler } from '../services/context-assembler.js';
+import { CoachContextAssembler, type AssembledCoachContext } from '../services/context-assembler.js';
+import type { CoachSemanticCache } from '../services/coach-semantic-cache.js';
 import type {
   ConversationRepository,
   GeminiService,
@@ -41,6 +42,8 @@ export class ChatWithCoachUseCase {
     private readonly jobQueue?: MemoryExtractionJobQueue,
     private readonly onJobEnqueued?: () => void,
     contextAssembler?: CoachContextAssembler,
+    /** Optional semantic response cache (Phase 03). Absent or disabled: every request calls the model. */
+    private readonly semanticCache?: CoachSemanticCache,
   ) {
     this.contextAssembler =
       contextAssembler ??
@@ -108,6 +111,7 @@ export class ChatWithCoachUseCase {
     }
 
     // 3. Assemble and budget unified context via Centralized Context Assembler
+    const tryCache = this.semanticCache?.shouldAttempt('coach_chat', userId, trimmedMessage) ?? false;
     const assembled = await this.contextAssembler.assemble({
       userId,
       message: trimmedMessage,
@@ -116,33 +120,31 @@ export class ChatWithCoachUseCase {
       clientMessageId: userMsgId,
       clientHistory: input.history,
       maxHistoryTokens: input.maxHistoryTokens,
+      ...(tryCache ? { captureQueryEmbedding: true } : {}),
     });
 
-    // 4. Generate coach response using Gemini (exact arity for backward compatibility)
-    const effectiveHistory = assembled.history.length > 0 ? assembled.history : undefined;
+    // 4. Semantic cache (inside the usage gate, after the same context assembly a model call would get). A hit
+    // answers from an earlier generation for an equivalent question with identical context; anything else falls
+    // through to the model unchanged.
+    const cacheLookup =
+      tryCache && this.semanticCache
+        ? await this.semanticCache.lookup({
+            feature: 'coach_chat',
+            userId,
+            message: trimmedMessage,
+            timezone: input.timezone,
+            assembled,
+          })
+        : null;
+    const gateContext = currentAiRequestContext();
+    if (gateContext) gateContext.providerUsage = undefined; // so the usage read below is this generation's
     const response =
-      assembled.knowledge.length > 0
-        ? await this.geminiService.generateCoachResponse(
-            trimmedMessage,
-            assembled.context,
-            effectiveHistory,
-            assembled.memories.length > 0 ? assembled.memories : undefined,
-            assembled.knowledge,
-          )
-        : assembled.memories.length > 0
-          ? await this.geminiService.generateCoachResponse(
-              trimmedMessage,
-              assembled.context,
-              effectiveHistory,
-              assembled.memories,
-            )
-          : await this.geminiService.generateCoachResponse(
-              trimmedMessage,
-              assembled.context,
-              effectiveHistory,
-            );
+      cacheLookup?.kind === 'hit' ? cacheLookup.response : await this.generate(trimmedMessage, assembled);
+    if (cacheLookup?.kind === 'miss' && this.semanticCache) {
+      await this.semanticCache.storeAnswer(cacheLookup.ticket, response, gateContext?.providerUsage ?? null);
+    }
 
-    // 6. Persist assistant response to conversation history
+    // 5. Persist assistant response to conversation history
     if (this.conversationRepo && conversationId) {
       const assistantMsgId = newMessageId();
       await this.conversationRepo.addMessage(userId, conversationId, {
@@ -157,7 +159,7 @@ export class ChatWithCoachUseCase {
       });
     }
 
-    // 7. Enqueue background memory extraction durably in PostgreSQL (idempotent, does not block response)
+    // 6. Enqueue background memory extraction durably in PostgreSQL (idempotent, does not block response)
     if (this.jobQueue && this.memoryRepo && conversationId) {
       this.jobQueue
         .enqueue(userId, conversationId, userMsgId)
@@ -175,6 +177,29 @@ export class ChatWithCoachUseCase {
       ...response,
       ...(conversationId ? { conversationId } : {}),
     };
+  }
+
+  /** Generates a reply with the model (exact arity per branch, for backward compatibility with the port). */
+  private generate(trimmedMessage: string, assembled: AssembledCoachContext): Promise<CoachResponse> {
+    const effectiveHistory = assembled.history.length > 0 ? assembled.history : undefined;
+    if (assembled.knowledge.length > 0) {
+      return this.geminiService.generateCoachResponse(
+        trimmedMessage,
+        assembled.context,
+        effectiveHistory,
+        assembled.memories.length > 0 ? assembled.memories : undefined,
+        assembled.knowledge,
+      );
+    }
+    if (assembled.memories.length > 0) {
+      return this.geminiService.generateCoachResponse(
+        trimmedMessage,
+        assembled.context,
+        effectiveHistory,
+        assembled.memories,
+      );
+    }
+    return this.geminiService.generateCoachResponse(trimmedMessage, assembled.context, effectiveHistory);
   }
 
   /**

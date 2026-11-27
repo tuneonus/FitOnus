@@ -1,7 +1,8 @@
 import type { KeyedHasher } from '../security/keyed-hasher.js';
 
 /** Top-level key families. Each has its own TTL policy (docs/redis.md). */
-export type RedisNamespace = 'rl' | 'ai-rl' | 'lock' | 'idem' | 'jti';
+/** `scache`: semantic response cache payloads (encrypted coach answers, TTL = AI_SEMANTIC_CACHE_TTL_SECONDS). */
+export type RedisNamespace = 'rl' | 'ai-rl' | 'lock' | 'idem' | 'jti' | 'scache';
 
 const SCOPE_PATTERN = /^[a-z0-9][a-z0-9_.-]{0,47}$/;
 

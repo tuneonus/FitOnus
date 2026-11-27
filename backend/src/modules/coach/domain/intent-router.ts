@@ -56,6 +56,11 @@ const RE_NUTRITION_TA = /(?:உணவு|சாப்பாடு|புரத�
 const RE_NUTRITION_TL =
   /\b(?:saapadu|unavu|muttai|diet|saapdalama|pasikuthu|protein|calorie|paruppu|kaikari)\b/i;
 
+/** True when the message mentions pain or an injury (English, Tamil script or Tanglish). */
+export function mentionsInjuryOrPain(message: string): boolean {
+  return RE_INJURY_SPECIFIC.test(message);
+}
+
 /**
  * Classifies user inquiry into one of five deterministic categories.
  */
