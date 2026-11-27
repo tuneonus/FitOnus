@@ -13,6 +13,7 @@ from typing import Any, cast
 
 from mcp import ClientSession
 
+from onusfit_ai.features.mcp.application.reliability import classify_tool_error
 from onusfit_ai.features.mcp.domain.contracts import (
     McpCapabilitySummary,
     McpConfig,
@@ -50,6 +51,7 @@ class FitOnusMcpClient:
         self._connected = False
         self._capabilities: McpCapabilitySummary | None = None
         self._cached_tools: list[McpToolDefinition] = []
+        self._tools_cached_at = 0.0
 
     @property
     def is_connected(self) -> bool:
@@ -66,8 +68,15 @@ class FitOnusMcpClient:
 
         try:
             if self._session:
-                # 1. Official ClientSession protocol initialization
-                init_result = await self._session.initialize()
+                # 1. Official ClientSession protocol initialization, bounded so a hung server
+                # cannot stall the caller indefinitely.
+                timeout = self.config.per_tool_timeout_seconds
+                try:
+                    init_result = await asyncio.wait_for(self._session.initialize(), timeout)
+                except TimeoutError as exc:
+                    raise McpConnectionError(
+                        f"MCP initialize handshake timed out after {timeout}s"
+                    ) from exc
                 server_caps = init_result.capabilities
 
                 self._capabilities = McpCapabilitySummary(
@@ -101,6 +110,9 @@ class FitOnusMcpClient:
             )
             return self._capabilities
 
+        except McpConnectionError:
+            logger.error("MCP server did not complete the initialize handshake in time")
+            raise
         except Exception as exc:
             logger.error("Failed to connect or negotiate capabilities with MCP server: %s", exc)
             raise McpCapabilityNegotiationError(f"Capability negotiation failed: {exc}") from exc
@@ -111,18 +123,28 @@ class FitOnusMcpClient:
             return False
         if self._session:
             try:
-                await self._session.send_ping()
+                await asyncio.wait_for(
+                    self._session.send_ping(), self.config.per_tool_timeout_seconds
+                )
                 return True
             except Exception:
+                # A dead session must renegotiate on next use instead of failing every call.
+                self._mark_disconnected()
                 return False
         return True
+
+    def _mark_disconnected(self) -> None:
+        self._connected = False
+        self._cached_tools = []
+        self._tools_cached_at = 0.0
 
     async def list_tools(self, refresh: bool = False) -> list[McpToolDefinition]:
         """Discover and list all registered tools from the MCP server."""
         if not self._connected:
             await self.connect()
 
-        if self._cached_tools and not refresh:
+        cache_fresh = (time.monotonic() - self._tools_cached_at) < self.config.discovery_ttl_seconds
+        if self._cached_tools and not refresh and cache_fresh:
             return self._cached_tools
 
         try:
@@ -143,10 +165,12 @@ class FitOnusMcpClient:
                         )
                     )
                 self._cached_tools = discovered
+                self._tools_cached_at = time.monotonic()
                 return self._cached_tools
 
             if self._server:
                 self._cached_tools = self._server.get_registry().list_tools()
+                self._tools_cached_at = time.monotonic()
                 return self._cached_tools
 
             return []
@@ -160,7 +184,7 @@ class FitOnusMcpClient:
         self,
         name: str,
         arguments: dict[str, Any],
-        user_id: str = "authenticated_user",
+        user_id: str = "",
         request_id: str = "req-client",
         timeout_seconds: float | None = None,
     ) -> McpToolResult:
@@ -221,11 +245,17 @@ class FitOnusMcpClient:
             raise
         except Exception as exc:
             elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+            code, message = classify_tool_error(name, exc)
+            if self._session and not isinstance(exc, McpError):
+                # Transport/session failure: renegotiate on the next call.
+                self._mark_disconnected()
+                code, message = "MCP_CONNECTION_ERROR", f"MCP session failed calling '{name}'"
             return McpToolResult(
                 tool_name=name,
-                content=json.dumps({"error": str(exc), "tool": name}),
+                content=json.dumps({"error": message, "tool": name}),
                 is_error=True,
-                error_message=str(exc),
+                error_message=message,
+                error_code=code,
                 execution_time_ms=elapsed_ms,
             )
 
@@ -374,8 +404,7 @@ class FitOnusMcpClient:
 
     async def close(self) -> None:
         """Gracefully terminate client session."""
-        self._connected = False
-        self._cached_tools.clear()
+        self._mark_disconnected()
         logger.info("Closed FitOnus MCP Client connection")
 
     async def __aenter__(self) -> "FitOnusMcpClient":

@@ -29,10 +29,12 @@ from onusfit_ai.features.mcp.domain.errors import (
     McpDiscoveryError,
     McpError,
     McpPromptInjectionError,
+    McpRateLimitError,
     McpSchemaValidationError,
     McpSecurityError,
     McpTimeoutError,
     McpToolExecutionError,
+    McpUpstreamError,
 )
 
 __all__ = [
@@ -54,6 +56,7 @@ __all__ = [
     "McpPromptInjectionError",
     "McpPromptMessage",
     "McpPromptResult",
+    "McpRateLimitError",
     "McpResourceContent",
     "McpResourceDefinition",
     "McpSchemaValidationError",
@@ -64,6 +67,7 @@ __all__ = [
     "McpToolExecutionError",
     "McpToolResult",
     "McpTransportType",
+    "McpUpstreamError",
     "PlanGeneratorProtocol",
     "ToolHandler",
 ]

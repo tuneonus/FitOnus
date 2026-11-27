@@ -19,14 +19,34 @@ from onusfit_ai.features.mcp.domain.contracts import (
 from onusfit_ai.features.mcp.domain.errors import McpError, McpSecurityError
 from onusfit_ai.features.mcp.presentation.server.builder import get_fitonus_mcp_server
 from onusfit_ai.shared.auth import ServiceClaims, require_scope
+from onusfit_ai.shared.tools.client import (
+    InternalToolsClient,
+    bind_request_tools_client,
+    get_tools_client,
+)
+from onusfit_ai.shared.tools.mcp import is_mcp_enabled
 
 logger = logging.getLogger("onusfit_ai.mcp.routes")
 
-# Authorized scopes for internal MCP transport access
+# Authorized scopes for internal MCP transport access. Executing an approved write needs its own
+# scope: a token minted to read tools must not be able to confirm a persistent mutation.
 MCP_SCOPE = "ai:tools:read"
+MCP_WRITE_SCOPE = "ai:tools:write"
 require_mcp_scope = require_scope(MCP_SCOPE)
+require_mcp_write_scope = require_scope(MCP_WRITE_SCOPE)
 
-router = APIRouter(prefix="/internal/v1/mcp", tags=["mcp"])
+
+def require_mcp_enabled() -> None:
+    """The MCP surface exists only while MCP_ENABLED is on (404 otherwise, like an absent route)."""
+    if not is_mcp_enabled():
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+router = APIRouter(
+    prefix="/internal/v1/mcp",
+    tags=["mcp"],
+    dependencies=[Depends(require_mcp_enabled)],
+)
 
 
 class ReadResourceRequest(BaseModel):
@@ -55,7 +75,7 @@ def _get_orchestrator() -> AgentToolOrchestrator:
     server = get_fitonus_mcp_server()
     if _shared_orchestrator is None or _shared_server_id != id(server):
         _shared_orchestrator = AgentToolOrchestrator(
-            registry=server.get_registry(), config=server.config
+            registry=server.get_registry(), config=server.config, limiter=server.limiter
         )
         _shared_server_id = id(server)
     return _shared_orchestrator
@@ -87,6 +107,7 @@ async def list_tools(
 async def execute_tool(
     call: McpToolCall,
     claims: ServiceClaims = Depends(require_mcp_scope),
+    tools_client: InternalToolsClient = Depends(get_tools_client),
     x_request_id: str | None = Header(default=None),
 ) -> McpToolResult:
     """Execute a validated tool call under authenticated user context."""
@@ -115,7 +136,8 @@ async def execute_tool(
         request_id=trace_id,
         timeout_seconds=call.timeout_seconds,
     )
-    return await orchestrator.execute_tool(call_with_trace)
+    with bind_request_tools_client(tools_client):
+        return await orchestrator.execute_tool(call_with_trace)
 
 
 @router.get("/resources", response_model=list[McpResourceDefinition])
@@ -156,7 +178,11 @@ async def get_prompt(
 ) -> McpPromptResult:
     """Render an MCP prompt template with provided arguments."""
     server = get_fitonus_mcp_server()
-    res = server.get_registry().render_prompt(req.name, **req.arguments)
+    try:
+        res = server.get_registry().render_prompt(req.name, **req.arguments)
+    except (TypeError, ValueError) as exc:
+        # Unknown or ill-typed template arguments are a caller error, not a server fault.
+        raise HTTPException(status_code=400, detail="Invalid prompt arguments") from exc
     if not res:
         raise HTTPException(status_code=404, detail=f"Prompt template '{req.name}' not found")
     return res
@@ -165,7 +191,8 @@ async def get_prompt(
 @router.post("/approval/confirm", response_model=McpToolResult)
 async def confirm_approval(
     req: ConfirmApprovalRequest,
-    claims: ServiceClaims = Depends(require_mcp_scope),
+    claims: ServiceClaims = Depends(require_mcp_write_scope),
+    tools_client: InternalToolsClient = Depends(get_tools_client),
     x_request_id: str | None = Header(default=None),
 ) -> McpToolResult:
     """Confirm a pending Human-in-the-Loop write operation."""
@@ -176,12 +203,13 @@ async def confirm_approval(
     orchestrator = _get_orchestrator()
     trace_id = x_request_id or claims.request_id or str(uuid.uuid4())
     try:
-        return await orchestrator.confirm_and_execute(
-            approval_id=req.approval_id,
-            user_id=claims_uid,
-            request_id=trace_id,
-            expected_payload_hash=req.expected_payload_hash,
-        )
+        with bind_request_tools_client(tools_client):
+            return await orchestrator.confirm_and_execute(
+                approval_id=req.approval_id,
+                user_id=claims_uid,
+                request_id=trace_id,
+                expected_payload_hash=req.expected_payload_hash,
+            )
     except McpSecurityError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except McpError as exc:

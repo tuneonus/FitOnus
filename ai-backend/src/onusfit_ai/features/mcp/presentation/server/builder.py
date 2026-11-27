@@ -5,17 +5,18 @@ Presentation adapter: Exposes the domain tool registry over the Model Context Pr
 
 import json
 import logging
-import time
 from collections.abc import Callable
 from contextvars import ContextVar
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
+from onusfit_ai.features.mcp.application.in_process import execute_read_tool
 from onusfit_ai.features.mcp.application.registry import (
     McpToolRegistry,
     create_fitonus_tool_registry,
 )
+from onusfit_ai.features.mcp.application.reliability import McpCallLimiter
 from onusfit_ai.features.mcp.application.security import McpSecurityGuardrails
 from onusfit_ai.features.mcp.domain.contracts import (
     CatalogIndexProtocol,
@@ -23,13 +24,15 @@ from onusfit_ai.features.mcp.domain.contracts import (
     McpToolResult,
     PlanGeneratorProtocol,
 )
-from onusfit_ai.features.mcp.domain.errors import McpSecurityError
+from onusfit_ai.shared.tools.client import get_request_tools_client
 
 logger = logging.getLogger("onusfit_ai.mcp.presentation.server.builder")
 
-# Request-scoped context variables for user identity and correlation ID
-current_user_id: ContextVar[str] = ContextVar("mcp_current_user_id", default="authenticated_user")
-current_request_id: ContextVar[str] = ContextVar("mcp_current_request_id", default="req-mcp")
+# Request-scoped context variables for user identity and correlation ID. The defaults are empty so a
+# call arriving over a raw SDK transport (stdio / streamable HTTP) without a bound identity fails
+# closed instead of running under a placeholder user.
+current_user_id: ContextVar[str] = ContextVar("mcp_current_user_id", default="")
+current_request_id: ContextVar[str] = ContextVar("mcp_current_request_id", default="")
 
 
 class FitOnusMcpServer:
@@ -45,6 +48,8 @@ class FitOnusMcpServer:
     ) -> None:
         self.config = config or McpConfig()
         self.guardrails = McpSecurityGuardrails(self.config)
+        # Shared with the HTTP orchestrator (routes) so both paths draw on one per-user budget.
+        self.limiter = McpCallLimiter.from_config(self.config)
         self.registry = registry or create_fitonus_tool_registry(
             tools_client_getter=tools_client_getter,
             plan_generator=plan_generator,
@@ -160,54 +165,17 @@ class FitOnusMcpServer:
         request_id: str,
     ) -> McpToolResult:
         """Execute a security-validated, read-only/preview tool directly in-process."""
-        start = time.perf_counter()
-        definition = self.registry.get_tool(name)
-        handler = self.registry.get_tool_handler(name)
-        if not definition or not handler:
-            return McpToolResult(
-                tool_name=name,
-                content=json.dumps({"error": f"Tool '{name}' not found"}),
-                is_error=True,
-                error_message=f"Tool '{name}' not found",
-            )
-
         tokens = self.bind_request_context(user_id, request_id)
         try:
-            uid = user_id.strip()
-            if not uid:
-                raise McpSecurityError("Authenticated user_id is required")
-
-            self.guardrails.validate_tool_allowed(name)
-            payload_bytes = len(json.dumps(arguments, default=str).encode("utf-8"))
-            self.guardrails.validate_request_size(payload_bytes)
-            validated_args = self.guardrails.validate_tool_arguments(name, arguments)
-
-            if definition.is_write:
-                raise McpSecurityError(
-                    f"Mutating write tool '{name}' requires HITL approval workflow via AgentToolOrchestrator"
-                )
-
-            res = await handler(validated_args, uid, request_id)
-            content_str = json.dumps(res) if isinstance(res, (dict, list)) else str(res)
-            sanitized_content = self.guardrails.sanitize_tool_output(name, content_str)
-            elapsed_ms = (time.perf_counter() - start) * 1000.0
-            return McpToolResult(
-                tool_name=name,
-                content=sanitized_content,
-                structured_data=res if isinstance(res, dict) else {"result": res},
-                is_error=False,
-                execution_time_ms=elapsed_ms,
-            )
-        except Exception as exc:
-            elapsed_ms = (time.perf_counter() - start) * 1000.0
-            safe_error = self.guardrails.sanitize_tool_output(name, str(exc))
-            return McpToolResult(
-                tool_name=name,
-                content=json.dumps({"error": safe_error}),
-                structured_data={"error": safe_error},
-                is_error=True,
-                error_message=safe_error,
-                execution_time_ms=elapsed_ms,
+            return await execute_read_tool(
+                registry=self.registry,
+                guardrails=self.guardrails,
+                limiter=self.limiter,
+                config=self.config,
+                name=name,
+                arguments=arguments,
+                user_id=user_id,
+                request_id=request_id,
             )
         finally:
             self.reset_request_context(tokens)
@@ -227,7 +195,9 @@ def get_fitonus_mcp_server(
     if _singleton_server is None:
         _singleton_server = FitOnusMcpServer(
             config=config,
-            tools_client_getter=tools_client_getter,
+            # The shared server serves real users: data tools read the caller's request-scoped tools
+            # client and fail closed when none is bound (never placeholder data).
+            tools_client_getter=tools_client_getter or get_request_tools_client,
             plan_generator=plan_generator,
             catalog_index=catalog_index,
         )

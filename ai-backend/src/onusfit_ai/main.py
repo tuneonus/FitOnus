@@ -11,6 +11,7 @@ from onusfit_ai import __version__
 from onusfit_ai.features.coach.presentation import router as coach_router
 from onusfit_ai.features.knowledge.presentation import router as knowledge_router
 from onusfit_ai.features.mcp.application.a2a import A2AMediator
+from onusfit_ai.features.mcp.dependencies import get_mcp_config
 from onusfit_ai.features.mcp.presentation import router as mcp_router
 from onusfit_ai.features.mcp.presentation.server import get_fitonus_mcp_server
 from onusfit_ai.features.meals.application.multimodal import analyze_multimodal_meal
@@ -327,8 +328,13 @@ def create_app() -> FastAPI:
     app.include_router(workout_plan_threads_router)
     app.include_router(mcp_router)
 
-    # Wire in-process MCP server and Phase 13 multi-agent providers
-    mcp_srv = get_fitonus_mcp_server()
+    # Wire in-process MCP server and Phase 13 multi-agent providers. The server is built from the
+    # environment settings (timeouts, limits); its data tools use the request-bound tools client.
+    try:
+        mcp_config = get_mcp_config(get_settings())
+    except ValueError:
+        mcp_config = None  # a malformed setting is reported by the startup checks in `lifespan`
+    mcp_srv = get_fitonus_mcp_server(config=mcp_config)
     set_shared_mcp_server(mcp_srv)
     set_multi_agent_providers(
         a2a_factory=A2AMediator,

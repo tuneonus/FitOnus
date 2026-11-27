@@ -29,6 +29,22 @@ TOOL_JWT_AUDIENCE = "onusfit-node-api"
 TOOL_JWT_SCOPE = "ai:tools:read"
 TOOL_JWT_TTL_SECONDS = 30
 
+# MCP tool error codes (McpToolResult.error_code) after which callers must NOT re-run the tool
+# through the native InternalToolsClient: the refusal is deliberate (security, validation,
+# approval, limits), or the native path would hit the same Node backend that just failed.
+MCP_NO_FALLBACK_ERROR_CODES: frozenset[str] = frozenset(
+    {
+        "MCP_SECURITY_ERROR",
+        "MCP_PROMPT_INJECTION_DETECTED",
+        "MCP_SCHEMA_VALIDATION_ERROR",
+        "MCP_APPROVAL_REQUIRED",
+        "MCP_BUDGET_EXCEEDED",
+        "MCP_RATE_LIMITED",
+        "MCP_UPSTREAM_ERROR",
+        "MCP_TIMEOUT_ERROR",
+    }
+)
+
 
 class GetRecentWorkoutsArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")

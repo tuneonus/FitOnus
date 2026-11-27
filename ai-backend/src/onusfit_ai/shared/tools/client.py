@@ -7,7 +7,9 @@ applies tool argument validation, and sanitizes all errors returned to the LLM.
 import asyncio
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import httpx
@@ -55,6 +57,29 @@ async def close_shared_http_client() -> None:
     _shared_http_client = None
     if client is not None and not client.is_closed:
         await client.aclose()
+
+
+# The tools client of the request being served. The shared in-process MCP server is a process-wide
+# singleton, so its tool handlers read the caller's client from here instead of capturing one at
+# build time (a captured client would be absent or belong to another request).
+_request_tools_client: ContextVar["InternalToolsClient | None"] = ContextVar(
+    "onusfit_request_tools_client", default=None
+)
+
+
+def get_request_tools_client() -> "InternalToolsClient | None":
+    """Return the tools client bound to the current request, or None when none is bound."""
+    return _request_tools_client.get()
+
+
+@contextmanager
+def bind_request_tools_client(client: "InternalToolsClient | None") -> Iterator[None]:
+    """Bind `client` as the current request's tools client for the duration of the block."""
+    token = _request_tools_client.set(client)
+    try:
+        yield
+    finally:
+        _request_tools_client.reset(token)
 
 
 class InternalToolsClient:

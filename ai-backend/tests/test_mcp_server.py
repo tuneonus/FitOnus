@@ -132,8 +132,8 @@ async def test_mcp_server_request_context_propagation() -> None:
     finally:
         server.reset_request_context(tokens)
 
-    # After reset
-    assert current_user_id.get() == "authenticated_user"
+    # After reset: no placeholder identity, so an unbound SDK-transport call fails closed
+    assert current_user_id.get() == ""
 
 
 @pytest.mark.asyncio

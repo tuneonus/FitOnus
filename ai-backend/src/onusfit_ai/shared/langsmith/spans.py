@@ -25,7 +25,8 @@ SpanRunType = Literal["tool", "retriever", "chain"]
 # span-name prefix -> LangSmith run type
 _EXPORTED: Final[tuple[tuple[str, SpanRunType], ...]] = (
     ("tools.http.", "tool"),  # Python -> Node internal tool call (the real data access)
-    ("mcp.orchestrator.", "tool"),  # in-process MCP tool execution
+    ("mcp.orchestrator.", "tool"),  # MCP HTTP orchestrator tool execution
+    ("mcp.server.", "tool"),  # in-process MCP server tool execution (coach adapter path)
     ("multi_agent.tool.", "tool"),  # multi-agent gateway (MCP first, native fallback)
     ("a2a.delegate.", "chain"),  # agent-to-agent delegation
 )

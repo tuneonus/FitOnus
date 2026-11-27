@@ -104,3 +104,27 @@ class McpApprovalRequiredError(McpError):
         self.tool_name = tool_name
         self.approval_id = approval_id
         self.summary = summary
+
+
+class McpUpstreamError(McpError):
+    """Raised when the data backend behind a tool (Node internal tools API) reports a failure.
+
+    `retryable` is true only for transient failures (timeouts, network errors, 5xx); read-only tools
+    may then be retried within the call deadline. Writes are never retried.
+    """
+
+    def __init__(self, tool_name: str, message: str, *, retryable: bool = False) -> None:
+        super().__init__(message, code="MCP_UPSTREAM_ERROR")
+        self.tool_name = tool_name
+        self.retryable = retryable
+
+
+class McpRateLimitError(McpError):
+    """Raised when a per-user rate limit or a concurrency ceiling rejects a tool call."""
+
+    def __init__(self, limit_kind: str) -> None:
+        super().__init__(
+            f"MCP tool call rejected: {limit_kind} limit reached, retry later",
+            code="MCP_RATE_LIMITED",
+        )
+        self.limit_kind = limit_kind

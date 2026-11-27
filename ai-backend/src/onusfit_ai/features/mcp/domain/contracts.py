@@ -121,6 +121,10 @@ class McpToolResult(BaseModel):
     execution_time_ms: float = Field(default=0.0)
     requires_approval: bool = Field(default=False)
     approval_ticket: ApprovalTicket | None = None
+    error_code: str | None = Field(
+        default=None,
+        description="Stable machine-readable McpError code when is_error is true (e.g. MCP_TIMEOUT_ERROR)",
+    )
 
 
 class McpResourceDefinition(BaseModel):
@@ -240,6 +244,41 @@ class McpConfig(BaseModel):
     strict_hitl_tickets: bool = Field(
         default=True,
         description="Require server-issued, single-use approval tickets for write executions",
+    )
+    max_response_size_bytes: int = Field(
+        default=262_144,  # 256KB
+        ge=1024,
+        description="Maximum serialized tool output size accepted before it reaches the LLM",
+    )
+    rate_limit_per_minute: int = Field(
+        default=120,
+        ge=1,
+        le=10_000,
+        description="Per-user tool calls allowed in any rolling 60-second window (per process)",
+    )
+    max_concurrent_calls_per_user: int = Field(
+        default=8,
+        ge=1,
+        le=256,
+        description="Per-user tool calls allowed in flight at once (per process)",
+    )
+    max_concurrent_calls_total: int = Field(
+        default=64,
+        ge=1,
+        le=4096,
+        description="Tool calls allowed in flight at once across all users (per process)",
+    )
+    max_read_retries: int = Field(
+        default=1,
+        ge=0,
+        le=3,
+        description="Retries for transient upstream failures of read-only tools; writes never retry",
+    )
+    retry_backoff_seconds: float = Field(
+        default=0.2,
+        ge=0.0,
+        le=5.0,
+        description="Linear backoff between read retries; retries never extend the call deadline",
     )
 
 

@@ -34,6 +34,9 @@ def get_mcp_config(settings: Settings = Depends(get_settings)) -> McpConfig:
         server_url=settings.mcp_server_url,
         discovery_ttl_seconds=settings.mcp_discovery_ttl_seconds,
         per_tool_timeout_seconds=settings.mcp_timeout_seconds,
+        rate_limit_per_minute=settings.mcp_rate_limit_per_minute,
+        max_concurrent_calls_per_user=settings.mcp_max_concurrent_per_user,
+        max_read_retries=settings.mcp_max_read_retries,
     )
 
 

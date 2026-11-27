@@ -25,6 +25,7 @@ from onusfit_ai.features.coach.application.multi_agent.budgets import (
 )
 from onusfit_ai.features.coach.domain.multi_agent import AgentCapability, AgentRole
 from onusfit_ai.shared.contracts.tools import (
+    MCP_NO_FALLBACK_ERROR_CODES,
     TOOL_ARG_SCHEMAS,
     TOOL_GET_EXERCISE_DETAILS,
     TOOL_GET_FITNESS_PROFILE,
@@ -309,7 +310,10 @@ class MultiAgentMcpGateway:
                         raw_result = await self._mcp_handler(tool_name, validated_args)
                         if isinstance(raw_result, dict) and "error" in raw_result:
                             err_lower = str(raw_result["error"]).lower()
-                            if any(
+                            # Typed MCP refusals (limits, upstream failures) are final too.
+                            if raw_result.get("errorCode") in MCP_NO_FALLBACK_ERROR_CODES:
+                                mcp_security_blocked = True
+                            elif any(
                                 tok in err_lower
                                 for tok in (
                                     "forbidden",

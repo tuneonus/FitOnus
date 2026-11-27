@@ -1,5 +1,6 @@
 """Integration tests for FastAPI MCP endpoints."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from conftest import make_token
@@ -8,8 +9,19 @@ MCP_BASE = "/internal/v1/mcp"
 USER_ID = "11111111-1111-1111-1111-111111111111"
 
 
+@pytest.fixture(autouse=True)
+def _mcp_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The MCP routes exist only while MCP is enabled (Phase 07).
+    monkeypatch.setenv("MCP_ENABLED", "true")
+
+
 def mcp_auth_headers(sub: str = USER_ID, scope: str = "ai:tools:read") -> dict[str, str]:
     return {"Authorization": f"Bearer {make_token(scope=scope, sub=sub)}"}
+
+
+def mcp_write_headers(sub: str = USER_ID) -> dict[str, str]:
+    """Executing an approved write needs the dedicated write scope (Phase 07)."""
+    return mcp_auth_headers(sub=sub, scope="ai:tools:write")
 
 
 def test_mcp_status_endpoint(client: TestClient) -> None:
@@ -129,7 +141,7 @@ def test_mcp_hitl_approval_confirmation_flow(client: TestClient) -> None:
             "approval_id": ticket_id,
             "expected_payload_hash": unconf_data["approval_ticket"]["payload_hash"],
         },
-        headers=mcp_auth_headers(sub=USER_ID),
+        headers=mcp_write_headers(sub=USER_ID),
     )
     assert confirm_res.status_code == 200
     data = confirm_res.json()
@@ -141,7 +153,7 @@ def test_mcp_hitl_approval_confirmation_flow(client: TestClient) -> None:
     replay_res = client.post(
         f"{MCP_BASE}/approval/confirm",
         json={"approval_id": ticket_id},
-        headers=mcp_auth_headers(sub=USER_ID),
+        headers=mcp_write_headers(sub=USER_ID),
     )
     assert replay_res.status_code == 403
 
@@ -191,6 +203,6 @@ def test_mcp_api_blocks_direct_confirmed_and_empty_subject_and_cross_user_confir
     attacker_res = client.post(
         f"{MCP_BASE}/approval/confirm",
         json={"approval_id": ticket_id},
-        headers=mcp_auth_headers(sub="22222222-2222-2222-2222-222222222222"),
+        headers=mcp_write_headers(sub="22222222-2222-2222-2222-222222222222"),
     )
     assert attacker_res.status_code == 403

@@ -39,6 +39,10 @@ class Settings:
     mcp_server_url: str = "http://localhost:8000/internal/v1/mcp"
     mcp_discovery_ttl_seconds: int = 300
     mcp_timeout_seconds: float = 5.0
+    # MCP production limits (Phase 07): per process, per user
+    mcp_rate_limit_per_minute: int = 120
+    mcp_max_concurrent_per_user: int = 8
+    mcp_max_read_retries: int = 1
     # Multi-Agent Systems (Phase 13)
     multi_agent_enabled: bool = False
     # Streaming AI (Phase 14)
@@ -99,6 +103,9 @@ def get_settings() -> Settings:
         ).rstrip("/"),
         mcp_discovery_ttl_seconds=int(os.environ.get("MCP_DISCOVERY_TTL_SECONDS", "300")),
         mcp_timeout_seconds=float(os.environ.get("MCP_TIMEOUT_SECONDS", "5.0")),
+        mcp_rate_limit_per_minute=int(os.environ.get("MCP_RATE_LIMIT_PER_MINUTE", "120")),
+        mcp_max_concurrent_per_user=int(os.environ.get("MCP_MAX_CONCURRENT_PER_USER", "8")),
+        mcp_max_read_retries=int(os.environ.get("MCP_MAX_READ_RETRIES", "1")),
         multi_agent_enabled=parse_feature_flag(
             os.environ.get("AI_COACH_MULTI_AGENT_ENABLED")
             or os.environ.get("COACH_MULTI_AGENT_ENABLED"),

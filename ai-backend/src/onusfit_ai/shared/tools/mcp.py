@@ -11,10 +11,10 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from onusfit_ai.shared.contracts.tools import TOOL_ARG_SCHEMAS
+from onusfit_ai.shared.contracts.tools import MCP_NO_FALLBACK_ERROR_CODES, TOOL_ARG_SCHEMAS
 from onusfit_ai.shared.llm.gemini import create_gemini_tools_from_schemas
 from onusfit_ai.shared.logging import log_event
-from onusfit_ai.shared.tools.client import InternalToolsClient
+from onusfit_ai.shared.tools.client import InternalToolsClient, bind_request_tools_client
 
 logger = logging.getLogger("onusfit_ai.shared.tools.mcp")
 
@@ -209,12 +209,14 @@ class McpClientAdapter:
 
             if server and hasattr(server, "call_tool_in_process"):
                 try:
-                    result = await server.call_tool_in_process(
-                        name=name,
-                        arguments=args,
-                        user_id=user_id,
-                        request_id=request_id,
-                    )
+                    # The shared server's data tools call Node through this request's client.
+                    with bind_request_tools_client(self.tools_client):
+                        result = await server.call_tool_in_process(
+                            name=name,
+                            arguments=args,
+                            user_id=user_id,
+                            request_id=request_id,
+                        )
                     elapsed_ms = (time.perf_counter() - start) * 1000.0
                     self.telemetry.record_call(
                         name, elapsed_ms, success=not result.is_error, request_id=request_id
@@ -222,7 +224,11 @@ class McpClientAdapter:
                     if not result.is_error:
                         return result.structured_data or {"result": result.content}
                     err_text = result.error_message or "mcp_error"
-                    # Never bypass security, validation, or approval blocks via native fallback
+                    # Deliberate refusals (security, validation, approval, limits) and failures of
+                    # the shared Node backend are final: a native retry would bypass or repeat them.
+                    error_code = getattr(result, "error_code", None)
+                    if error_code in MCP_NO_FALLBACK_ERROR_CODES:
+                        return {"error": err_text, "errorCode": error_code}
                     lowered = err_text.lower()
                     if any(
                         token in lowered

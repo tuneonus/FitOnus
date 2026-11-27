@@ -10,6 +10,10 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any, cast
 
+from onusfit_ai.features.mcp.application.reliability import (
+    raise_for_upstream_error,
+    require_backend_client,
+)
 from onusfit_ai.features.mcp.domain.contracts import (
     CatalogIndexProtocol,
     McpPromptArgument,
@@ -154,14 +158,12 @@ def create_fitonus_tool_registry(
     async def _handle_get_fitness_profile(
         args: dict[str, Any], user_id: str, request_id: str
     ) -> dict[str, Any]:
-        client = tools_client_getter() if tools_client_getter else None
+        client = require_backend_client(TOOL_GET_FITNESS_PROFILE, tools_client_getter)
         if client:
-            return cast(
-                dict[str, Any],
-                await client.execute_tool(
-                    TOOL_GET_FITNESS_PROFILE, args, user_id=user_id, request_id=request_id
-                ),
+            result = await client.execute_tool(
+                TOOL_GET_FITNESS_PROFILE, args, user_id=user_id, request_id=request_id
             )
+            return cast(dict[str, Any], raise_for_upstream_error(TOOL_GET_FITNESS_PROFILE, result))
         return {
             "profile": {
                 "userId": user_id,
@@ -188,14 +190,12 @@ def create_fitonus_tool_registry(
     async def _handle_get_recent_workouts(
         args: dict[str, Any], user_id: str, request_id: str
     ) -> dict[str, Any]:
-        client = tools_client_getter() if tools_client_getter else None
+        client = require_backend_client(TOOL_GET_RECENT_WORKOUTS, tools_client_getter)
         if client:
-            return cast(
-                dict[str, Any],
-                await client.execute_tool(
-                    TOOL_GET_RECENT_WORKOUTS, args, user_id=user_id, request_id=request_id
-                ),
+            result = await client.execute_tool(
+                TOOL_GET_RECENT_WORKOUTS, args, user_id=user_id, request_id=request_id
             )
+            return cast(dict[str, Any], raise_for_upstream_error(TOOL_GET_RECENT_WORKOUTS, result))
         return {"sessions": [], "recentPersonalRecords": [], "totalSessions": 0}
 
     registry.register_tool(
@@ -213,14 +213,12 @@ def create_fitonus_tool_registry(
     async def _handle_search_exercises(
         args: dict[str, Any], user_id: str, request_id: str
     ) -> dict[str, Any]:
-        client = tools_client_getter() if tools_client_getter else None
+        client = require_backend_client(TOOL_SEARCH_EXERCISES, tools_client_getter)
         if client:
-            return cast(
-                dict[str, Any],
-                await client.execute_tool(
-                    TOOL_SEARCH_EXERCISES, args, user_id=user_id, request_id=request_id
-                ),
+            result = await client.execute_tool(
+                TOOL_SEARCH_EXERCISES, args, user_id=user_id, request_id=request_id
             )
+            return cast(dict[str, Any], raise_for_upstream_error(TOOL_SEARCH_EXERCISES, result))
         if catalog_index:
             query = args.get("query", "")
             limit = args.get("limit", 5)
@@ -249,14 +247,12 @@ def create_fitonus_tool_registry(
     async def _handle_get_exercise_details(
         args: dict[str, Any], user_id: str, request_id: str
     ) -> dict[str, Any]:
-        client = tools_client_getter() if tools_client_getter else None
+        client = require_backend_client(TOOL_GET_EXERCISE_DETAILS, tools_client_getter)
         if client:
-            return cast(
-                dict[str, Any],
-                await client.execute_tool(
-                    TOOL_GET_EXERCISE_DETAILS, args, user_id=user_id, request_id=request_id
-                ),
+            result = await client.execute_tool(
+                TOOL_GET_EXERCISE_DETAILS, args, user_id=user_id, request_id=request_id
             )
+            return cast(dict[str, Any], raise_for_upstream_error(TOOL_GET_EXERCISE_DETAILS, result))
         return {"exercise": None, "message": "Exercise details unavailable offline"}
 
     registry.register_tool(
@@ -459,13 +455,13 @@ def create_fitonus_tool_registry(
     async def _handle_get_nutrition_summary(
         args: dict[str, Any], user_id: str, request_id: str
     ) -> dict[str, Any]:
-        client = tools_client_getter() if tools_client_getter else None
+        client = require_backend_client(TOOL_GET_NUTRITION_SUMMARY, tools_client_getter)
         if client:
+            result = await client.execute_tool(
+                TOOL_GET_NUTRITION_SUMMARY, args, user_id=user_id, request_id=request_id
+            )
             return cast(
-                dict[str, Any],
-                await client.execute_tool(
-                    TOOL_GET_NUTRITION_SUMMARY, args, user_id=user_id, request_id=request_id
-                ),
+                dict[str, Any], raise_for_upstream_error(TOOL_GET_NUTRITION_SUMMARY, result)
             )
         return {
             "days": [],
@@ -535,14 +531,12 @@ def create_fitonus_tool_registry(
     async def _handle_get_weight_trend(
         args: dict[str, Any], user_id: str, request_id: str
     ) -> dict[str, Any]:
-        client = tools_client_getter() if tools_client_getter else None
+        client = require_backend_client(TOOL_GET_WEIGHT_TREND, tools_client_getter)
         if client:
-            return cast(
-                dict[str, Any],
-                await client.execute_tool(
-                    TOOL_GET_WEIGHT_TREND, args, user_id=user_id, request_id=request_id
-                ),
+            result = await client.execute_tool(
+                TOOL_GET_WEIGHT_TREND, args, user_id=user_id, request_id=request_id
             )
+            return cast(dict[str, Any], raise_for_upstream_error(TOOL_GET_WEIGHT_TREND, result))
         return {
             "logs": [],
             "summary": {"startingWeight": 75.0, "currentWeight": 75.0, "totalChange": 0.0},
@@ -563,13 +557,13 @@ def create_fitonus_tool_registry(
     async def _handle_retrieve_knowledge(
         args: dict[str, Any], user_id: str, request_id: str
     ) -> dict[str, Any]:
-        client = tools_client_getter() if tools_client_getter else None
+        client = require_backend_client(TOOL_RETRIEVE_FITNESS_KNOWLEDGE, tools_client_getter)
         if client:
+            result = await client.execute_tool(
+                TOOL_RETRIEVE_FITNESS_KNOWLEDGE, args, user_id=user_id, request_id=request_id
+            )
             return cast(
-                dict[str, Any],
-                await client.execute_tool(
-                    TOOL_RETRIEVE_FITNESS_KNOWLEDGE, args, user_id=user_id, request_id=request_id
-                ),
+                dict[str, Any], raise_for_upstream_error(TOOL_RETRIEVE_FITNESS_KNOWLEDGE, result)
             )
         return {"chunks": []}
 

@@ -4,6 +4,7 @@ Follows Clean Architecture: Pure orchestration logic without direct framework or
 """
 
 import asyncio
+import contextlib
 import copy
 import hashlib
 import hmac
@@ -15,6 +16,13 @@ import uuid
 from typing import Any
 
 from onusfit_ai.features.mcp.application.registry import McpToolRegistry
+from onusfit_ai.features.mcp.application.reliability import (
+    McpCallLimiter,
+    RetryState,
+    classify_tool_error,
+    execute_with_retries,
+    normalize_tool_output,
+)
 from onusfit_ai.features.mcp.application.security import McpSecurityGuardrails
 from onusfit_ai.features.mcp.domain.contracts import (
     AgentApprovalStatus,
@@ -28,7 +36,6 @@ from onusfit_ai.features.mcp.domain.contracts import (
 from onusfit_ai.features.mcp.domain.errors import (
     McpError,
     McpSecurityError,
-    McpTimeoutError,
     McpToolExecutionError,
 )
 from onusfit_ai.shared.logging import log_event, metrics_registry, start_async_span
@@ -55,10 +62,22 @@ def compute_payload_hash(user_id: str, tool_name: str, arguments: dict[str, Any]
 class ApprovalManager:
     """Thread-safe state manager for pending human-in-the-loop approvals."""
 
-    def __init__(self, default_ttl_seconds: float = 300.0) -> None:
+    def __init__(self, default_ttl_seconds: float = 300.0, max_tickets: int = 10_000) -> None:
         self._tickets: dict[str, ApprovalTicket] = {}
         self._default_ttl = default_ttl_seconds
+        self._max_tickets = max(1, max_tickets)
         self._lock = threading.Lock()
+
+    def _prune_locked(self, now: float) -> None:
+        """Drop tickets long past expiry, then the oldest if still over capacity (lock held).
+
+        A ticket stays one extra TTL after expiry so a late replay is still refused as such.
+        """
+        stale = [k for k, t in self._tickets.items() if now > t.expires_at + self._default_ttl]
+        for key in stale:
+            del self._tickets[key]
+        while len(self._tickets) >= self._max_tickets:
+            del self._tickets[next(iter(self._tickets))]
 
     def create_ticket(
         self,
@@ -90,6 +109,7 @@ class ApprovalManager:
             payload_hash=payload_hash,
         )
         with self._lock:
+            self._prune_locked(now)
             self._tickets[ticket_id] = ticket
         logger.info("Created HITL approval ticket %s (tool: %s)", ticket_id, tool_name)
         return ticket.model_copy(deep=True)
@@ -194,9 +214,10 @@ class ApprovalManager:
 class IdempotencyManager:
     """Thread-safe, user-scoped in-memory cache tracking idempotent write operations."""
 
-    def __init__(self, default_ttl_seconds: float = 3600.0) -> None:
+    def __init__(self, default_ttl_seconds: float = 3600.0, max_records: int = 10_000) -> None:
         self._records: dict[tuple[str, str, str], IdempotencyRecord] = {}
         self._default_ttl = default_ttl_seconds
+        self._max_records = max(1, max_records)
         self._lock = threading.Lock()
 
     def get_record(
@@ -258,6 +279,15 @@ class IdempotencyManager:
             expires_at=now + ttl,
         )
         with self._lock:
+            expired = [
+                k
+                for k, r in self._records.items()
+                if r.expires_at is not None and now > r.expires_at
+            ]
+            for k in expired:
+                del self._records[k]
+            while len(self._records) >= self._max_records:
+                del self._records[next(iter(self._records))]
             self._records[(uid, tool_name, key)] = record
 
 
@@ -271,12 +301,14 @@ class AgentToolOrchestrator:
         approval_manager: ApprovalManager | None = None,
         idempotency_manager: IdempotencyManager | None = None,
         config: McpConfig | None = None,
+        limiter: McpCallLimiter | None = None,
     ) -> None:
         self.registry = registry
         self.config = config or McpConfig()
         self.guardrails = guardrails or McpSecurityGuardrails(self.config)
         self.approval_mgr = approval_manager or ApprovalManager()
         self.idempotency_mgr = idempotency_manager or IdempotencyManager()
+        self.limiter = limiter or McpCallLimiter.from_config(self.config)
 
     def discover_tools(self, filter_read_only: bool = False) -> list[McpToolDefinition]:
         """Discover tools registered in the ecosystem."""
@@ -293,7 +325,25 @@ class AgentToolOrchestrator:
         approved_ticket: ApprovalTicket | None = None,
     ) -> McpToolResult:
         start_time = time.perf_counter()
+        uid = (call.user_id or "").strip()
+        try:
+            # Per-user rate/concurrency limits cover every call, including approval-ticket creation.
+            with self.limiter.slot(uid) if uid else contextlib.nullcontext():
+                return await self._execute_tool_guarded(
+                    call, approved_ticket=approved_ticket, start_time=start_time
+                )
+        except Exception as exc:  # noqa: BLE001 - limiter refusal becomes a typed result
+            return self._failure_result(call, exc, start_time)
+
+    async def _execute_tool_guarded(
+        self,
+        call: McpToolCall,
+        *,
+        approved_ticket: ApprovalTicket | None,
+        start_time: float,
+    ) -> McpToolResult:
         tool_name = call.tool_name
+        retry = RetryState()
 
         try:
             # 0. Authenticated user identity and payload size verification
@@ -403,19 +453,29 @@ class AgentToolOrchestrator:
                             execution_time_ms=elapsed_ms,
                         )
 
-            # 5. Execute handler with timeout ceiling
+            # 5. Execute handler under one deadline; only read-only tools retry transient failures
             timeout = call.timeout_seconds or self.config.per_tool_timeout_seconds
             async with start_async_span(
                 f"mcp.orchestrator.{tool_name}",
                 attributes={"tool": tool_name, "isWrite": definition.is_write},
-            ):
+            ) as span:
                 try:
-                    raw_result = await asyncio.wait_for(
-                        handler(validated_args, call.user_id, call.request_id),
-                        timeout=timeout,
+                    raw_result = await execute_with_retries(
+                        lambda: handler(validated_args, call.user_id, call.request_id),
+                        tool_name=tool_name,
+                        timeout_seconds=timeout,
+                        retry_safe=not definition.is_write,
+                        max_retries=self.config.max_read_retries,
+                        backoff_seconds=self.config.retry_backoff_seconds,
+                        state=retry,
                     )
-                except TimeoutError as exc:
-                    raise McpTimeoutError(tool_name, timeout) from exc
+                except Exception as exc:
+                    code, _ = classify_tool_error(tool_name, exc)
+                    span.mark_error(code)
+                    span.set_attribute("errorCode", code)
+                    raise
+                finally:
+                    span.set_attribute("attempts", retry.attempts)
 
             # 6. Idempotency store on successful write
             if definition.is_write:
@@ -433,9 +493,9 @@ class AgentToolOrchestrator:
                         payload_hash=payload_hash,
                     )
 
-            # 7. Format content and sanitize output
-            content_str = (
-                json.dumps(raw_result) if isinstance(raw_result, (dict, list)) else str(raw_result)
+            # 7. Validate output shape/size, then sanitize it for the LLM
+            content_str, structured = normalize_tool_output(
+                tool_name, raw_result, self.config.max_response_size_bytes
             )
             sanitized_content = self.guardrails.sanitize_tool_output(tool_name, content_str)
 
@@ -454,6 +514,7 @@ class AgentToolOrchestrator:
                     aiRequestId=call.request_id,
                     tool=tool_name,
                     cached=False,
+                    attempts=retry.attempts,
                     durationMs=round(elapsed_ms, 2),
                     success=True,
                 )
@@ -462,44 +523,58 @@ class AgentToolOrchestrator:
             return McpToolResult(
                 tool_name=tool_name,
                 content=sanitized_content,
-                structured_data=raw_result
-                if isinstance(raw_result, dict)
-                else {"result": raw_result},
+                structured_data=structured,
                 is_error=False,
                 execution_time_ms=elapsed_ms,
             )
 
-        except Exception as exc:
-            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
-            safe_error = self.guardrails.sanitize_tool_output(tool_name, str(exc))
-            try:
-                metrics_registry.record_tool_call(
-                    tool_name=tool_name,
-                    duration_ms=elapsed_ms,
-                    success=False,
-                    cached=False,
-                )
-                log_event(
-                    logger,
-                    "mcp.tool.failed",
-                    level=logging.WARNING,
-                    message="MCP tool execution failed",
-                    aiRequestId=call.request_id,
-                    tool=tool_name,
-                    errorType=type(exc).__name__,
-                    durationMs=round(elapsed_ms, 2),
-                    success=False,
-                )
-            except Exception:  # noqa: BLE001 - fail-open observability
-                pass
-            return McpToolResult(
+        except Exception as exc:  # noqa: BLE001 - every failure becomes a typed result
+            return self._failure_result(call, exc, start_time, attempts=retry.attempts)
+
+    def _failure_result(
+        self,
+        call: McpToolCall,
+        exc: BaseException,
+        start_time: float,
+        *,
+        attempts: int = 0,
+    ) -> McpToolResult:
+        """Standard error result: stable code, sanitized caller-safe message, metrics and log."""
+        tool_name = call.tool_name
+        elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+        code, message = classify_tool_error(tool_name, exc)
+        safe_error = self.guardrails.sanitize_tool_output(tool_name, message)
+        try:
+            metrics_registry.record_tool_call(
                 tool_name=tool_name,
-                content=json.dumps({"error": safe_error, "tool": tool_name}),
-                structured_data={"error": safe_error, "tool": tool_name},
-                is_error=True,
-                error_message=safe_error,
-                execution_time_ms=elapsed_ms,
+                duration_ms=elapsed_ms,
+                success=False,
+                cached=False,
             )
+            log_event(
+                logger,
+                "mcp.tool.failed",
+                level=logging.WARNING,
+                message="MCP tool execution failed",
+                aiRequestId=call.request_id,
+                tool=tool_name,
+                errorType=type(exc).__name__,
+                errorCode=code,
+                attempts=attempts,
+                durationMs=round(elapsed_ms, 2),
+                success=False,
+            )
+        except Exception:  # noqa: BLE001 - fail-open observability
+            pass
+        return McpToolResult(
+            tool_name=tool_name,
+            content=json.dumps({"error": safe_error, "tool": tool_name}),
+            structured_data={"error": safe_error, "tool": tool_name},
+            is_error=True,
+            error_message=safe_error,
+            error_code=code,
+            execution_time_ms=elapsed_ms,
+        )
 
     async def execute_parallel_reads(self, calls: list[McpToolCall]) -> list[McpToolResult]:
         """Execute multiple independent read-only tool calls concurrently."""
