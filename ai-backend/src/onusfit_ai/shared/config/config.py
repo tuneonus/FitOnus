@@ -7,6 +7,7 @@ never from code or request bodies, and are never logged.
 import os
 from dataclasses import dataclass
 
+from onusfit_ai.shared.config.checkpointing import checkpoint_problems
 from onusfit_ai.shared.config.langsmith import langsmith_configuration_problems
 
 # Minimum length of the shared secret used to verify Node's service tokens (HS256).
@@ -162,4 +163,7 @@ def configuration_problems() -> list[str]:
     # LangSmith: an unsafe tracing setup (content capture in production, the SDK-wide switch, a
     # missing key, ...) stops a production start like any other bad setting.
     problems.extend(langsmith_configuration_problems(os.environ, environment=settings.environment))
+    # Workflow checkpointing (Phase 05): only checked when enabled; a missing database URL or
+    # encryption key stops a production start instead of failing every workout-plan thread call.
+    problems.extend(checkpoint_problems(os.environ, environment=settings.environment))
     return problems

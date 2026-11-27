@@ -36,6 +36,8 @@ SHARED_FOR_LAYER = {
         "shared.llm.ports",
         "shared.llm.telemetry",
         "shared.logging",
+        # Durable workflow threads (Phase 05): the pure registry port and its errors only.
+        "shared.checkpointing.ports",
     ),
     "presentation": (
         "shared.auth",
@@ -43,6 +45,8 @@ SHARED_FOR_LAYER = {
         "shared.llm.ports",
         "shared.llm.dependencies",
         "shared.tools",
+        "shared.checkpointing.ports",
+        "shared.checkpointing.dependencies",
     ),
 }
 # Which layers of its OWN feature each layer may import. Never another feature, never outwards.
@@ -64,6 +68,7 @@ PURE_SHARED = (
     "shared.config",
     "shared.llm.ports",
     "shared.llm.telemetry",
+    "shared.checkpointing.ports",
 )
 # The one module allowed to import each provider/security library.
 SDK_HOMES = {
@@ -74,13 +79,28 @@ SDK_HOMES = {
     "langsmith": {"shared.langsmith.runtime"},
     "httpx": {"shared.llm.errors", "shared.tools.client"},
     "jwt": {"shared.auth.auth"},
+    # Checkpointing (Phase 05): the database driver stays in the registry and the runtime, and the
+    # encryption library in the serializer; workflow code only sees `shared.checkpointing.ports`.
+    "psycopg": {"shared.checkpointing.registry", "shared.checkpointing.runtime"},
+    "psycopg_pool": {"shared.checkpointing.registry", "shared.checkpointing.runtime"},
+    "cryptography": {"shared.checkpointing.serde"},
     "mcp": {
         "features.mcp.presentation.server.builder",
         "features.mcp.presentation.server.transports",
         "features.mcp.presentation.client.client",
     },
 }
-FRAMEWORK_AND_SDK = {"fastapi", "starlette", "google", "jwt", "httpx", "mcp"}
+FRAMEWORK_AND_SDK = {
+    "fastapi",
+    "starlette",
+    "google",
+    "jwt",
+    "httpx",
+    "mcp",
+    "psycopg",
+    "psycopg_pool",
+    "cryptography",
+}
 
 
 def _under(module: str, prefixes: tuple[str, ...] | set[str] | list[str]) -> bool:
@@ -280,6 +300,15 @@ def test_importing_the_inner_layers_loads_no_framework_or_sdk(feature: str) -> N
     if feature == "coach":
         loaded.discard("httpx")
     assert loaded == set()
+
+
+def test_durable_workout_plan_threads_never_load_the_database_driver() -> None:
+    # The thread service persists through LangGraph's checkpointer interface and the registry port;
+    # PostgreSQL, the pool and the cipher are wired in by the presentation dependency only.
+    modules = _feature_modules("workout_planner", "domain", "application")
+    assert f"{PKG}.features.workout_planner.application.threads" in modules
+    loaded = _loaded_after_importing(modules)
+    assert not loaded & {"psycopg", "psycopg_pool", "cryptography", "fastapi", "starlette"}
 
 
 def test_the_runtime_check_would_notice_a_leak() -> None:

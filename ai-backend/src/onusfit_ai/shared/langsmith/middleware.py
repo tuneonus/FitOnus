@@ -24,6 +24,7 @@ from onusfit_ai.shared.langsmith.runtime import (
     run_context,
     start_root_run,
 )
+from onusfit_ai.shared.logging import collect_trace_annotations
 from onusfit_ai.shared.logging.logging import (
     SERVICE_NAME,
     ai_request_id_var,
@@ -100,15 +101,25 @@ class LangSmithTracingMiddleware:
                 status = int(message["status"])
             await send(message)
 
-        try:
-            with run_context(parent=root, enabled=True, runtime=runtime):
-                await self.app(scope, receive, send_wrapper)
-        except BaseException as exc:
-            end_run(root, outputs={"httpStatus": status}, error=type(exc).__name__)
-            raise
+        # Ids a handler learns while it runs (e.g. a workflow `thread_id`) go on the root run, so
+        # LangSmith groups every request of one durable thread together. The redacting client's
+        # metadata allow-list still filters them.
+        with collect_trace_annotations() as annotations:
+            try:
+                with run_context(parent=root, enabled=True, runtime=runtime):
+                    await self.app(scope, receive, send_wrapper)
+            except BaseException as exc:
+                end_run(
+                    root,
+                    outputs={"httpStatus": status},
+                    error=type(exc).__name__,
+                    metadata=annotations,
+                )
+                raise
         # A status of 400 or more marks the trace as failed, so failed requests are easy to filter.
         end_run(
             root,
             outputs={"httpStatus": status},
             error=f"http_{status}" if status >= 400 else None,
+            metadata=annotations,
         )

@@ -4,11 +4,18 @@ import time
 import uuid
 from typing import Any
 
+from langgraph.types import interrupt
+
 from onusfit_ai.features.workout_planner.application.context import WorkoutContextAssembler
 from onusfit_ai.features.workout_planner.application.generator import WorkoutPlanGenerator
 from onusfit_ai.features.workout_planner.application.graph.state import WorkoutPlannerGraphState
 from onusfit_ai.features.workout_planner.application.graph.telemetry import WorkoutPlannerTelemetry
 from onusfit_ai.features.workout_planner.application.grounding import ExerciseCatalogIndex
+from onusfit_ai.features.workout_planner.domain.review import (
+    PlanReviewDecision,
+    ReviewDecisionKind,
+    allowed_decisions,
+)
 from onusfit_ai.features.workout_planner.domain.safety import (
     WorkoutSafetyValidator,
     validate_plan_safety,
@@ -117,7 +124,11 @@ async def generate_plan_node(
     if state["goal_interpretation"].get("has_red_flags", False):
         plan, val = await gen.generate_workout_plan(req, ctx, llm=None)
     else:
-        plan, val = await gen.generate_workout_plan(req, ctx, llm=llm, max_repair_attempts=0)
+        # Review feedback only exists on durable threads after a "revise" decision.
+        feedback = list(state.get("review_feedback") or []) or None
+        plan, val = await gen.generate_workout_plan(
+            req, ctx, llm=llm, max_repair_attempts=0, reviewer_feedback=feedback
+        )
 
     event = WorkoutPlannerTelemetry.record_node_event(
         node_name="generate_plan",
@@ -225,6 +236,50 @@ async def finalize_plan_node(
         "is_finalized": True,
         "telemetry_events": [event],
     }
+
+
+async def review_plan_node(
+    state: WorkoutPlannerGraphState,
+) -> dict[str, Any]:
+    """Node 8 (durable threads only): pause until the member approves, rejects or asks for changes.
+
+    `interrupt()` checkpoints the thread and ends the request; the thread is resumed later,
+    possibly by another process, with the member's decision. LangGraph then re-runs this node from
+    the top, so nothing before `interrupt()` may have side effects: the pause payload is derived
+    from state only, and holds no member data (it is stored with the checkpoint).
+    """
+    allowed = allowed_decisions(
+        state["validation_result"],
+        revision_count=state["revision_count"],
+        max_revisions=state["max_revisions"],
+    )
+    resume_value = interrupt(
+        {"kind": "workout_plan_review", "allowedDecisions": [d.value for d in allowed]}
+    )
+
+    t0 = time.time()
+    # Validated again here, not only by the API: the graph never trusts its resume value.
+    decision = PlanReviewDecision.model_validate(resume_value)
+    if decision.decision not in allowed:
+        raise ValueError(
+            f"review decision {decision.decision.value!r} is not allowed for this draft"
+        )
+
+    update: dict[str, Any] = {"review_decision": decision.decision}
+    if decision.decision is ReviewDecisionKind.REVISE and decision.feedback:
+        update["review_feedback"] = [*state["review_feedback"], decision.feedback]
+        update["revision_count"] = state["revision_count"] + 1
+        update["repair_attempts"] = 0  # the new draft gets its own repair budget
+    update["telemetry_events"] = [
+        WorkoutPlannerTelemetry.record_node_event(
+            node_name="review_plan",
+            user_id=state["user_id"],
+            trace_id=state["trace_id"],
+            duration_ms=(time.time() - t0) * 1000,
+            metadata={"decision": decision.decision.value},
+        )
+    ]
+    return update
 
 
 def gen_empty_plan(req: Any) -> Any:

@@ -56,7 +56,7 @@ const singleSessionPlanSchema = z.object({
   notes: z.string().nullable().optional(),
 });
 
-const weeklyWorkoutScheduleSchema = z.object({
+export const weeklyWorkoutScheduleSchema = z.object({
   plan_id: z.string(),
   title: z.string(),
   description: z.string(),
@@ -70,7 +70,7 @@ const weeklyWorkoutScheduleSchema = z.object({
   language: z.string().default('en'),
 });
 
-const planValidationResultSchema = z.object({
+export const planValidationResultSchema = z.object({
   is_valid: z.boolean(),
   errors: z.array(z.string()).default([]),
   warnings: z.array(z.string()).default([]),
@@ -78,6 +78,20 @@ const planValidationResultSchema = z.object({
   repaired: z.boolean().default(false),
   medical_red_flags: z.array(z.string()).default([]),
 });
+
+/** Python's snake_case validation result as the API's camelCase shape (shared by every planner adapter). */
+export function toPlanValidation(
+  validation: z.infer<typeof planValidationResultSchema>,
+): AiWorkoutPlanResult['validation'] {
+  return {
+    isValid: validation.is_valid,
+    errors: validation.errors,
+    warnings: validation.warnings,
+    safetyScore: validation.safety_score,
+    repaired: validation.repaired,
+    medicalRedFlags: validation.medical_red_flags,
+  };
+}
 
 const pythonWorkoutPlanResponseSchema = z.object({
   plan: weeklyWorkoutScheduleSchema,
@@ -129,14 +143,7 @@ export class PythonWorkoutPlannerService implements IAiWorkoutPlanner {
       const parsed = pythonWorkoutPlanResponseSchema.parse(rawResponse);
       return {
         plan: parsed.plan,
-        validation: {
-          isValid: parsed.validation.is_valid,
-          errors: parsed.validation.errors,
-          warnings: parsed.validation.warnings,
-          safetyScore: parsed.validation.safety_score,
-          repaired: parsed.validation.repaired,
-          medicalRedFlags: parsed.validation.medical_red_flags,
-        },
+        validation: toPlanValidation(parsed.validation),
         traceId: parsed.trace_id,
       };
     } catch (err: unknown) {
@@ -186,14 +193,7 @@ export class PythonWorkoutPlannerService implements IAiWorkoutPlanner {
       const parsed = pythonWorkoutPlanResponseSchema.parse(rawResponse);
       return {
         plan: parsed.plan,
-        validation: {
-          isValid: parsed.validation.is_valid,
-          errors: parsed.validation.errors,
-          warnings: parsed.validation.warnings,
-          safetyScore: parsed.validation.safety_score,
-          repaired: parsed.validation.repaired,
-          medicalRedFlags: parsed.validation.medical_red_flags,
-        },
+        validation: toPlanValidation(parsed.validation),
         traceId: parsed.trace_id,
       };
     } catch (err: unknown) {

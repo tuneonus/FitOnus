@@ -9,7 +9,9 @@ from onusfit_ai.features.workout_planner.application.generator import WorkoutPla
 from onusfit_ai.features.workout_planner.application.graph.builder import (
     build_workout_planner_graph,
 )
-from onusfit_ai.features.workout_planner.application.graph.state import WorkoutPlannerGraphState
+from onusfit_ai.features.workout_planner.application.graph.state import (
+    create_initial_planner_state,
+)
 from onusfit_ai.features.workout_planner.application.grounding import ExerciseCatalogIndex
 from onusfit_ai.features.workout_planner.domain.contracts import (
     PlanValidationResult,
@@ -53,26 +55,10 @@ class WorkoutPlannerGraphExecutor:
     ) -> tuple[WeeklyWorkoutSchedule, PlanValidationResult]:
         """Execute the LangGraph workflow with deadline bounds and fallback."""
         tid = trace_id or f"wp-{uuid.uuid4().hex[:8]}"
-        t_start = time.time()
-        deadline = t_start + (deadline_ms / 1000.0)
-
-        initial_state: WorkoutPlannerGraphState = {
-            "user_id": request.user_id,
-            "trace_id": tid,
-            "request": request,
-            "goal_interpretation": {},
-            "context": None,
-            "retrieved_exercises": [],
-            "generated_plan": None,
-            "validation_result": None,
-            "repair_attempts": 0,
-            "max_repairs": self.max_repairs,
-            "is_finalized": False,
-            "errors": [],
-            "telemetry_events": [],
-            "start_time": t_start,
-            "deadline": deadline,
-        }
+        initial_state = create_initial_planner_state(
+            request, trace_id=tid, max_repairs=self.max_repairs, deadline_ms=deadline_ms
+        )
+        deadline = initial_state["deadline"]
 
         try:
             # Check deadline before execution

@@ -68,6 +68,18 @@ _CATEGORY_BY_ERROR_CODE: Final[dict[str, AiErrorCategory]] = {
     "AUTH_NOT_CONFIGURED": "auth_failure",
     "INVALID_REQUEST": "invalid_request",
     "PAYLOAD_TOO_LARGE": "invalid_request",
+    # Durable workflow threads (Phase 05). Conditions the caller can fix (reload, wait, pick another
+    # decision) are request problems; WORKFLOW_RUN_FAILED and THREAD_LEASE_LOST stay internal.
+    "THREAD_NOT_FOUND": "invalid_request",
+    "THREAD_VERSION_CONFLICT": "invalid_request",
+    "THREAD_BUSY": "invalid_request",
+    "THREAD_STATE_CONFLICT": "invalid_request",
+    "THREAD_LIMIT_REACHED": "invalid_request",
+    "THREAD_NOT_RECOVERABLE": "invalid_request",
+    "PLAN_NOT_APPROVABLE": "invalid_request",
+    "REVISION_LIMIT_REACHED": "invalid_request",
+    "WORKFLOW_TIMEOUT": "python_timeout",
+    "CHECKPOINTER_UNAVAILABLE": "python_unavailable",
 }
 
 # Gemini failure kinds (shared/llm/errors.py `ErrorKind`) -> category, for the per-attempt log line.
@@ -97,6 +109,14 @@ FEATURE_BY_PATH: Final[dict[str, str]] = {
     "/internal/v1/ai/workout-planner/generate": "workout_planner",
     "/internal/v1/ai/workout-planner/adapt": "workout_planner",
     "/internal/v1/ai/workout-planner/validate": "workout_planner",
+    # Durable, human-reviewed plan threads (Phase 05). Thread ids travel in the body, never the
+    # path, so this exact-path map (and LangSmith's root-run naming) keeps working.
+    "/internal/v1/ai/workout-planner/threads/start": "workout_planner",
+    "/internal/v1/ai/workout-planner/threads/get": "workout_planner",
+    "/internal/v1/ai/workout-planner/threads/list": "workout_planner",
+    "/internal/v1/ai/workout-planner/threads/review": "workout_planner",
+    "/internal/v1/ai/workout-planner/threads/recover": "workout_planner",
+    "/internal/v1/ai/workout-planner/threads/delete": "workout_planner",
 }
 
 _SAFE_ID: Final = re.compile(r"^[A-Za-z0-9._-]{8,128}$")  # same rule as the Node API

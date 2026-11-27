@@ -86,6 +86,7 @@ Idempotency prevents double execution of the _same request_. It does not replace
 | `progress_photos`   | progress         | Many rows per user (0027): same key `CHECK`, `taken_on` date, tag whitelist, 50-per-member limit enforced by a trigger     |
 | `private_media_deletions` | shared     | Durable queue (0025) of private objects to remove from storage; filled by triggers (including cascades), drained by a worker |
 | `user_nutrition_settings` | nutrition  | At most one row per user (0028): the member's own daily water target (500-8000 ml, `NULL` = use the estimate); cascades with the account |
+| `ai_checkpoints.*` | Python AI backend (schema created here) | Schema `ai_checkpoints` (0035): `workflow_threads` (one row per durable AI workflow thread: owner, status, version, run lease, expiry) plus LangGraph's `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`. Cascades: `users` → `workflow_threads` → every checkpoint row |
 
 Modules own their tables; another module reads them only through the owner's public API.
 
@@ -108,6 +109,12 @@ with no row simply has no saved water target and gets the estimate from their we
 deploying. Versions must stay contiguous (a test enforces it), so a future provenance migration is `0029` or later. See
 [design/nutrition.md](design/nutrition.md).
 
+**AI workflow checkpoints** (schema `ai_checkpoints`, migration `0035`) belong to the Python AI backend. This
+migration is the only place their DDL lives: the Python service never creates or alters tables, and it refuses to run
+when `checkpoint_migrations` does not hold the version its LangGraph library expects. No Node code reads these tables;
+Node reaches them only through the AI backend's API. Deleting a member account erases every checkpoint of theirs through
+the foreign keys, in the same transaction. See [../../ai-backend/docs/checkpointing.md](../../ai-backend/docs/checkpointing.md).
+
 ## Least privilege
 
 Use separate database roles in production:
@@ -123,6 +130,11 @@ GRANT USAGE ON SCHEMA public TO app_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_runtime;
 ALTER DEFAULT PRIVILEGES FOR ROLE migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime;
 ```
+
+The Python AI backend's checkpointing gets a **third** role, `onusfit_ai_checkpointer`, with rights on the
+`ai_checkpoints` tables only (no `public` access, no DDL) and `search_path = ai_checkpoints`. Create it with SQL, not the
+Neon Console. The exact statements are in
+[ai-backend/docs/checkpointing.md §11](../../ai-backend/docs/checkpointing.md#11-production-setup).
 
 ## Backups and recovery
 

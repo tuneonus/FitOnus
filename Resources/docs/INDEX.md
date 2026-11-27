@@ -55,6 +55,7 @@ The architecture proposal and roadmap describe planned work. They do not indicat
 - [README](../../ai-backend/README.md): what it does, environment variables, how to run and check it
 - [Render deployment guide](../../ai-backend/docs/render-deployment.md): service type, build and start settings, environment variables, Node-to-Python connection, service-token authentication, free versus paid limits (preparation only: nothing is deployed)
 - [LangSmith tracing](../../ai-backend/docs/langsmith.md): opt-in, metadata-only traces of AI requests (request, LangGraph, Gemini attempts and fallback, tools, embeddings), the redaction rules, configuration and sampling, measured overhead, reading traces, production setup, and what Node-side work is not traced
+- [Durable workflow threads](../../ai-backend/docs/checkpointing.md): LangGraph PostgreSQL checkpointing for human-reviewed workout plan drafts: what is and is not checkpointed, the review flow, versions/leases/recovery, member isolation, encryption and erasure, LangSmith thread grouping, the Node and Python APIs, configuration, the dedicated database role, and measured overhead (off by default; nothing deployed)
 - [Migration readiness assessment](ai/PYTHON_MIGRATION_READINESS.md) and the walkthroughs in `ai/learning/` (01 chat integration, 02 Python-only architecture, 03 voice meal, 04 speech transcription, 05 meal photo, 06 coach insights, 07 AI observability: structured logs, correlation ids and error categories)
 
 ## Product requirements

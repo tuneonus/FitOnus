@@ -123,3 +123,50 @@ export interface IAiWorkoutPlanner {
   generatePlan(input: GenerateAiWorkoutPlanInput): Promise<AiWorkoutPlanResult>;
   adaptPlan(input: AdaptAiWorkoutPlanInput): Promise<AiWorkoutPlanResult>;
 }
+
+// --- Durable, human-reviewed AI plan drafts (AI Engineering Phase 05) -----------------------------------------
+// The Python AI backend drafts a plan, checkpoints it to PostgreSQL and waits for the member to approve, reject or
+// ask for a revision. Node authenticates, applies quota to the steps that call the model, and maps errors.
+
+export type AiPlanThreadStatus = 'running' | 'awaiting_review' | 'approved' | 'rejected' | 'failed';
+export type AiPlanReviewDecision = 'approve' | 'reject' | 'revise';
+
+export interface AiPlanThreadSummary {
+  threadId: string;
+  status: AiPlanThreadStatus;
+  /** Incremented on every change; send it back with a decision so a stale screen cannot apply one. */
+  version: number;
+  revisionCount: number;
+  /** Machine code of the last failed run (e.g. WORKFLOW_TIMEOUT); `failed` threads can be recovered. */
+  errorCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: string;
+}
+
+export interface AiPlanThread extends AiPlanThreadSummary {
+  maxRevisions: number;
+  /** What the member may decide now (empty unless `awaiting_review`; never `approve` for an unsafe draft). */
+  allowedDecisions: AiPlanReviewDecision[];
+  lastDecision: AiPlanReviewDecision | null;
+  plan: unknown;
+  validation: AiPlanValidationResult | null;
+  traceId: string;
+}
+
+export interface ReviewAiPlanThreadInput {
+  userId: string;
+  threadId: string;
+  expectedVersion: number;
+  decision: AiPlanReviewDecision;
+  feedback?: string;
+}
+
+export interface IAiWorkoutPlanThreads {
+  start(input: GenerateAiWorkoutPlanInput): Promise<AiPlanThread>;
+  get(userId: string, threadId: string): Promise<AiPlanThread>;
+  list(userId: string, limit: number): Promise<AiPlanThreadSummary[]>;
+  review(input: ReviewAiPlanThreadInput): Promise<AiPlanThread>;
+  recover(userId: string, threadId: string, expectedVersion?: number): Promise<AiPlanThread>;
+  delete(userId: string, threadId: string, expectedVersion?: number): Promise<void>;
+}

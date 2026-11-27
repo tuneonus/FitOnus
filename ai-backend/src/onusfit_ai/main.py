@@ -22,6 +22,7 @@ from onusfit_ai.features.meals.presentation import router as meals_router
 from onusfit_ai.features.speech.presentation import router as speech_router
 from onusfit_ai.features.workout_planner.application.context import AssembledWorkoutContext
 from onusfit_ai.features.workout_planner.application.generator import WorkoutPlanGenerator
+from onusfit_ai.features.workout_planner.application.graph.state import CHECKPOINT_STATE_TYPES
 from onusfit_ai.features.workout_planner.domain.contracts import (
     ExperienceLevel,
     WeeklyWorkoutSchedule,
@@ -32,7 +33,15 @@ from onusfit_ai.features.workout_planner.domain.contracts import (
 )
 from onusfit_ai.features.workout_planner.domain.safety import WorkoutSafetyValidator
 from onusfit_ai.features.workout_planner.presentation import router as workout_planner_router
+from onusfit_ai.features.workout_planner.presentation import (
+    threads_router as workout_plan_threads_router,
+)
+from onusfit_ai.shared.checkpointing.runtime import (
+    start_checkpoint_runtime,
+    stop_checkpoint_runtime,
+)
 from onusfit_ai.shared.config import Settings, configuration_problems, get_settings, is_production
+from onusfit_ai.shared.config.checkpointing import checkpoint_problems, read_checkpoint_settings
 from onusfit_ai.shared.contracts.common import AudioInput, ImageInput, ModelSelection
 from onusfit_ai.shared.errors import register_error_handlers
 from onusfit_ai.shared.health import router as health_router
@@ -249,16 +258,37 @@ def run_startup_checks() -> None:
         setup_langsmith_from_env(os.environ, environment=settings.environment)
 
 
+async def start_checkpointing() -> None:
+    """Open the workflow checkpoint store when it is enabled and correctly configured (Phase 05).
+
+    Never connects at startup: the pool opens lazily and the schema is verified on first use, so an
+    unreachable checkpoint database never stops the rest of the AI service from serving.
+    """
+    try:
+        settings = get_settings()
+    except ValueError:
+        return
+    if checkpoint_problems(os.environ, environment=settings.environment):
+        return  # production already refused to start; development logged the problem as a warning
+    await start_checkpoint_runtime(
+        read_checkpoint_settings(os.environ, environment=settings.environment),
+        allowed_types=CHECKPOINT_STATE_TYPES,
+        production=is_production(settings),
+    )
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Runs when uvicorn starts the app (a plain `TestClient(app)` does not run it)."""
     set_shutting_down(False)
     run_startup_checks()
+    await start_checkpointing()
     try:
         yield
     finally:
         set_shutting_down(True)
         await shutdown_langsmith()  # bounded: sends queued traces for at most a few seconds
+        await stop_checkpoint_runtime()
         await close_shared_http_client()
 
 
@@ -294,6 +324,7 @@ def create_app() -> FastAPI:
     app.include_router(speech_router)
     app.include_router(knowledge_router)
     app.include_router(workout_planner_router)
+    app.include_router(workout_plan_threads_router)
     app.include_router(mcp_router)
 
     # Wire in-process MCP server and Phase 13 multi-agent providers

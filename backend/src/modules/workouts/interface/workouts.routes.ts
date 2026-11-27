@@ -21,6 +21,14 @@ import {
   generateAiWorkoutPlanRequest,
   adaptAiWorkoutPlanRequest,
   aiWorkoutPlanResponseSchema,
+  startAiPlanThreadRequest,
+  listAiPlanThreadsRequest,
+  getAiPlanThreadRequest,
+  reviewAiPlanThreadRequest,
+  recoverAiPlanThreadRequest,
+  deleteAiPlanThreadRequest,
+  aiPlanThreadSchema,
+  aiPlanThreadSummarySchema,
 } from './workouts.schemas.js';
 
 const tags = ['Workouts'];
@@ -143,6 +151,124 @@ export function createWorkoutMemberRoutes(basePath: string, controller: WorkoutM
         },
         errorStatuses: [400],
         handler: controller.adaptAiPlan,
+      }),
+
+      // 4.7. Durable AI plan drafts with member review (AI Engineering Phase 05)
+      defineRoute({
+        method: 'post',
+        path: '/plans/ai/threads',
+        summary: 'Start an AI workout plan draft for review',
+        description:
+          'Drafts a personalized plan and saves it, paused, for the member to approve, reject or revise. ' +
+          'Uses one workout_generator quota unit. 409 AI_PLAN_THREAD_LIMIT_REACHED when too many drafts are open; ' +
+          '503 when drafts are unavailable.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: startAiPlanThreadRequest,
+        response: {
+          status: 201,
+          description: 'Draft awaiting review',
+          message: 'AI workout plan draft ready for review',
+          schema: aiPlanThreadSchema,
+        },
+        errorStatuses: [400, 409, 429, 503, 504],
+        handler: controller.startAiPlanThread,
+      }),
+
+      defineRoute({
+        method: 'get',
+        path: '/plans/ai/threads',
+        summary: "List the member's AI workout plan drafts",
+        description: 'Newest first, without plans. Expired drafts are not listed.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: listAiPlanThreadsRequest,
+        response: {
+          status: 200,
+          description: 'Drafts',
+          message: 'AI workout plan drafts retrieved successfully',
+          schema: z.array(aiPlanThreadSummarySchema),
+        },
+        errorStatuses: [400, 503],
+        handler: controller.listAiPlanThreads,
+      }),
+
+      defineRoute({
+        method: 'get',
+        path: '/plans/ai/threads/:threadId',
+        summary: 'Get an AI workout plan draft',
+        description: 'The current draft, its safety validation, its version and the decisions allowed now.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: getAiPlanThreadRequest,
+        response: {
+          status: 200,
+          description: 'Draft',
+          message: 'AI workout plan draft retrieved successfully',
+          schema: aiPlanThreadSchema,
+        },
+        errorStatuses: [400, 404, 503],
+        handler: controller.getAiPlanThread,
+      }),
+
+      defineRoute({
+        method: 'post',
+        path: '/plans/ai/threads/:threadId/review',
+        summary: 'Approve, reject or revise an AI workout plan draft',
+        description:
+          'Send the version you were shown. approve/reject never call the model; revise (with feedback) drafts again ' +
+          'and uses one workout_generator quota unit. 409 VERSION_CONFLICT for a stale version, ' +
+          'AI_PLAN_NOT_APPROVABLE for a draft that failed the safety checks, AI_PLAN_REVISION_LIMIT_REACHED, ' +
+          'AI_PLAN_THREAD_BUSY or INVALID_STATE_TRANSITION.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: reviewAiPlanThreadRequest,
+        response: {
+          status: 200,
+          description: 'Draft after the decision',
+          message: 'AI workout plan draft reviewed successfully',
+          schema: aiPlanThreadSchema,
+        },
+        errorStatuses: [400, 404, 409, 429, 503, 504],
+        handler: controller.reviewAiPlanThread,
+      }),
+
+      defineRoute({
+        method: 'post',
+        path: '/plans/ai/threads/:threadId/recover',
+        summary: 'Recover a failed AI workout plan draft',
+        description:
+          'Continues a failed or interrupted draft from its last saved step (finished steps are not repeated). ' +
+          'Uses one workout_generator quota unit.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: recoverAiPlanThreadRequest,
+        response: {
+          status: 200,
+          description: 'Recovered draft',
+          message: 'AI workout plan draft recovered successfully',
+          schema: aiPlanThreadSchema,
+        },
+        errorStatuses: [400, 404, 409, 429, 503, 504],
+        handler: controller.recoverAiPlanThread,
+      }),
+
+      defineRoute({
+        method: 'delete',
+        path: '/plans/ai/threads/:threadId',
+        summary: 'Delete an AI workout plan draft',
+        description: 'Erases the draft and every saved step of it. Refused (409) while a step is running.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: deleteAiPlanThreadRequest,
+        response: {
+          status: 204,
+          description: 'Draft deleted',
+          message: 'AI workout plan draft deleted',
+          schema: z.object({ success: z.boolean() }),
+        },
+        errorStatuses: [400, 404, 409, 503],
+        handler: controller.deleteAiPlanThread,
       }),
 
       // 5. Get Workout Plan

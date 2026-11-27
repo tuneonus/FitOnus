@@ -420,3 +420,63 @@ export const aiWorkoutPlanResponseSchema = z.object({
   validation: aiPlanValidationSchema,
   traceId: z.string(),
 });
+
+// --- Durable, human-reviewed AI plan drafts (AI Engineering Phase 05) ---
+
+const aiPlanThreadParams = z.object({ threadId: z.string().uuid() });
+const aiPlanDecision = z.enum(['approve', 'reject', 'revise']);
+
+/** Same body as the one-shot preview: a draft starts from the same member preferences. */
+export const startAiPlanThreadRequest = generateAiWorkoutPlanRequest;
+
+export const listAiPlanThreadsRequest = {
+  query: z.object({ limit: z.coerce.number().int().min(1).max(50).default(20) }),
+};
+
+export const getAiPlanThreadRequest = { params: aiPlanThreadParams };
+
+export const reviewAiPlanThreadRequest = {
+  params: aiPlanThreadParams,
+  body: z
+    .object({
+      /** The `version` the member was shown; a stale one is refused with 409 VERSION_CONFLICT. */
+      expectedVersion: z.number().int().positive(),
+      decision: aiPlanDecision,
+      /** Required for `revise` (what to change); ignored otherwise. */
+      feedback: z.string().trim().min(1).max(500).optional(),
+    })
+    .refine((body) => body.decision !== 'revise' || body.feedback !== undefined, {
+      message: 'feedback is required when asking for a revision',
+      path: ['feedback'],
+    }),
+};
+
+export const recoverAiPlanThreadRequest = {
+  params: aiPlanThreadParams,
+  body: z.object({ expectedVersion: z.number().int().positive().optional() }),
+};
+
+export const deleteAiPlanThreadRequest = {
+  params: aiPlanThreadParams,
+  query: z.object({ expectedVersion: z.coerce.number().int().positive().optional() }),
+};
+
+export const aiPlanThreadSummarySchema = z.object({
+  threadId: z.string().uuid(),
+  status: z.enum(['running', 'awaiting_review', 'approved', 'rejected', 'failed']),
+  version: z.number().int().positive(),
+  revisionCount: z.number().int().nonnegative(),
+  errorCode: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  expiresAt: z.string(),
+});
+
+export const aiPlanThreadSchema = aiPlanThreadSummarySchema.extend({
+  maxRevisions: z.number().int().nonnegative(),
+  allowedDecisions: z.array(aiPlanDecision),
+  lastDecision: aiPlanDecision.nullable(),
+  plan: z.record(z.string(), z.unknown()).nullable(),
+  validation: aiPlanValidationSchema.nullable(),
+  traceId: z.string(),
+});

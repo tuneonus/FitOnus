@@ -91,6 +91,7 @@ ai-backend/
 | `GEMINI_ATTEMPT_TIMEOUT_S` | no (default `20`) | Max seconds for one Gemini attempt (0 < value <= 60). |
 | `AI_SERVICE_JWT_ISSUER` / `AI_SERVICE_JWT_AUDIENCE` | no | Defaults match the Node side (`onusfit-node-api` / `onusfit-ai-backend`). |
 | `AI_LANGSMITH_TRACING_ENABLED` | no (default `false`) | LangSmith tracing. Needs `LANGSMITH_API_KEY`. Optional: `LANGSMITH_PROJECT` (default `onusfit-ai-<env>`), `AI_LANGSMITH_SAMPLE_RATE` (default `0.1` in production, `1.0` elsewhere), `LANGSMITH_ENDPOINT`. Traces are metadata-only. `AI_LANGSMITH_CAPTURE_CONTENT` is development-only. `LANGSMITH_TRACING` must stay unset. See [docs/langsmith.md](docs/langsmith.md). |
+| `AI_CHECKPOINTER_ENABLED` | no (default `false`) | Durable, human-reviewed workout plan drafts (LangGraph checkpoints in PostgreSQL). Needs `AI_CHECKPOINT_DATABASE_URL` (a dedicated least-privileged role, never Node's `DATABASE_URL`) and `AI_CHECKPOINT_ENCRYPTION_KEY` (32 random bytes, base64). Off: the `/workout-planner/threads/*` routes answer 503 and nothing else changes. See [docs/checkpointing.md](docs/checkpointing.md). |
 
 ## Run locally
 

@@ -16,6 +16,13 @@ dependencies = [
     "langgraph>=1.2.24,<2.0.0",  # LangGraph agent workflow engine (Phase 10)
     "mcp>=2.3.0,<3.0.0",   # MCPServer uses the SDK's v2 API (Phase 12)
     "langsmith>=0.16.1,<0.17",  # tracing; RedactingLangSmithClient relies on create_run/update_run (Phase 04)
+    # Durable workflow threads (Phase 05). The checkpoint schema is created by backend migration 0035, which
+    # mirrors this library's MIGRATIONS 0-9: upgrading past a schema change needs a new migration first
+    # (tests/test_checkpoint_postgres_integration.py compares the two).
+    "langgraph-checkpoint-postgres>=3.2.1,<4",
+    "psycopg[binary]>=3.3.9,<4",  # bundles libpq, so the slim Docker image needs no system packages
+    "psycopg-pool>=3.3.3,<4",     # imported directly by shared/checkpointing (one pool per process)
+    "cryptography>=44",           # AES-256-GCM for checkpoint blobs (shared/checkpointing/serde.py)
 ]
 
 [project.optional-dependencies]

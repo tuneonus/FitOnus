@@ -36,6 +36,7 @@ def build_workout_generation_user_prompt(
     recent_training_summary: str | None = None,
     rag_context: list[str] | None = None,
     language: str = "en",
+    reviewer_feedback: list[str] | None = None,
 ) -> str:
     from onusfit_ai.shared.utils.guardrails import sanitize_untrusted_text
 
@@ -69,6 +70,16 @@ def build_workout_generation_user_prompt(
     if rag_context:
         safe_rag = [sanitize_untrusted_text(chunk) for chunk in rag_context]
         prompt += "\n**Evidence & Knowledge Excerpts:**\n" + "\n---\n".join(safe_rag) + "\n"
+
+    if reviewer_feedback:
+        # The member reviewed an earlier draft and asked for changes (durable plan threads only).
+        # Untrusted text like every other member field: sanitized, and subordinate to the grounding
+        # and safety rules in the system prompt.
+        safe_feedback = [sanitize_untrusted_text(item) for item in reviewer_feedback]
+        prompt += (
+            "\n**Member Feedback on the Previous Draft (apply it unless it conflicts with the "
+            "safety and grounding rules):**\n- " + "\n- ".join(safe_feedback) + "\n"
+        )
 
     prompt += f"\n**Available Catalog Exercises (ONLY choose from this list):**\n{catalog_exercises_summary}\n"
     prompt += "\nRespond strictly with the structured WeeklyWorkoutSchedule schema."

@@ -254,6 +254,36 @@ class SpanHandle:
         self.error_category = error_category
 
 
+# Request-level trace annotations: identifiers a handler only learns while it runs (for example
+# the workflow thread it created or resumed) that the request's trace root should carry, so
+# LangSmith can group a start, its revisions and the approval into one thread. The exporter's
+# middleware binds a fresh dict per request; code anywhere below it adds to that same dict (so it
+# works from any task context). Values are ids and small enums, never member data, and LangSmith's
+# metadata allow-list still filters them before anything is sent.
+TraceAnnotation = str | int | bool
+_trace_annotations_var: contextvars.ContextVar[dict[str, TraceAnnotation] | None] = (
+    contextvars.ContextVar("trace_annotations", default=None)
+)
+
+
+@contextmanager
+def collect_trace_annotations() -> Iterator[dict[str, TraceAnnotation]]:
+    """Bind a fresh annotation dict for one request; yields it so the caller can read it after."""
+    annotations: dict[str, TraceAnnotation] = {}
+    token = _trace_annotations_var.set(annotations)
+    try:
+        yield annotations
+    finally:
+        _trace_annotations_var.reset(token)
+
+
+def annotate_trace(**fields: TraceAnnotation) -> None:
+    """Attach ids to the current request's trace root; a no-op when nothing collects them."""
+    annotations = _trace_annotations_var.get()
+    if annotations is not None:
+        annotations.update(fields)
+
+
 # An optional exporter for live spans (LangSmith registers one when tracing is configured: see
 # shared/langsmith/spans.py). It is called as each span opens and returns a context manager that
 # wraps the span's body, so the exporter sees the real start, end, outcome and nesting. Kept as a

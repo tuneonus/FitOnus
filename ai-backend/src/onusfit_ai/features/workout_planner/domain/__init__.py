@@ -15,6 +15,12 @@ from onusfit_ai.features.workout_planner.domain.contracts import (
     WorkoutGenerationRequest,
     WorkoutGoal,
 )
+from onusfit_ai.features.workout_planner.domain.review import (
+    MAX_PLAN_REVISIONS,
+    PlanReviewDecision,
+    ReviewDecisionKind,
+    allowed_decisions,
+)
 from onusfit_ai.features.workout_planner.domain.safety import (
     WorkoutSafetyValidator,
     validate_plan_safety,
@@ -26,7 +32,10 @@ __all__ = [
     "ExerciseItemGrounding",
     "ExerciseSelection",
     "ExperienceLevel",
+    "MAX_PLAN_REVISIONS",
+    "PlanReviewDecision",
     "PlanValidationResult",
+    "ReviewDecisionKind",
     "SingleSessionPlan",
     "WarmupCooldown",
     "WeeklyWorkoutSchedule",
@@ -35,5 +44,6 @@ __all__ = [
     "WorkoutGenerationRequest",
     "WorkoutGoal",
     "WorkoutSafetyValidator",
+    "allowed_decisions",
     "validate_plan_safety",
 ]

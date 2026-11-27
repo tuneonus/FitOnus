@@ -6,6 +6,7 @@ import type { CreateWorkoutPlanUseCase } from '../application/use-cases/create-w
 import type { DeleteWorkoutPlanUseCase } from '../application/use-cases/delete-workout-plan.js';
 import type { GenerateAiWorkoutPlanUseCase } from '../application/use-cases/generate-ai-workout-plan.js';
 import type { AdaptAiWorkoutPlanUseCase } from '../application/use-cases/adapt-ai-workout-plan.js';
+import type { ManageAiWorkoutPlanThreadsUseCase } from '../application/use-cases/manage-ai-workout-plan-threads.js';
 import type { GetExerciseUseCase } from '../application/use-cases/get-exercise.js';
 import type { GetWorkoutPlanUseCase } from '../application/use-cases/get-workout-plan.js';
 import type { GetWorkoutSessionUseCase } from '../application/use-cases/get-workout-session.js';
@@ -35,8 +36,14 @@ import {
   updateWorkoutPlanRequest,
   generateAiWorkoutPlanRequest,
   adaptAiWorkoutPlanRequest,
+  startAiPlanThreadRequest,
+  listAiPlanThreadsRequest,
+  getAiPlanThreadRequest,
+  reviewAiPlanThreadRequest,
+  recoverAiPlanThreadRequest,
+  deleteAiPlanThreadRequest,
 } from './workouts.schemas.js';
-import type { AiWorkoutPlanResult } from '../application/ports.js';
+import type { AiPlanThread, AiPlanThreadSummary, AiWorkoutPlanResult } from '../application/ports.js';
 
 export interface WorkoutMemberUseCases {
   listExercises: ListExercisesUseCase;
@@ -48,6 +55,7 @@ export interface WorkoutMemberUseCases {
   deleteWorkoutPlan: DeleteWorkoutPlanUseCase;
   generateAiWorkoutPlan: GenerateAiWorkoutPlanUseCase;
   adaptAiWorkoutPlan: AdaptAiWorkoutPlanUseCase;
+  aiPlanThreads: ManageAiWorkoutPlanThreadsUseCase;
   logWorkoutSession: LogWorkoutSessionUseCase;
   listWorkoutSessions: ListWorkoutSessionsUseCase;
   getWorkoutSession: GetWorkoutSessionUseCase;
@@ -239,6 +247,69 @@ export function createWorkoutMemberController(useCases: WorkoutMemberUseCases) {
         language: body.language,
       });
       return { data: res, message: 'AI workout plan adapted successfully' };
+    },
+
+    // --- Durable, human-reviewed AI plan drafts (Phase 05) ---
+
+    startAiPlanThread: async (req: Request): Promise<RouteResult<AiPlanThread>> => {
+      const actor = requireActor(req);
+      const { body } = getValidated(req, startAiPlanThreadRequest);
+      const thread = await useCases.aiPlanThreads.start({
+        userId: actor.userId,
+        goal: body.goal,
+        experienceLevel: body.experienceLevel,
+        availableEquipment: body.availableEquipment,
+        daysPerWeek: body.daysPerWeek,
+        sessionDurationMinutes: body.sessionDurationMinutes,
+        environment: body.environment,
+        physicalLimitations: body.physicalLimitations,
+        targetMuscles: body.targetMuscles,
+        preferredExercises: body.preferredExercises,
+        excludedExercises: body.excludedExercises,
+        language: body.language,
+      });
+      return { data: thread, status: 201, message: 'AI workout plan draft ready for review' };
+    },
+
+    listAiPlanThreads: async (req: Request): Promise<RouteResult<AiPlanThreadSummary[]>> => {
+      const actor = requireActor(req);
+      const { query } = getValidated(req, listAiPlanThreadsRequest);
+      const threads = await useCases.aiPlanThreads.list(actor.userId, query.limit);
+      return { data: threads, message: 'AI workout plan drafts retrieved successfully' };
+    },
+
+    getAiPlanThread: async (req: Request): Promise<RouteResult<AiPlanThread>> => {
+      const actor = requireActor(req);
+      const { params } = getValidated(req, getAiPlanThreadRequest);
+      const thread = await useCases.aiPlanThreads.get(actor.userId, params.threadId);
+      return { data: thread, message: 'AI workout plan draft retrieved successfully' };
+    },
+
+    reviewAiPlanThread: async (req: Request): Promise<RouteResult<AiPlanThread>> => {
+      const actor = requireActor(req);
+      const { params, body } = getValidated(req, reviewAiPlanThreadRequest);
+      const thread = await useCases.aiPlanThreads.review({
+        userId: actor.userId,
+        threadId: params.threadId,
+        expectedVersion: body.expectedVersion,
+        decision: body.decision,
+        ...(body.decision === 'revise' && body.feedback ? { feedback: body.feedback } : {}),
+      });
+      return { data: thread, message: 'AI workout plan draft reviewed successfully' };
+    },
+
+    recoverAiPlanThread: async (req: Request): Promise<RouteResult<AiPlanThread>> => {
+      const actor = requireActor(req);
+      const { params, body } = getValidated(req, recoverAiPlanThreadRequest);
+      const thread = await useCases.aiPlanThreads.recover(actor.userId, params.threadId, body.expectedVersion);
+      return { data: thread, message: 'AI workout plan draft recovered successfully' };
+    },
+
+    deleteAiPlanThread: async (req: Request): Promise<RouteResult<{ success: boolean }>> => {
+      const actor = requireActor(req);
+      const { params, query } = getValidated(req, deleteAiPlanThreadRequest);
+      await useCases.aiPlanThreads.delete(actor.userId, params.threadId, query.expectedVersion);
+      return { data: { success: true }, status: 204, message: 'AI workout plan draft deleted' };
     },
   };
 }

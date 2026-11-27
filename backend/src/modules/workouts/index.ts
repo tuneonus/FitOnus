@@ -26,12 +26,16 @@ import { UpdateWorkoutPlanUseCase } from './application/use-cases/update-workout
 import { GenerateAiWorkoutPlanUseCase } from './application/use-cases/generate-ai-workout-plan.js';
 import { AdaptAiWorkoutPlanUseCase } from './application/use-cases/adapt-ai-workout-plan.js';
 import { PythonWorkoutPlannerService } from './infrastructure/python-workout-planner-service.js';
+import { PythonWorkoutPlanThreads } from './infrastructure/python-workout-plan-threads.js';
+import { ManageAiWorkoutPlanThreadsUseCase } from './application/use-cases/manage-ai-workout-plan-threads.js';
 import type {
   IAiWorkoutPlanner,
+  IAiWorkoutPlanThreads,
   GenerateAiWorkoutPlanInput,
   AdaptAiWorkoutPlanInput,
   AiWorkoutPlanResult,
 } from './application/ports.js';
+import { AppError } from '../../shared/errors/app-error.js';
 import type { AiUsageGate } from '../../shared/ai/ai-usage.js';
 import type { PythonAiClient } from '../../shared/ai/python-ai-client.js';
 import { PgExerciseRepository } from './infrastructure/pg-exercise-repository.js';
@@ -87,6 +91,7 @@ export function createWorkoutsModule(deps: {
   aiTimeoutMs?: number;
   aiUsageGate?: AiUsageGate;
   aiPlanner?: IAiWorkoutPlanner;
+  aiPlanThreads?: IAiWorkoutPlanThreads;
 }): WorkoutsModule {
   const exerciseRepo = new PgExerciseRepository(deps.db);
   const workoutRepo = new PgWorkoutPlanRepository(deps.db);
@@ -147,6 +152,26 @@ export function createWorkoutsModule(deps: {
         })
       : new DefaultFallbackWorkoutPlanner());
 
+  // Durable plan drafts live in the Python AI backend (LangGraph checkpoints, Phase 05). Without it there is no
+  // honest local substitute for a saved, resumable draft, so every call answers 503.
+  const unavailableThreads = (): Promise<never> =>
+    Promise.reject(new AppError('unavailable', 'SERVICE_UNAVAILABLE', 'Workout plan drafts are unavailable right now.'));
+  const aiPlanThreads: IAiWorkoutPlanThreads =
+    deps.aiPlanThreads ??
+    (deps.pythonAi
+      ? new PythonWorkoutPlanThreads({
+          client: deps.pythonAi,
+          ...(deps.aiTimeoutMs !== undefined ? { timeoutMs: deps.aiTimeoutMs } : {}),
+        })
+      : {
+          start: unavailableThreads,
+          get: unavailableThreads,
+          list: unavailableThreads,
+          review: unavailableThreads,
+          recover: unavailableThreads,
+          delete: unavailableThreads,
+        });
+
   // Uploaded exercise images: the URL is only ever built from the trusted media origin and a canonical key.
   const resolveImageUrl = createFeatureImageUrlResolver(deps.images?.publicBaseUrl ?? null, 'exercises');
   // Uploaded template covers: a separate resolver, because a cover's key belongs to the `workouts` folder, and an
@@ -171,6 +196,7 @@ export function createWorkoutsModule(deps: {
     deleteWorkoutPlan: new DeleteWorkoutPlanUseCase(workoutRepo),
     generateAiWorkoutPlan: new GenerateAiWorkoutPlanUseCase(aiPlanner, deps.aiUsageGate),
     adaptAiWorkoutPlan: new AdaptAiWorkoutPlanUseCase(aiPlanner, deps.aiUsageGate),
+    aiPlanThreads: new ManageAiWorkoutPlanThreadsUseCase(aiPlanThreads, deps.aiUsageGate),
     logWorkoutSession: new LogWorkoutSessionUseCase(sessionRepo, prRepo, exerciseRepo, deps.idempotency),
     listWorkoutSessions: new ListWorkoutSessionsUseCase(sessionRepo),
     getWorkoutSession: new GetWorkoutSessionUseCase(sessionRepo),

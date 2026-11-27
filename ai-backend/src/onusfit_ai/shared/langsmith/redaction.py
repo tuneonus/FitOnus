@@ -108,6 +108,10 @@ _SAFE_METADATA_KEYS: Final = frozenset(
         "traceId",
         "thread_id",
         "revision_id",
+        # durable workflow threads (Phase 05): which workflow, what the request did, where it ended
+        "workflow",
+        "workflowAction",
+        "threadStatus",
         "errorCode",
         "errorCategory",
         "geminiKind",

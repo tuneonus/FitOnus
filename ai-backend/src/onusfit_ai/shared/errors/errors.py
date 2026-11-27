@@ -13,6 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from onusfit_ai.shared.checkpointing.ports import WorkflowThreadError
 from onusfit_ai.shared.llm.errors import LlmServiceError
 from onusfit_ai.shared.observability.observability import log_ai_failure
 from onusfit_ai.shared.utils.media import InvalidMediaError
@@ -117,6 +118,27 @@ def register_error_handlers(app: FastAPI) -> None:
             request,
             AiError(status_code=422, code="INVALID_REQUEST", message=str(exc), dispatched=False),
         )
+
+    @app.exception_handler(WorkflowThreadError)
+    async def handle_workflow_thread_error(
+        _request: Request, exc: WorkflowThreadError
+    ) -> JSONResponse:
+        # Durable workflow threads (Phase 05): not found, version conflicts, busy threads, limits,
+        # a failed or timed-out run, or checkpointing being unavailable. `currentVersion` lets Node
+        # tell the client which version to reload; it is a counter, never member data.
+        error = AiError(
+            status_code=exc.status_code,
+            code=exc.code,
+            message=exc.message,
+            dispatched=exc.dispatched,
+        )
+        log_ai_failure(code=error.code, status=error.status_code, dispatched=error.dispatched)
+        body = error.to_body()
+        if exc.current_version is not None:
+            inner = body["error"]
+            assert isinstance(inner, dict)
+            inner["currentVersion"] = exc.current_version
+        return JSONResponse(status_code=error.status_code, content=body)
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(

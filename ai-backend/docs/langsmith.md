@@ -77,6 +77,7 @@ Design choices:
 | Retry and fallback | yes | each attempt is a separate `llm` run; failed attempts carry `errorCategory` (`gemini_rate_limited`, ...) and `geminiKind`; the parent `gemini.generate_text` records `modelUsed` and `fallbackUsed` |
 | AI Coach conversations | yes | root `coach_chat` with the direct, agent or multi-agent path below it |
 | LangGraph execution (coach agent, multi-agent, workout planner graph) | yes | LangGraph's native runs, one per node, with `langgraph_node` and `langgraph_step` metadata |
+| Durable workout plan threads (Phase 05) | yes | each request (start, review, recover, ...) is a root `workout_planner` run carrying `thread_id`, `workflow`, `workflowAction` and `threadStatus`, so the **Threads** view groups a draft, its revisions and its approval; LangGraph's runs inside carry the same `thread_id`. Checkpoint reads and writes (PostgreSQL) are not separate runs. See [checkpointing.md](checkpointing.md) |
 | Function calling | yes | each turn of the loop is an `llm` run; tools executed in between are `tool` runs under the same generation |
 | Agent and MCP tool calls | yes | `tools.http.*` (the Node call), `mcp.orchestrator.*`, `multi_agent.tool.*` (`tool`), `a2a.delegate.*` (`chain`) |
 | RAG retrieval, Python side | yes | `retrieve_fitness_knowledge` is a `retriever` run (the Node pgvector and text search behind it is not visible) |

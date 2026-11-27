@@ -224,8 +224,13 @@ class WorkoutPlanGenerator:
         context: AssembledWorkoutContext,
         llm: TextGenerator | None = None,
         max_repair_attempts: int = 1,
+        reviewer_feedback: list[str] | None = None,
     ) -> tuple[WeeklyWorkoutSchedule, PlanValidationResult]:
-        """Generate structured workout plan, validate safety, and repair if needed."""
+        """Generate structured workout plan, validate safety, and repair if needed.
+
+        `reviewer_feedback` is the member's notes on earlier drafts (durable plan threads); it only
+        reaches the model prompt. The deterministic fallback cannot interpret free text.
+        """
         # Check medical red flags first
         red_flags = validate_plan_safety(
             plan=WeeklyWorkoutSchedule(
@@ -343,6 +348,7 @@ class WorkoutPlanGenerator:
             recent_training_summary=context.recent_workout_summary,
             rag_context=context.rag_knowledge_excerpts,
             language=request.language,
+            reviewer_feedback=reviewer_feedback,
         )
 
         try:
