@@ -69,13 +69,17 @@ describe('CoachContextAssembler', () => {
       createMemory: vi.fn(),
       updateMemory: vi.fn(),
       deleteMemory: vi.fn(),
-      updateMemoryStatus: vi.fn(),
+      approveSuggestion: vi.fn(),
       dismissSuggestion: vi.fn(),
       clearAll: vi.fn(),
       isMemoryEnabled: vi.fn().mockResolvedValue(true),
       setMemoryEnabled: vi.fn(),
       getActiveMemoriesForContext: vi.fn().mockResolvedValue(['[INJURIES]: Left shoulder impingement']),
-      getDismissedTexts: vi.fn().mockResolvedValue([]),
+      getDedupReferences: vi.fn().mockResolvedValue([]),
+      findSimilarMemories: vi.fn().mockResolvedValue([]),
+      listMemoriesMissingEmbedding: vi.fn().mockResolvedValue([]),
+      saveMemoryEmbedding: vi.fn().mockResolvedValue(false),
+      purgeExpiredMemories: vi.fn().mockResolvedValue({ deleted: 0, usersWithExpiredActiveMemories: [] }),
     };
 
     mockKnowledgeService = {
@@ -178,5 +182,96 @@ describe('CoachContextAssembler', () => {
 
     expect(assembled.history.length).toBeGreaterThan(0);
     expect(mockConversationRepo.getMessages).not.toHaveBeenCalled();
+  });
+
+  describe('Phase 06 hybrid memory retrieval', () => {
+    const embedding = {
+      vector: [0.1, 0.2],
+      model: 'gemini-embedding-001',
+      taskType: 'RETRIEVAL_QUERY',
+      dimensions: 768,
+      inputTokens: 5,
+      durationMs: 3,
+    };
+
+    const withEmbeddingService = (embedQuery: ReturnType<typeof vi.fn>) => {
+      const service = mockKnowledgeService as unknown as Record<string, unknown>;
+      service.embedQuery = embedQuery;
+      service.searchHybridWithEmbedding = vi.fn().mockResolvedValue({ chunks: [], queryEmbedding: embedding });
+      return mockKnowledgeService;
+    };
+
+    it('embeds the message once and shares the vector between memory ranking and RAG', async () => {
+      const embedQuery = vi.fn().mockResolvedValue(embedding);
+      const knowledgeService = withEmbeddingService(embedQuery);
+      const assembler = new CoachContextAssembler({
+        userContextRepo: mockUserContextRepo,
+        memoryRepo: mockMemoryRepo,
+        knowledgeService,
+      });
+
+      const assembled = await assembler.assemble({
+        userId: USER_ID,
+        message: 'Can I do bench press with shoulder impingement?',
+        captureQueryEmbedding: true,
+      });
+
+      expect(embedQuery).toHaveBeenCalledTimes(1);
+      expect(mockMemoryRepo.getActiveMemoriesForContext).toHaveBeenCalledWith(
+        USER_ID,
+        'Can I do bench press with shoulder impingement?',
+        undefined,
+        embedding,
+      );
+      expect(knowledgeService.searchHybridWithEmbedding).toHaveBeenCalledWith(
+        'Can I do bench press with shoulder impingement?',
+        expect.objectContaining({ queryEmbedding: embedding }),
+      );
+      expect(knowledgeService.searchHybrid).not.toHaveBeenCalled();
+      expect(assembled.queryEmbedding).toBe(embedding);
+    });
+
+    it('does not add an embedding call for intents that skip RAG (metric lookups)', async () => {
+      const embedQuery = vi.fn().mockResolvedValue(embedding);
+      const assembler = new CoachContextAssembler({
+        userContextRepo: mockUserContextRepo,
+        memoryRepo: mockMemoryRepo,
+        knowledgeService: withEmbeddingService(embedQuery),
+      });
+
+      await assembler.assemble({ userId: USER_ID, message: 'How much water did I drink today?' });
+
+      expect(embedQuery).not.toHaveBeenCalled();
+      expect(mockMemoryRepo.getActiveMemoriesForContext).toHaveBeenCalledWith(
+        USER_ID,
+        'How much water did I drink today?',
+        undefined,
+        null,
+      );
+    });
+
+    it('falls back to keyword memory ranking and unchanged RAG when the embedding call fails', async () => {
+      const embedQuery = vi.fn().mockRejectedValue(new Error('embed down'));
+      const knowledgeService = withEmbeddingService(embedQuery);
+      const assembler = new CoachContextAssembler({
+        userContextRepo: mockUserContextRepo,
+        memoryRepo: mockMemoryRepo,
+        knowledgeService,
+      });
+
+      const assembled = await assembler.assemble({
+        userId: USER_ID,
+        message: 'Can I do bench press with shoulder impingement?',
+      });
+
+      expect(mockMemoryRepo.getActiveMemoriesForContext).toHaveBeenCalledWith(
+        USER_ID,
+        'Can I do bench press with shoulder impingement?',
+        undefined,
+        null,
+      );
+      expect(knowledgeService.searchHybrid).toHaveBeenCalled();
+      expect(assembled.memories).toHaveLength(1);
+    });
   });
 });

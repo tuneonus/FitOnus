@@ -1,75 +1,55 @@
 import { sanitizeErrorText, type Logger } from '../../../../shared/logging/logger.js';
+import { cosineSimilarity } from '../../../../shared/ai/vector.js';
 import type {
   ChatMessageTurn,
   ConversationRepository,
+  ExtractedCandidate,
+  MemoryEmbedder,
+  MemoryEmbedding,
   MemoryExtractionJobQueue,
   MemoryExtractor,
+  MemoryReference,
   MemoryRepository,
 } from '../ports.js';
 import type { MemoryExtractionJob } from '../../domain/extraction-job.types.js';
+import {
+  MAX_EXTRACTOR_REFERENCE_MEMORIES,
+  MEMORY_DUPLICATE_SIMILARITY,
+  isLexicalDuplicate,
+  normalizeMemoryText,
+  pendingSuggestionExpiry,
+  resolveSupersedeTarget,
+} from '../../domain/memory-lifecycle.js';
+import { isSensitiveHealthContent } from '../../domain/memory-sensitivity.js';
+
+export { isSensitiveHealthContent };
 
 export interface MemoryExtractionWorkerDeps {
   queue: MemoryExtractionJobQueue;
   memoryRepo: MemoryRepository;
   conversationRepo: ConversationRepository;
   extractor: MemoryExtractor;
+  /** Memory embeddings (vector deduplication, hybrid retrieval). Omitted: lexical deduplication only. */
+  embedder?: MemoryEmbedder;
+  /** Called for each member whose active memories expired, to erase data derived from them. Must not throw. */
+  onMemoriesErased?: (userId: string) => Promise<void>;
   logger?: Pick<Logger, 'info' | 'warn'>;
   intervalMs?: number;
   batchSize?: number;
   leaseSeconds?: number;
   maxBatchesPerDrain?: number;
+  /** Minimum time between maintenance passes (expiry cleanup, job pruning, embedding backfill). Default 10 min. */
+  maintenanceIntervalMs?: number;
+  /** Memories embedded per maintenance pass. Default 20. */
+  embeddingBackfillLimit?: number;
   enabled?: boolean;
+  now?: () => Date;
 }
 
-function cleanMemoryString(str: string): string {
-  return str
-    .replace(/^\[[A-Z_]+\]:\s*/i, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, '')
-    .trim();
-}
-
-/**
- * Node-side safety gate for sensitive health information.
- * Evaluates candidate category, English clinical terms, Tamil script, and Tanglish phrases.
- * Sensitive items must NEVER be automatically stored in persistent memory.
- */
-export function isSensitiveHealthContent(
-  category: string,
-  text: string,
-  sourceQuote?: string | null,
-): boolean {
-  if (category === 'injuries' || category === 'medical') {
-    return true;
-  }
-
-  const combined = `${text} ${sourceQuote ?? ''}`.toLowerCase();
-
-  // 1. English clinical / injury / allergy / symptom patterns
-  const englishSensitiveRegex =
-    /\b(injur\w*|pain\w*|hurts?|aches?|aching|soreness|tears?|torn|sprains?|strains?|fractures?|broken|dislocat\w*|rotator cuff|meniscus|acl|mcl|pcl|tendon\w*|impingement|herniat\w*|disc bulge|sciatica|concussion|diagnos\w*|doctors?|physicians?|hospitals?|clinics?|surger\w*|surgical|syndromes?|diseases?|illness\w*|diabet\w*|hypertens\w*|cardiac|heart (?:attack|condition|disease)|asthma|arthritis|epilepsy|seizures?|cancer|tumors?|chest pain|shortness of breath|dizziness|faint\w*|nausea|vomit\w*|swelling|numbness|blood|allerg\w*|anaphylax\w*|prescri\w*|medicat\w*|medicines?|steroids?|insulin|inhalers?|antibiotics?|depress\w*|anxi\w*)\b/i;
-
-  if (englishSensitiveRegex.test(combined)) {
-    return true;
-  }
-
-  // 2. Tamil script sensitive patterns (injuries, diagnoses, symptoms, doctors, medicines)
-  const tamilSensitiveRegex =
-    /(வலி|காயம்|முறிவு|நோய்|மருத்துவர்|மருந்து|ஒவ்வாமை|சுளுக்கு|ஆபரேஷன்|அறுவை|வீக்கம்|மயக்கம்|மூச்சுத்திணறல்|நெஞ்சு வலி|ஆஸ்துமா|நீரிழிவு|இரத்த அழுத்தம்)/;
-
-  if (tamilSensitiveRegex.test(combined)) {
-    return true;
-  }
-
-  // 3. Tanglish (colloquial Tamil in Latin script) sensitive patterns
-  const tanglishSensitiveRegex =
-    /\b(vali|valik\w+|kaayam|maruthuvar|marunthu|sulukku|veeng\w+|veekam|mayakkam|udambu vali|muthuku vali|kaal vali|kai vali|knee vali|shoulder vali|back vali|chest vali|doctor kitta|(?:operation|surgery) (?:panninen|pannanga|pannirukken)|heart attack|asthma|allergy)\b/i;
-
-  if (tanglishSensitiveRegex.test(combined)) {
-    return true;
-  }
-
-  return false;
+export interface MemoryMaintenanceResult {
+  purged: number;
+  prunedJobs: number;
+  embedded: number;
 }
 
 export class MemoryExtractionWorker {
@@ -78,6 +58,10 @@ export class MemoryExtractionWorker {
   private readonly leaseSeconds: number;
   private readonly intervalMs: number;
   private readonly maxBatches: number;
+  private readonly maintenanceIntervalMs: number;
+  private readonly embeddingBackfillLimit: number;
+  private readonly now: () => Date;
+  private lastMaintenanceAt = Number.NEGATIVE_INFINITY;
   private timer: NodeJS.Timeout | null = null;
   private inFlight: Promise<number> | null = null;
   private rerun = false;
@@ -88,6 +72,9 @@ export class MemoryExtractionWorker {
     this.leaseSeconds = deps.leaseSeconds ?? 60;
     this.intervalMs = deps.intervalMs ?? 15_000;
     this.maxBatches = deps.maxBatchesPerDrain ?? 5;
+    this.maintenanceIntervalMs = deps.maintenanceIntervalMs ?? 10 * 60_000;
+    this.embeddingBackfillLimit = deps.embeddingBackfillLimit ?? 20;
+    this.now = deps.now ?? (() => new Date());
   }
 
   /**
@@ -123,7 +110,7 @@ export class MemoryExtractionWorker {
   }
 
   /**
-   * Processes due jobs until none are left or maxBatches is reached.
+   * Processes due jobs until none are left or maxBatches is reached, then runs maintenance when it is due.
    */
   drain(): Promise<number> {
     if (this.inFlight) {
@@ -148,7 +135,90 @@ export class MemoryExtractionWorker {
       totalProcessed += count;
       if (count < this.batchSize) break;
     }
+    const nowMs = this.now().getTime();
+    if (nowMs - this.lastMaintenanceAt >= this.maintenanceIntervalMs) {
+      this.lastMaintenanceAt = nowMs;
+      await this.runMaintenance();
+    }
     return totalProcessed;
+  }
+
+  /**
+   * Background memory hygiene. Each step is independent and fail-open (a failing step is logged without text):
+   * 1. Deletes expired memories/suggestions and dismissed/superseded rows past retention; erases cached answers of
+   *    members who lost an active memory.
+   * 2. Prunes finished extraction jobs (`pruneOldJobs`).
+   * 3. Embeds memories that have no embedding yet (manual creates, edits, pre-Phase 06 rows), consenting members only.
+   */
+  async runMaintenance(): Promise<MemoryMaintenanceResult> {
+    const result: MemoryMaintenanceResult = { purged: 0, prunedJobs: 0, embedded: 0 };
+
+    try {
+      const purge = await this.deps.memoryRepo.purgeExpiredMemories();
+      result.purged = purge.deleted;
+      for (const userId of purge.usersWithExpiredActiveMemories) {
+        await this.deps.onMemoriesErased?.(userId).catch(() => undefined);
+      }
+    } catch (err) {
+      this.warnStep('expiry cleanup', err);
+    }
+
+    try {
+      result.prunedJobs = await this.deps.queue.pruneOldJobs();
+    } catch (err) {
+      this.warnStep('job pruning', err);
+    }
+
+    if (this.deps.embedder) {
+      try {
+        result.embedded = await this.backfillEmbeddings(this.deps.embedder);
+      } catch (err) {
+        this.warnStep('embedding backfill', err);
+      }
+    }
+
+    if (result.purged > 0 || result.prunedJobs > 0 || result.embedded > 0) {
+      this.deps.logger?.info?.(
+        `[MemoryExtractionWorker] Maintenance: purged=${result.purged} prunedJobs=${result.prunedJobs} embedded=${result.embedded}`,
+      );
+    }
+    return result;
+  }
+
+  private async backfillEmbeddings(embedder: MemoryEmbedder): Promise<number> {
+    const missing = await this.deps.memoryRepo.listMemoriesMissingEmbedding(this.embeddingBackfillLimit);
+    const byUser = new Map<string, typeof missing>();
+    for (const row of missing) {
+      const list = byUser.get(row.userId) ?? [];
+      list.push(row);
+      byUser.set(row.userId, list);
+    }
+
+    let embedded = 0;
+    for (const [userId, rows] of byUser) {
+      try {
+        const { vectors, space } = await embedder.embedMemories(
+          userId,
+          rows.map((r) => r.text),
+        );
+        for (let i = 0; i < rows.length; i++) {
+          const vector = vectors[i];
+          if (!vector) continue;
+          const saved = await this.deps.memoryRepo.saveMemoryEmbedding(userId, rows[i]!.id, rows[i]!.text, {
+            vector,
+            space,
+          });
+          if (saved) embedded++;
+        }
+      } catch (err) {
+        this.warnStep('embedding backfill (member batch)', err);
+      }
+    }
+    return embedded;
+  }
+
+  private warnStep(step: string, err: unknown): void {
+    this.deps.logger?.warn?.(`[MemoryExtractionWorker] Maintenance ${step} failed: ${sanitizeErrorText(err)}`);
   }
 
   /**
@@ -199,13 +269,14 @@ export class MemoryExtractionWorker {
         text: m.text,
       }));
 
-    // 3. Fetch active and suppressed (dismissed) memories for deduplication
-    const activeList = await this.deps.memoryRepo.getActiveMemoriesForContext(job.userId);
-    const dismissedList = await this.deps.memoryRepo.getDismissedTexts(job.userId);
-    const existingForDedup = [...activeList, ...dismissedList];
+    // 3. Everything a new fact may duplicate or replace: active memories, pending suggestions, recent dismissals
+    const references = await this.deps.memoryRepo.getDedupReferences(job.userId);
+    const extractorReferences = references
+      .slice(0, MAX_EXTRACTOR_REFERENCE_MEMORIES)
+      .map((r) => `[${r.category.toUpperCase()}]: ${r.text}`);
 
     // 4. Call Python extraction endpoint
-    const candidates = await this.deps.extractor.extract(job.userId, turns, existingForDedup);
+    const candidates = await this.deps.extractor.extract(job.userId, turns, extractorReferences);
 
     // 5. Consent recheck BEFORE persisting (prevents race conditions if user revoked while LLM ran)
     const stillConsented = await this.deps.memoryRepo.isMemoryEnabled(job.userId);
@@ -220,35 +291,53 @@ export class MemoryExtractionWorker {
       return;
     }
 
-    // 7. Safety gate & persistence: Reject sensitive health info; save valid preferences as 'pending_approval'
-    for (const cand of candidates) {
-      // NODE-SIDE SAFETY GATE: Never automatically extract/store medical diagnoses, injuries, symptoms, or allergies!
+    // 7. Safety gate: never store medical diagnoses, injuries, symptoms or allergies automatically
+    const safe = candidates.filter((cand) => {
       if (cand.sensitive || isSensitiveHealthContent(cand.category, cand.text, cand.sourceQuote)) {
         this.deps.logger?.info?.(
           `[MemoryExtractionWorker] Rejected sensitive health memory candidate (${cand.category}) for job ${job.id}.`,
         );
-        continue;
+        return false;
+      }
+      return normalizeMemoryText(cand.text).length >= 3;
+    });
+    if (safe.length === 0) return;
+
+    // 8. Embed the surviving candidates in one call (fail-open: lexical deduplication still applies)
+    const embeddings = await this.embedCandidates(job.userId, safe);
+
+    // 9. Deduplicate, resolve supersession, persist strictly as 'pending_approval'
+    const known: MemoryReference[] = [...references];
+    const acceptedVectors: number[][] = [];
+    const expiresAt = pendingSuggestionExpiry(this.now()).toISOString();
+
+    for (let i = 0; i < safe.length; i++) {
+      const cand = safe[i]!;
+      const embedding = embeddings?.[i] ?? null;
+
+      const target = resolveSupersedeTarget(cand.supersedesQuote, cand.category, known);
+      const restatesTarget =
+        target !== null && normalizeMemoryText(target.text) === normalizeMemoryText(cand.text);
+      if (restatesTarget) continue;
+
+      // The fact being replaced naturally shares words/meaning with its replacement: never a duplicate of it.
+      const others = target ? known.filter((k) => k.id !== target.id) : known;
+      if (others.some((k) => isLexicalDuplicate(cand.text, k.text))) continue;
+
+      if (embedding) {
+        if (acceptedVectors.some((v) => cosineSimilarity(v, embedding.vector) >= MEMORY_DUPLICATE_SIMILARITY)) {
+          continue;
+        }
+        const similar = await this.deps.memoryRepo.findSimilarMemories(job.userId, embedding, {
+          minSimilarity: MEMORY_DUPLICATE_SIMILARITY,
+          excludeIds: target ? [target.id] : [],
+          limit: 1,
+        });
+        if (similar.length > 0) continue;
       }
 
-      const cleanCand = cleanMemoryString(cand.text);
-      if (!cleanCand || cleanCand.length < 3) continue;
-
-      const isDuplicate = existingForDedup.some((known) => {
-        const cleanKnown = cleanMemoryString(known);
-        if (!cleanKnown) return false;
-        if (cleanKnown.includes(cleanCand) || cleanCand.includes(cleanKnown)) {
-          return true;
-        }
-        const wordsKnown = cleanKnown.split(/\s+/).filter((w) => w.length > 2);
-        const wordsCand = cleanCand.split(/\s+/).filter((w) => w.length > 2);
-        if (wordsCand.length === 0 || wordsKnown.length === 0) return false;
-        const common = wordsCand.filter((w) => wordsKnown.includes(w));
-        return common.length / Math.min(wordsKnown.length, wordsCand.length) >= 0.6;
-      });
-      if (isDuplicate) continue;
-
       // Persist strictly as 'pending_approval' — NEVER active without explicit user approval!
-      await this.deps.memoryRepo.createMemory(job.userId, {
+      const created = await this.deps.memoryRepo.createMemory(job.userId, {
         category: cand.category,
         text: cand.text,
         source: 'Conversation',
@@ -257,7 +346,36 @@ export class MemoryExtractionWorker {
         confidence: cand.confidence,
         sourceMessageId: job.messageId,
         sourceConversationId: job.conversationId,
+        expiresAt,
+        embedding,
+        supersedesMemoryId: target?.id ?? null,
       });
+
+      if (target?.status === 'pending_approval') {
+        const replaced = known.indexOf(target);
+        if (replaced >= 0) known.splice(replaced, 1);
+      }
+      known.push({ id: created.id, category: cand.category, text: cand.text, status: 'pending_approval' });
+      if (embedding) acceptedVectors.push([...embedding.vector]);
+    }
+  }
+
+  private async embedCandidates(
+    userId: string,
+    candidates: readonly ExtractedCandidate[],
+  ): Promise<(MemoryEmbedding | null)[] | null> {
+    if (!this.deps.embedder) return null;
+    try {
+      const { vectors, space } = await this.deps.embedder.embedMemories(
+        userId,
+        candidates.map((c) => c.text),
+      );
+      return candidates.map((_, i) => (vectors[i] ? { vector: vectors[i], space } : null));
+    } catch (err) {
+      this.deps.logger?.warn?.(
+        `[MemoryExtractionWorker] Candidate embedding failed; using lexical deduplication only: ${sanitizeErrorText(err)}`,
+      );
+      return null;
     }
   }
 }

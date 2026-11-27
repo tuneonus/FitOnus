@@ -17,6 +17,7 @@ import type {
   CoachChatService,
   CoachInsightsService,
   GeminiService,
+  MemoryEmbedder,
   MemoryExtractor,
   SpeechTranscriber,
 } from './application/ports.js';
@@ -79,6 +80,7 @@ export * from './infrastructure/python-coach-insights-service.js';
 export * from './infrastructure/python-coach-chat-service.js';
 export * from './infrastructure/python-coach-stream-service.js';
 export * from './infrastructure/python-memory-extractor.js';
+export * from './infrastructure/python-memory-embedder.js';
 export * from './infrastructure/python-speech-transcriber.js';
 export * from './infrastructure/pg-user-context-repository.js';
 export * from './infrastructure/pg-conversation-repository.js';
@@ -131,6 +133,8 @@ export interface CreateCoachModuleOptions {
   speechTranscriber: SpeechTranscriber;
   /** Optional memory extractor for background extraction pipeline */
   extractor?: MemoryExtractor;
+  /** Optional memory embeddings (vector deduplication, hybrid retrieval, backfill). Omitted: lexical only. */
+  memoryEmbedder?: MemoryEmbedder;
   /** Required: chat and insights must never reach Gemini without the feature flag / quota gate. */
   aiUsageGate: AiUsageGate;
   rateLimiter?: RequestHandler;
@@ -225,6 +229,9 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
         memoryRepo,
         conversationRepo,
         extractor: options.extractor,
+        ...(options.memoryEmbedder ? { embedder: options.memoryEmbedder } : {}),
+        // Expired memories are erased; so are cached answers that may have been derived from them.
+        ...(semanticCache ? { onMemoriesErased: (userId: string) => semanticCache.invalidateUser(userId) } : {}),
         ...(options.logger ? { logger: options.logger } : {}),
       })
     : undefined;

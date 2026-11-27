@@ -1,5 +1,14 @@
 import type { Database } from '../../../database/transaction.js';
-import type { MemoryRepository } from '../application/ports.js';
+import { embeddingSpaceOf, type QueryEmbedding } from '../../../shared/ai/query-embedding.js';
+import { formatVector } from '../../../shared/ai/vector.js';
+import type {
+  MemoryEmbedding,
+  MemoryMissingEmbedding,
+  MemoryPurgeResult,
+  MemoryReference,
+  MemoryRepository,
+  SimilarMemory,
+} from '../application/ports.js';
 import type {
   MemoryCategory,
   MemoryItem,
@@ -7,6 +16,24 @@ import type {
   MemoryStatus,
 } from '../domain/coach-memory.types.js';
 import { estimateTokens } from '../domain/history-budget.js';
+import {
+  DISMISSED_RETENTION_DAYS,
+  MEMORY_EMBEDDING_DIMENSIONS,
+  MEMORY_EMBEDDING_TASK_TYPE,
+  MEMORY_RELEVANCE_MIN_SIMILARITY,
+  MEMORY_SEMANTIC_SCORE_WEIGHT,
+  SUPERSEDED_RETENTION_DAYS,
+} from '../domain/memory-lifecycle.js';
+
+const MEMORY_COLUMNS = `id, category, text, source, sensitive, status,
+       confidence, source_message_id, source_conversation_id, expires_at, superseded_by_id,
+       created_at, updated_at`;
+
+/** Unexpired active memories and pending suggestions, or suggestions dismissed within the retention window. */
+const REFERENCE_SCOPE = `(
+         (status IN ('active', 'pending_approval') AND (expires_at IS NULL OR expires_at > now()))
+         OR (status = 'dismissed' AND updated_at >= now() - make_interval(days => ${DISMISSED_RETENTION_DAYS}))
+       )`;
 
 interface MemoryRow {
   id: string;
@@ -31,9 +58,7 @@ export class PgMemoryRepository implements MemoryRepository {
     const enabled = await this.isMemoryEnabled(userId);
 
     const res = await this.db.query<MemoryRow>(
-      `SELECT id, category, text, source, sensitive, status,
-              confidence, source_message_id, source_conversation_id, expires_at, superseded_by_id,
-              created_at, updated_at
+      `SELECT ${MEMORY_COLUMNS}
        FROM coach_memories
        WHERE user_id = $1
          AND status IN ('active', 'pending_approval')
@@ -63,9 +88,7 @@ export class PgMemoryRepository implements MemoryRepository {
 
   async getMemory(userId: string, memoryId: string): Promise<MemoryItem | null> {
     const res = await this.db.query<MemoryRow>(
-      `SELECT id, category, text, source, sensitive, status,
-              confidence, source_message_id, source_conversation_id, expires_at, superseded_by_id,
-              created_at, updated_at
+      `SELECT ${MEMORY_COLUMNS}
        FROM coach_memories
        WHERE id = $1 AND user_id = $2`,
       [memoryId, userId],
@@ -86,6 +109,8 @@ export class PgMemoryRepository implements MemoryRepository {
       sourceMessageId?: string | null;
       sourceConversationId?: string | null;
       expiresAt?: string | null;
+      embedding?: MemoryEmbedding | null;
+      supersedesMemoryId?: string | null;
     },
   ): Promise<MemoryItem> {
     const isSensitive = Boolean(
@@ -96,40 +121,69 @@ export class PgMemoryRepository implements MemoryRepository {
     const confidence =
       typeof input.confidence === 'number' ? Math.max(0, Math.min(1, input.confidence)) : 1.0;
 
-    const res = await this.db.query<MemoryRow>(
-      `INSERT INTO coach_memories (
-         user_id, category, text, source, sensitive, status,
-         confidence, source_message_id, source_conversation_id, expires_at
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-       RETURNING id, category, text, source, sensitive, status,
-                 confidence, source_message_id, source_conversation_id, expires_at, superseded_by_id,
-                 created_at, updated_at`,
-      [
-        userId,
-        input.category,
-        input.text.trim(),
-        input.source?.trim() || 'Conversation',
-        isSensitive,
-        status,
-        confidence,
-        input.sourceMessageId || null,
-        input.sourceConversationId || null,
-        input.expiresAt ? new Date(input.expiresAt) : null,
-      ],
-    );
-    return this.mapItem(res.rows[0]!);
+    const embedding = input.embedding ?? null;
+
+    const insert = async (): Promise<MemoryItem> => {
+      // supersedes_memory_id only ever points at one of this member's own memories.
+      const res = await this.db.query<MemoryRow>(
+        `INSERT INTO coach_memories (
+           user_id, category, text, source, sensitive, status,
+           confidence, source_message_id, source_conversation_id, expires_at,
+           embedding, embedding_space, supersedes_memory_id
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::vector, $12,
+                 (SELECT id FROM coach_memories WHERE id = $13::uuid AND user_id = $1))
+         RETURNING ${MEMORY_COLUMNS}`,
+        [
+          userId,
+          input.category,
+          input.text.trim(),
+          input.source?.trim() || 'Conversation',
+          isSensitive,
+          status,
+          confidence,
+          input.sourceMessageId || null,
+          input.sourceConversationId || null,
+          input.expiresAt ? new Date(input.expiresAt) : null,
+          embedding ? formatVector(embedding.vector, MEMORY_EMBEDDING_DIMENSIONS) : null,
+          embedding ? embedding.space : null,
+          input.supersedesMemoryId || null,
+        ],
+      );
+      const created = res.rows[0]!;
+
+      // A newer suggestion replaces an older pending one at once (the member never approved the older fact).
+      if (input.supersedesMemoryId) {
+        await this.db.query(
+          `UPDATE coach_memories
+           SET status = 'superseded', superseded_by_id = $3, updated_at = now()
+           WHERE id = $1::uuid AND user_id = $2 AND status = 'pending_approval'`,
+          [input.supersedesMemoryId, userId, created.id],
+        );
+      }
+      return this.mapItem(created);
+    };
+    // Only a superseding insert writes two rows; a plain insert needs no transaction.
+    return input.supersedesMemoryId ? await this.db.transaction(insert) : await insert();
   }
 
-  async updateMemory(userId: string, memoryId: string, text: string): Promise<MemoryItem | null> {
+  async updateMemory(
+    userId: string,
+    memoryId: string,
+    changes: { text: string; sensitive: boolean; status: MemoryStatus },
+  ): Promise<MemoryItem | null> {
+    // In SET, `text` is the old value: the embedding is dropped only when the text really changed.
     const res = await this.db.query<MemoryRow>(
       `UPDATE coach_memories
-       SET text = $3, updated_at = now()
-       WHERE id = $1 AND user_id = $2
-       RETURNING id, category, text, source, sensitive, status,
-                 confidence, source_message_id, source_conversation_id, expires_at, superseded_by_id,
-                 created_at, updated_at`,
-      [memoryId, userId, text.trim()],
+       SET text = $3,
+           sensitive = $4,
+           status = $5,
+           embedding = CASE WHEN text = $3 THEN embedding ELSE NULL END,
+           embedding_space = CASE WHEN text = $3 THEN embedding_space ELSE NULL END,
+           updated_at = now()
+       WHERE id = $1 AND user_id = $2 AND status IN ('active', 'pending_approval')
+       RETURNING ${MEMORY_COLUMNS}`,
+      [memoryId, userId, changes.text.trim(), changes.sensitive, changes.status],
     );
     if (!res.rows[0]) return null;
     return this.mapItem(res.rows[0]);
@@ -143,22 +197,34 @@ export class PgMemoryRepository implements MemoryRepository {
     return (res.rowCount ?? 0) > 0;
   }
 
-  async updateMemoryStatus(
+  async approveSuggestion(
     userId: string,
     memoryId: string,
-    status: MemoryStatus,
+    expiresAt: Date | null,
   ): Promise<MemoryItem | null> {
-    const res = await this.db.query<MemoryRow>(
-      `UPDATE coach_memories
-       SET status = $3, updated_at = now()
-       WHERE id = $1 AND user_id = $2
-       RETURNING id, category, text, source, sensitive, status,
-                 confidence, source_message_id, source_conversation_id, expires_at, superseded_by_id,
-                 created_at, updated_at`,
-      [memoryId, userId, status],
-    );
-    if (!res.rows[0]) return null;
-    return this.mapItem(res.rows[0]);
+    return await this.db.transaction(async () => {
+      const res = await this.db.query<MemoryRow & { supersedes_memory_id: string | null }>(
+        `UPDATE coach_memories
+         SET status = 'active', expires_at = $3, updated_at = now()
+         WHERE id = $1 AND user_id = $2
+           AND status = 'pending_approval'
+           AND (expires_at IS NULL OR expires_at > now())
+         RETURNING ${MEMORY_COLUMNS}, supersedes_memory_id`,
+        [memoryId, userId, expiresAt],
+      );
+      const approved = res.rows[0];
+      if (!approved) return null;
+
+      if (approved.supersedes_memory_id) {
+        await this.db.query(
+          `UPDATE coach_memories
+           SET status = 'superseded', superseded_by_id = $3, updated_at = now()
+           WHERE id = $1 AND user_id = $2 AND status = 'active'`,
+          [approved.supersedes_memory_id, userId, approved.id],
+        );
+      }
+      return this.mapItem(approved);
+    });
   }
 
   async dismissSuggestion(userId: string, memoryId: string): Promise<boolean> {
@@ -223,31 +289,148 @@ export class PgMemoryRepository implements MemoryRepository {
     }
   }
 
-  async getDismissedTexts(userId: string): Promise<string[]> {
-    const res = await this.db.query<{ text: string }>(
-      `SELECT text
+  async getDedupReferences(userId: string): Promise<MemoryReference[]> {
+    const res = await this.db.query<MemoryReference>(
+      `SELECT id, category, text, status
        FROM coach_memories
-       WHERE user_id = $1
-         AND status = 'dismissed'
-         AND updated_at >= now() - interval '90 days'`,
+       WHERE user_id = $1 AND ${REFERENCE_SCOPE}
+       ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'pending_approval' THEN 1 ELSE 2 END,
+                updated_at DESC
+       LIMIT 500`,
       [userId],
     );
-    return res.rows.map((r) => r.text);
+    return res.rows;
   }
 
-  async getActiveMemoriesForContext(userId: string, queryText?: string, maxTokens = 300): Promise<string[]> {
+  async findSimilarMemories(
+    userId: string,
+    embedding: MemoryEmbedding,
+    options: { minSimilarity: number; excludeIds?: readonly string[]; limit?: number },
+  ): Promise<SimilarMemory[]> {
+    const res = await this.db.query<SimilarMemory>(
+      `SELECT id, status, (1 - (embedding <=> $2::vector)) AS similarity
+       FROM coach_memories
+       WHERE user_id = $1
+         AND embedding IS NOT NULL
+         AND embedding_space = $3
+         AND ${REFERENCE_SCOPE}
+         AND NOT (id = ANY($4::uuid[]))
+         AND (1 - (embedding <=> $2::vector)) >= $5
+       ORDER BY embedding <=> $2::vector ASC
+       LIMIT $6`,
+      [
+        userId,
+        formatVector(embedding.vector, MEMORY_EMBEDDING_DIMENSIONS),
+        embedding.space,
+        [...(options.excludeIds ?? [])],
+        options.minSimilarity,
+        options.limit ?? 1,
+      ],
+    );
+    return res.rows.map((r) => ({ id: r.id, status: r.status, similarity: Number(r.similarity) }));
+  }
+
+  async listMemoriesMissingEmbedding(limit: number): Promise<MemoryMissingEmbedding[]> {
+    const res = await this.db.query<{ id: string; user_id: string; text: string }>(
+      `SELECT m.id, m.user_id, m.text
+       FROM coach_memories m
+       JOIN user_settings s ON s.user_id = m.user_id
+       WHERE m.embedding IS NULL
+         AND m.status IN ('active', 'pending_approval')
+         AND (m.expires_at IS NULL OR m.expires_at > now())
+         AND s.ai_memory_enabled = true
+         AND s.ai_memory_consented_at IS NOT NULL
+       ORDER BY m.updated_at ASC
+       LIMIT $1`,
+      [limit],
+    );
+    return res.rows.map((r) => ({ id: r.id, userId: r.user_id, text: r.text }));
+  }
+
+  async saveMemoryEmbedding(
+    userId: string,
+    memoryId: string,
+    expectedText: string,
+    embedding: MemoryEmbedding,
+  ): Promise<boolean> {
+    // updated_at is left alone: embedding is not a change the member made (and retention is measured from it).
+    const res = await this.db.query(
+      `UPDATE coach_memories
+       SET embedding = $4::vector, embedding_space = $5
+       WHERE id = $1 AND user_id = $2 AND text = $3 AND embedding IS NULL`,
+      [
+        memoryId,
+        userId,
+        expectedText,
+        formatVector(embedding.vector, MEMORY_EMBEDDING_DIMENSIONS),
+        embedding.space,
+      ],
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async purgeExpiredMemories(limit = 500): Promise<MemoryPurgeResult> {
+    const res = await this.db.query<{ user_id: string; status: MemoryStatus }>(
+      `WITH doomed AS (
+         SELECT id
+         FROM coach_memories
+         WHERE (status IN ('active', 'pending_approval') AND expires_at IS NOT NULL AND expires_at <= now())
+            OR (status = 'dismissed' AND updated_at < now() - make_interval(days => $1))
+            OR (status = 'superseded' AND updated_at < now() - make_interval(days => $2))
+         LIMIT $3
+         FOR UPDATE SKIP LOCKED
+       )
+       DELETE FROM coach_memories m
+       USING doomed
+       WHERE m.id = doomed.id
+       RETURNING m.user_id, m.status`,
+      [DISMISSED_RETENTION_DAYS, SUPERSEDED_RETENTION_DAYS, limit],
+    );
+    const users = new Set<string>();
+    for (const row of res.rows) {
+      if (row.status === 'active') users.add(row.user_id);
+    }
+    return { deleted: res.rowCount ?? res.rows.length, usersWithExpiredActiveMemories: [...users] };
+  }
+
+  async getActiveMemoriesForContext(
+    userId: string,
+    queryText?: string,
+    maxTokens = 300,
+    queryEmbedding?: QueryEmbedding | null,
+  ): Promise<string[]> {
     const enabled = await this.isMemoryEnabled(userId);
     if (!enabled) return [];
 
-    const res = await this.db.query<{ category: MemoryCategory; text: string; updated_at: Date }>(
-      `SELECT category, text, updated_at
+    // Memories are documents, the message is a query: compare them only when both came from the same model/size.
+    const memorySpace = queryEmbedding
+      ? embeddingSpaceOf({
+          model: queryEmbedding.model,
+          taskType: MEMORY_EMBEDDING_TASK_TYPE,
+          dimensions: queryEmbedding.dimensions,
+        })
+      : null;
+    const queryVector =
+      queryEmbedding && queryEmbedding.dimensions === MEMORY_EMBEDDING_DIMENSIONS
+        ? formatVector(queryEmbedding.vector, MEMORY_EMBEDDING_DIMENSIONS)
+        : null;
+
+    const res = await this.db.query<{
+      category: MemoryCategory;
+      text: string;
+      updated_at: Date;
+      similarity: number | null;
+    }>(
+      `SELECT category, text, updated_at,
+              CASE WHEN $3::vector IS NOT NULL AND embedding IS NOT NULL AND embedding_space = $2
+                   THEN 1 - (embedding <=> $3::vector) END AS similarity
        FROM coach_memories
        WHERE user_id = $1
          AND status = 'active'
          AND (expires_at IS NULL OR expires_at > now())
        ORDER BY updated_at DESC
-       LIMIT 20`,
-      [userId],
+       LIMIT 100`,
+      [userId, queryVector ? memorySpace : null, queryVector],
     );
 
     if (res.rows.length === 0) return [];
@@ -272,7 +455,8 @@ export class PgMemoryRepository implements MemoryRepository {
             qLower,
           );
 
-        if (isWorkoutQuery && (row.category === 'injuries' || row.category === 'medical')) {
+        const safetyPinned = isWorkoutQuery && (row.category === 'injuries' || row.category === 'medical');
+        if (safetyPinned) {
           score += 10;
         }
         if (isWorkoutQuery && row.category === 'workout') {
@@ -289,10 +473,17 @@ export class PgMemoryRepository implements MemoryRepository {
           }
         }
 
-        return { row, score };
+        // Meaning overlap (hybrid retrieval): related wording without shared keywords, in any language
+        const similarity = row.similarity === null ? null : Number(row.similarity);
+        if (similarity !== null && similarity >= MEMORY_RELEVANCE_MIN_SIMILARITY) {
+          score += similarity * MEMORY_SEMANTIC_SCORE_WEIGHT;
+        }
+
+        return { row, score, safetyPinned };
       });
 
-      scored.sort((a, b) => b.score - a.score);
+      // Safety memories stay first for movement questions; similarity/keywords only order within each tier.
+      scored.sort((a, b) => Number(b.safetyPinned) - Number(a.safetyPinned) || b.score - a.score);
       sortedRows = scored.map((s) => s.row);
     }
 

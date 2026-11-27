@@ -6,6 +6,8 @@ import type {
   MemoryListResponse,
   MemoryStatus,
 } from '../../domain/coach-memory.types.js';
+import { approvedMemoryExpiry } from '../../domain/memory-lifecycle.js';
+import { isSensitiveHealthContent } from '../../domain/memory-sensitivity.js';
 
 const VALID_CATEGORIES: MemoryCategory[] = [
   'goals',
@@ -26,6 +28,7 @@ export class ManageMemoriesUseCase {
      * is erased too. Must not throw.
      */
     private readonly onMemoriesErased?: (userId: string) => Promise<void>,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   async list(userId: string): Promise<MemoryListResponse> {
@@ -58,6 +61,11 @@ export class ManageMemoriesUseCase {
     return await this.memoryRepo.createMemory(userId, input);
   }
 
+  /**
+   * Edits a memory's text. The edited text is checked for health content again: a memory that becomes sensitive is
+   * flagged, and if it was active it goes back to `pending_approval` until the member approves it explicitly (the
+   * same rule as creating a sensitive memory). A sensitive flag is never removed by an edit.
+   */
   async update(userId: string, memoryId: string, text: string): Promise<MemoryItem> {
     if (!userId?.trim()) {
       throw new AppError('unauthorized', 'UNAUTHENTICATED', 'Authentication is required.');
@@ -66,7 +74,17 @@ export class ManageMemoriesUseCase {
       throw new AppError('validation', 'VALIDATION_FAILED', 'Memory text cannot be empty.');
     }
 
-    const updated = await this.memoryRepo.updateMemory(userId, memoryId, text);
+    const existing = await this.memoryRepo.getMemory(userId, memoryId);
+    if (!existing || (existing.status !== 'active' && existing.status !== 'pending_approval')) {
+      throw new AppError('not_found', 'NOT_FOUND', 'Memory item not found.');
+    }
+
+    const nowSensitive = isSensitiveHealthContent(existing.category, text);
+    const sensitive = existing.sensitive || nowSensitive;
+    const status: MemoryStatus =
+      !existing.sensitive && sensitive && existing.status === 'active' ? 'pending_approval' : existing.status;
+
+    const updated = await this.memoryRepo.updateMemory(userId, memoryId, { text, sensitive, status });
     if (!updated) {
       throw new AppError('not_found', 'NOT_FOUND', 'Memory item not found.');
     }
@@ -88,7 +106,16 @@ export class ManageMemoriesUseCase {
     if (!userId?.trim()) {
       throw new AppError('unauthorized', 'UNAUTHENTICATED', 'Authentication is required.');
     }
-    const updated = await this.memoryRepo.updateMemoryStatus(userId, memoryId, 'active');
+    const suggestion = await this.memoryRepo.getMemory(userId, memoryId);
+    if (!suggestion || suggestion.status !== 'pending_approval') {
+      throw new AppError('not_found', 'NOT_FOUND', 'Suggestion not found.');
+    }
+    // Approval also retires the memory this suggestion supersedes (inside the repository transaction).
+    const updated = await this.memoryRepo.approveSuggestion(
+      userId,
+      memoryId,
+      approvedMemoryExpiry(suggestion, this.now()),
+    );
     if (!updated) {
       throw new AppError('not_found', 'NOT_FOUND', 'Suggestion not found.');
     }

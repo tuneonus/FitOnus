@@ -32,6 +32,7 @@ import {
   PythonCoachInsightsService,
   PythonCoachStreamService,
   PythonSpeechTranscriber,
+  PythonMemoryEmbedder,
   PythonMemoryExtractor,
   type CoachModule,
 } from './modules/coach/index.js';
@@ -414,6 +415,7 @@ export function createContainer(
       pythonTimeoutMs: aiBackend.timeoutMs,
       ...(logger ? { logger } : {}),
     }),
+    memoryEmbedder: new PythonMemoryEmbedder(pythonAi),
     aiUsageGate: appSettings.aiUsageGate,
     rateLimiter: rateLimiters.aiCoach,
     ...(logger ? { logger } : {}),

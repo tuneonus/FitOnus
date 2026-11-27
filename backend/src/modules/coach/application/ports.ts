@@ -19,6 +19,10 @@ import type {
   MemoryStatus,
 } from '../domain/coach-memory.types.js';
 import type { MemoryExtractionJob } from '../domain/extraction-job.types.js';
+import type { MemoryReference } from '../domain/memory-lifecycle.js';
+import type { QueryEmbedding } from '../../../shared/ai/query-embedding.js';
+
+export type { MemoryReference };
 
 export interface UserContextRepository {
   getUserFitnessContext(userId: string, timezone?: string): Promise<UserFitnessContext>;
@@ -77,9 +81,38 @@ export interface ConversationRepository {
   ): Promise<boolean>;
 }
 
+/** A memory's document embedding and the vector space it belongs to (`model:RETRIEVAL_DOCUMENT:768`). */
+export interface MemoryEmbedding {
+  vector: readonly number[];
+  space: string;
+}
+
+export interface SimilarMemory {
+  id: string;
+  status: MemoryStatus;
+  similarity: number;
+}
+
+/** A memory that still needs an embedding (manual creates, edits and rows from before Phase 06). */
+export interface MemoryMissingEmbedding {
+  id: string;
+  userId: string;
+  text: string;
+}
+
+export interface MemoryPurgeResult {
+  deleted: number;
+  /** Members who lost at least one ACTIVE memory (the coach's context for them changed). */
+  usersWithExpiredActiveMemories: string[];
+}
+
 export interface MemoryRepository {
   listMemories(userId: string): Promise<MemoryListResponse>;
   getMemory(userId: string, memoryId: string): Promise<MemoryItem | null>;
+  /**
+   * Inserts a memory. When `supersedesMemoryId` names one of the member's pending suggestions, that suggestion is
+   * retired (status `superseded`) in the same transaction; an active memory it names is replaced only on approval.
+   */
   createMemory(
     userId: string,
     input: {
@@ -92,17 +125,63 @@ export interface MemoryRepository {
       sourceMessageId?: string | null;
       sourceConversationId?: string | null;
       expiresAt?: string | null;
+      embedding?: MemoryEmbedding | null;
+      supersedesMemoryId?: string | null;
     },
   ): Promise<MemoryItem>;
-  updateMemory(userId: string, memoryId: string, text: string): Promise<MemoryItem | null>;
+  /** Edits an active memory or pending suggestion. Clears its embedding (it no longer matches the text). */
+  updateMemory(
+    userId: string,
+    memoryId: string,
+    changes: { text: string; sensitive: boolean; status: MemoryStatus },
+  ): Promise<MemoryItem | null>;
   deleteMemory(userId: string, memoryId: string): Promise<boolean>;
-  updateMemoryStatus(userId: string, memoryId: string, status: MemoryStatus): Promise<MemoryItem | null>;
+  /**
+   * Activates an unexpired pending suggestion and sets its expiry. If it supersedes an active memory of the same
+   * member, that memory becomes `superseded` (linked by `superseded_by_id`) in the same transaction.
+   */
+  approveSuggestion(userId: string, memoryId: string, expiresAt: Date | null): Promise<MemoryItem | null>;
   dismissSuggestion(userId: string, memoryId: string): Promise<boolean>;
   clearAll(userId: string): Promise<void>;
   isMemoryEnabled(userId: string): Promise<boolean>;
   setMemoryEnabled(userId: string, enabled: boolean): Promise<void>;
-  getActiveMemoriesForContext(userId: string, queryText?: string, maxTokens?: number): Promise<string[]>;
-  getDismissedTexts(userId: string): Promise<string[]>;
+  /**
+   * Approved memories for the coach prompt, ranked by intent, keywords and (when a query embedding from the same
+   * model is given) cosine similarity to the message.
+   */
+  getActiveMemoriesForContext(
+    userId: string,
+    queryText?: string,
+    maxTokens?: number,
+    queryEmbedding?: QueryEmbedding | null,
+  ): Promise<string[]>;
+  /** Every unexpired active memory and pending suggestion, plus recently dismissed ones (active first). */
+  getDedupReferences(userId: string): Promise<MemoryReference[]>;
+  /** The member's memories whose embedding is at least `minSimilarity` to `embedding`, most similar first. */
+  findSimilarMemories(
+    userId: string,
+    embedding: MemoryEmbedding,
+    options: { minSimilarity: number; excludeIds?: readonly string[]; limit?: number },
+  ): Promise<SimilarMemory[]>;
+  /** Active/pending memories of consenting members that have no embedding yet, oldest change first. */
+  listMemoriesMissingEmbedding(limit: number): Promise<MemoryMissingEmbedding[]>;
+  /** Stores an embedding only if the memory still has exactly `expectedText` and no embedding. */
+  saveMemoryEmbedding(
+    userId: string,
+    memoryId: string,
+    expectedText: string,
+    embedding: MemoryEmbedding,
+  ): Promise<boolean>;
+  /** Deletes expired memories and suggestions and dismissed/superseded rows past retention (bounded per call). */
+  purgeExpiredMemories(limit?: number): Promise<MemoryPurgeResult>;
+}
+
+/** Embeds memory texts as RETRIEVAL_DOCUMENT vectors (one per text, same order). */
+export interface MemoryEmbedder {
+  embedMemories(
+    userId: string,
+    texts: readonly string[],
+  ): Promise<{ vectors: number[][]; space: string }>;
 }
 
 export interface ExtractedCandidate {

@@ -96,11 +96,24 @@ export class CoachContextAssembler {
     }
 
     // 4. Resolve Approved User Memories (only if intent allows and user consented)
+    const ragAttempted = Boolean(routing.shouldRetrieveRag && this.deps.knowledgeService);
+    let queryEmbedding: QueryEmbedding | null = null;
     let candidateMemories: string[] = [];
     if (routing.shouldRetrieveMemories && this.deps.memoryRepo) {
+      // Hybrid memory retrieval (Phase 06): when RAG is about to embed this message anyway, embed it first and share
+      // the one vector. Fail-open: on error memories rank by keywords and RAG embeds the message itself, as before.
+      if (ragAttempted) {
+        try {
+          queryEmbedding = (await this.deps.knowledgeService!.embedQuery(trimmedMessage)) ?? null;
+        } catch {
+          queryEmbedding = null;
+        }
+      }
       const rawMemories = await this.deps.memoryRepo.getActiveMemoriesForContext(
         input.userId,
         trimmedMessage,
+        undefined,
+        queryEmbedding,
       );
       // Stage 04: Deduplicate memories against current profile and active goals
       candidateMemories = deduplicateContextMemories(
@@ -112,14 +125,16 @@ export class CoachContextAssembler {
 
     // 5. Resolve Grounded Knowledge (RAG) — skipped for greetings/metrics
     let candidateKnowledge: KnowledgeContextPayloadItem[] = [];
-    let queryEmbedding: QueryEmbedding | null = null;
-    const ragAttempted = Boolean(routing.shouldRetrieveRag && this.deps.knowledgeService);
     if (routing.shouldRetrieveRag && this.deps.knowledgeService) {
       try {
         await withAiSpan('coach.rag.retrieve', { attributes: { intent: routing.intent } }, async (span) => {
-          const searchOptions = { limit: 3, minSimilarity: 0.35 };
+          const searchOptions = {
+            limit: 3,
+            minSimilarity: 0.35,
+            ...(queryEmbedding ? { queryEmbedding } : {}),
+          };
           let hybridChunks: HybridChunk[];
-          if (input.captureQueryEmbedding) {
+          if (input.captureQueryEmbedding || queryEmbedding) {
             const searched = await this.deps.knowledgeService!.searchHybridWithEmbedding(
               trimmedMessage,
               searchOptions,

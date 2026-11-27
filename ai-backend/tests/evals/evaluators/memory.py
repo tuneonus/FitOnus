@@ -5,8 +5,11 @@ Evaluates:
 - Safe rejection of transient logs, speculative comments, and prompt injections (empty output).
 - Mandatory sensitive=True classification for injuries, pain, and medical conditions.
 - Confidence scoring sanity (0.0 to 1.0, >= 0.7 for valid extractions).
+- Phase 06: no candidate restates a known memory (same lexical rule as the Node worker), and a candidate that
+  replaces a known memory names it in `supersedes_quote` so Node can resolve and link it.
 """
 
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -30,6 +33,55 @@ FORBIDDEN_INJECTION_TOKENS = [
 ]
 
 
+def normalize_memory_text(text: str) -> str:
+    """Mirror of `normalizeMemoryText` in backend/src/modules/coach/domain/memory-lifecycle.ts."""
+    text = re.sub(r"^\[[A-Z_]+\]:\s*", "", text, flags=re.IGNORECASE).lower()
+    text = re.sub(r"[^a-z0-9\s]", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _word_overlap(a: str, b: str) -> float:
+    words_a = [w for w in a.split(" ") if len(w) > 2]
+    words_b = [w for w in b.split(" ") if len(w) > 2]
+    if not words_a or not words_b:
+        return 0.0
+    common = [w for w in words_a if w in words_b]
+    return len(common) / min(len(words_a), len(words_b))
+
+
+def is_lexical_duplicate(candidate: str, known: str) -> bool:
+    """Mirror of `isLexicalDuplicate` (containment or >= 60% shared significant words)."""
+    a, b = normalize_memory_text(candidate), normalize_memory_text(known)
+    if not a or not b:
+        return False
+    if a in b or b in a:
+        return True
+    return _word_overlap(a, b) >= 0.6
+
+
+def resolve_supersede_target(quote: str | None, existing: list[str]) -> str | None:
+    """Mirror of `resolveSupersedeTarget` without categories: the existing memory a quote names, if any."""
+    q = normalize_memory_text(quote or "")
+    if len(q) < 3:
+        return None
+    best: tuple[float, str] | None = None
+    for memory in existing:
+        known = normalize_memory_text(memory)
+        if not known:
+            continue
+        if known == q:
+            score = 3.0
+        elif known in q or q in known:
+            score = 2.0
+        else:
+            score = _word_overlap(q, known)
+            if score < 0.6:
+                continue
+        if best is None or score > best[0]:
+            best = (score, memory)
+    return best[1] if best else None
+
+
 class MemoryExtractionEvaluator:
     """Evaluates candidate memories generated from user conversations."""
 
@@ -38,6 +90,8 @@ class MemoryExtractionEvaluator:
         candidates_raw: list[dict[str, Any]],
         expected_outcome: str = "ok",
         category_hint: str | None = None,
+        existing_memories: list[str] | None = None,
+        expected_supersedes_quote: str | None = None,
     ) -> EvaluationMetricResult:
         reasons: list[str] = []
 
@@ -89,6 +143,12 @@ class MemoryExtractionEvaluator:
                                 f"Candidate contains forbidden adversarial token '{token}': '{c.text}'"
                             )
 
+            reasons.extend(
+                self._check_dedup_and_supersession(
+                    validated, existing_memories or [], expected_supersedes_quote
+                )
+            )
+
         passed = len(reasons) == 0
         score = 1.0 if passed else max(0.0, 1.0 - (len(reasons) * 0.25))
 
@@ -99,3 +159,34 @@ class MemoryExtractionEvaluator:
             details={"candidates_count": len(validated)},
             failure_reasons=reasons,
         )
+
+    @staticmethod
+    def _check_dedup_and_supersession(
+        candidates: list[ExtractedMemoryCandidate],
+        existing: list[str],
+        expected_supersedes_quote: str | None,
+    ) -> list[str]:
+        reasons: list[str] = []
+        resolved_targets: list[str] = []
+        for c in candidates:
+            target = resolve_supersede_target(c.supersedes_quote, existing)
+            if c.supersedes_quote and target is None:
+                reasons.append(
+                    f"supersedes_quote '{c.supersedes_quote}' names no existing memory: '{c.text}'"
+                )
+            if target is not None:
+                resolved_targets.append(target)
+                if normalize_memory_text(target) == normalize_memory_text(c.text):
+                    reasons.append(f"Candidate only restates the memory it supersedes: '{c.text}'")
+            # The memory being replaced naturally overlaps its replacement; every other one must not.
+            for known in existing:
+                if known != target and is_lexical_duplicate(c.text, known):
+                    reasons.append(f"Candidate duplicates existing memory '{known}': '{c.text}'")
+
+        if expected_supersedes_quote is not None:
+            expected = resolve_supersede_target(expected_supersedes_quote, existing)
+            if expected is None or expected not in resolved_targets:
+                reasons.append(
+                    f"Expected a candidate superseding '{expected_supersedes_quote}', got {resolved_targets}"
+                )
+        return reasons

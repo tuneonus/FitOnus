@@ -224,13 +224,17 @@ describe('Sensitive Memory Privacy & Safety Gate', () => {
         createMemory: vi.fn().mockResolvedValue({ id: 'mem-created' }),
         updateMemory: vi.fn(),
         deleteMemory: vi.fn(),
-        updateMemoryStatus: vi.fn(),
+        approveSuggestion: vi.fn(),
         dismissSuggestion: vi.fn(),
         clearAll: vi.fn(),
         isMemoryEnabled: vi.fn().mockResolvedValue(true),
         setMemoryEnabled: vi.fn(),
         getActiveMemoriesForContext: vi.fn().mockResolvedValue([]),
-        getDismissedTexts: vi.fn().mockResolvedValue([]),
+        getDedupReferences: vi.fn().mockResolvedValue([]),
+        findSimilarMemories: vi.fn().mockResolvedValue([]),
+        listMemoriesMissingEmbedding: vi.fn().mockResolvedValue([]),
+        saveMemoryEmbedding: vi.fn().mockResolvedValue(false),
+        purgeExpiredMemories: vi.fn().mockResolvedValue({ deleted: 0, usersWithExpiredActiveMemories: [] }),
       };
 
       const mockConvoRepo: ConversationRepository = {
@@ -289,6 +293,9 @@ describe('Sensitive Memory Privacy & Safety Gate', () => {
         confidence: 0.9,
         sourceMessageId: 'msg-sec-1',
         sourceConversationId: 'convo-sec-1',
+        expiresAt: expect.any(String),
+        embedding: null,
+        supersedesMemoryId: null,
       });
       expect(mockQueue.complete).toHaveBeenCalledWith('job-sec-1');
     });
@@ -319,10 +326,10 @@ describe('Sensitive Memory Privacy & Safety Gate', () => {
           memoryStore.set(mem.id, mem);
           return mem as any;
         }),
-        updateMemory: vi.fn(async (userId, id, text) => {
+        updateMemory: vi.fn(async (userId, id, changes) => {
           const existing = memoryStore.get(id);
           if (!existing || existing.userId !== userId) return null;
-          const updated = { ...existing, text, updatedAt: new Date().toISOString() };
+          const updated = { ...existing, ...changes, updatedAt: new Date().toISOString() };
           memoryStore.set(id, updated);
           return updated as any;
         }),
@@ -332,7 +339,7 @@ describe('Sensitive Memory Privacy & Safety Gate', () => {
           memoryStore.delete(id);
           return true;
         }),
-        updateMemoryStatus: vi.fn(),
+        approveSuggestion: vi.fn(),
         dismissSuggestion: vi.fn(),
         clearAll: vi.fn(async (userId) => {
           for (const [id, m] of memoryStore.entries()) {
@@ -342,7 +349,11 @@ describe('Sensitive Memory Privacy & Safety Gate', () => {
         isMemoryEnabled: vi.fn().mockResolvedValue(true),
         setMemoryEnabled: vi.fn(),
         getActiveMemoriesForContext: vi.fn().mockResolvedValue([]),
-        getDismissedTexts: vi.fn().mockResolvedValue([]),
+        getDedupReferences: vi.fn().mockResolvedValue([]),
+        findSimilarMemories: vi.fn().mockResolvedValue([]),
+        listMemoriesMissingEmbedding: vi.fn().mockResolvedValue([]),
+        saveMemoryEmbedding: vi.fn().mockResolvedValue(false),
+        purgeExpiredMemories: vi.fn().mockResolvedValue({ deleted: 0, usersWithExpiredActiveMemories: [] }),
       };
 
       // 1. User manually creates a medical note in their profile
@@ -361,11 +372,11 @@ describe('Sensitive Memory Privacy & Safety Gate', () => {
       expect(list.items[0]?.text).toBe('Previous left shoulder dislocation in 2021');
 
       // 3. User can edit it
-      const updated = await repo.updateMemory(
-        'user-manual-1',
-        manualMemory.id,
-        'Previous left shoulder dislocation in 2021 - fully rehabbed',
-      );
+      const updated = await repo.updateMemory('user-manual-1', manualMemory.id, {
+        text: 'Previous left shoulder dislocation in 2021 - fully rehabbed',
+        sensitive: true,
+        status: 'active',
+      });
       expect(updated?.text).toBe('Previous left shoulder dislocation in 2021 - fully rehabbed');
 
       // 4. User can delete it

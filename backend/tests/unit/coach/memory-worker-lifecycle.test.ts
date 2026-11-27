@@ -33,13 +33,17 @@ describe('MemoryExtractionWorker Lifecycle & Background Execution', () => {
       createMemory: vi.fn().mockResolvedValue({ id: 'mem-1' }),
       updateMemory: vi.fn(),
       deleteMemory: vi.fn(),
-      updateMemoryStatus: vi.fn(),
+      approveSuggestion: vi.fn(),
       dismissSuggestion: vi.fn(),
       clearAll: vi.fn(),
       isMemoryEnabled: vi.fn().mockResolvedValue(true),
       setMemoryEnabled: vi.fn(),
       getActiveMemoriesForContext: vi.fn().mockResolvedValue([]),
-      getDismissedTexts: vi.fn().mockResolvedValue([]),
+      getDedupReferences: vi.fn().mockResolvedValue([]),
+      findSimilarMemories: vi.fn().mockResolvedValue([]),
+      listMemoriesMissingEmbedding: vi.fn().mockResolvedValue([]),
+      saveMemoryEmbedding: vi.fn().mockResolvedValue(false),
+      purgeExpiredMemories: vi.fn().mockResolvedValue({ deleted: 0, usersWithExpiredActiveMemories: [] }),
     };
 
     mockConvoRepo = {

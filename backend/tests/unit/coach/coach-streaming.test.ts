@@ -122,13 +122,17 @@ function makeFakeRepos() {
     },
     updateMemory: async () => null,
     deleteMemory: async () => true,
-    updateMemoryStatus: async () => null,
+    approveSuggestion: async () => null,
     dismissSuggestion: async () => true,
     clearAll: async () => undefined,
     isMemoryEnabled: async () => true,
     setMemoryEnabled: async () => undefined,
     getActiveMemoriesForContext: async () => ['[GOALS]: Build upper body strength'],
-    getDismissedTexts: async () => [],
+    getDedupReferences: async () => [],
+    findSimilarMemories: async () => [],
+    listMemoriesMissingEmbedding: async () => [],
+    saveMemoryEmbedding: async () => false,
+    purgeExpiredMemories: async () => ({ deleted: 0, usersWithExpiredActiveMemories: [] }),
   };
 
   const enqueued: Array<{ userId: string; conversationId: string; messageId: string }> = [];
