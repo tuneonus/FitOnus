@@ -5,6 +5,7 @@ layers can depend on it without dragging Gemini or HTTP along. The only real imp
 `gemini.GeminiClient`; tests provide a fake with the same shape (see tests/conftest.py `FakeLlm`).
 """
 
+import json
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
@@ -45,6 +46,42 @@ def sanitize_tool_error(name: str, raw_error: Any) -> dict[str, Any]:
         msg = f"Tool '{name}' temporary failure"
 
     return {"error": msg}
+
+
+def bound_tool_result(name: str, raw: Any, *, max_bytes: int) -> dict[str, Any]:
+    """Return a JSON-safe dict no larger than `max_bytes`, as Gemini function responses require.
+
+    Non-dict results are wrapped as {"result": value}. Values JSON cannot represent (such as NaN)
+    and oversized results become an error dict, so a malformed or huge payload never reaches the
+    model or breaks the function-response turn.
+    """
+    result = raw if isinstance(raw, dict) else {"result": raw}
+    try:
+        encoded = json.dumps(result, allow_nan=False)
+    except TypeError:
+        # Objects such as datetimes: keep their string form so the turn stays valid JSON.
+        try:
+            encoded = json.dumps(result, allow_nan=False, default=str)
+            result = json.loads(encoded)
+        except (TypeError, ValueError):
+            return {
+                "error": f"Tool '{name}' returned an invalid result.",
+                "errorCode": "TOOL_INVALID_RESULT",
+            }
+    except ValueError:
+        return {
+            "error": f"Tool '{name}' returned an invalid result.",
+            "errorCode": "TOOL_INVALID_RESULT",
+        }
+    if len(encoded.encode("utf-8")) > max_bytes:
+        return {
+            "error": (
+                f"Tool '{name}' returned more data than can be used. "
+                "Ask for a shorter time range or fewer results."
+            ),
+            "errorCode": "TOOL_RESULT_TOO_LARGE",
+        }
+    return result
 
 
 @dataclass(frozen=True)

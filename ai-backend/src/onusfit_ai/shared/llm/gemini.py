@@ -15,19 +15,24 @@ import hashlib
 import inspect
 import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from google import genai
 from google.genai import types
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from onusfit_ai.shared.contracts.tools import (
+    MAX_TOOL_RESULT_BYTES,
+    TOOL_ARG_SCHEMAS,
     TOOL_GET_NUTRITION_SUMMARY,
     TOOL_GET_RECENT_WORKOUTS,
     TOOL_GET_WEIGHT_TREND,
     TOOL_SEARCH_EXERCISES,
+    WRITE_TOOL_NAMES,
     GetNutritionSummaryArgs,
     GetRecentWorkoutsArgs,
     GetWeightTrendArgs,
@@ -46,10 +51,12 @@ from onusfit_ai.shared.llm.ports import (
     LlmUsage,
     MediaInput,
     ToolExecutionResult,
+    bound_tool_result,
     sanitize_tool_error,
 )
 from onusfit_ai.shared.logging.logging import embedding_metrics_recorded_var, log_event
 from onusfit_ai.shared.logging.metrics import metrics_registry
+from onusfit_ai.shared.logging.tracing import start_async_span
 from onusfit_ai.shared.observability.observability import category_for_gemini_kind
 from onusfit_ai.shared.utils.audio import estimate_audio_duration_seconds
 
@@ -70,6 +77,237 @@ _TOOL_CONCURRENCY_LIMIT = 3
 _BUSY_MESSAGE = (
     "The AI Coach is experiencing high demand right now. Please wait a moment and try again."
 )
+
+# Function names Gemini accepts in a FunctionDeclaration.
+_FUNCTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]{0,63}$")
+
+# Validation details returned to the model so it can correct its own arguments.
+_MAX_ARG_ERRORS_REPORTED = 5
+
+# A request-scoped cache of tool executions: (tool name, canonical args) -> pending/finished result.
+ToolCache = dict[tuple[str, str], "asyncio.Future[dict[str, Any]]"]
+
+
+def declared_tool_names(tools: Sequence[Any] | None) -> frozenset[str]:
+    """Names of the functions declared to Gemini (types.Tool objects or plain dicts)."""
+    names: set[str] = set()
+    for tool in tools or ():
+        decls = (
+            tool.get("function_declarations")
+            if isinstance(tool, dict)
+            else getattr(tool, "function_declarations", None)
+        )
+        for decl in decls or ():
+            name = decl.get("name") if isinstance(decl, dict) else getattr(decl, "name", None)
+            if isinstance(name, str) and name:
+                names.add(name)
+    return frozenset(names)
+
+
+def _tool_error(message: str, code: str) -> dict[str, Any]:
+    return {"error": message, "errorCode": code}
+
+
+def _validate_tool_args(
+    name: str, args: dict[str, Any]
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Validate `args` with the tool's Pydantic schema; return (canonical args, error message).
+
+    Tools without a registered schema (validated by their own handler) pass through unchanged.
+    Error messages name the field and rule only, never the rejected value.
+    """
+    schema = TOOL_ARG_SCHEMAS.get(name)
+    if schema is None:
+        return args, None
+    try:
+        return schema.model_validate(args).model_dump(exclude_none=True), None
+    except ValidationError as exc:
+        details = "; ".join(
+            f"{'.'.join(str(p) for p in err.get('loc', ())) or 'arguments'}: {err.get('msg', '')}"
+            for err in exc.errors()[:_MAX_ARG_ERRORS_REPORTED]
+        )
+        return None, f"Invalid arguments for tool '{name}': {details}"
+
+
+@dataclass
+class _ToolLoop:
+    """Executes the function calls of one model attempt: authorization, argument validation,
+    call budget, de-duplication, deadline-bounded timeouts, safe parallelism, result bounds and
+    per-call tracing. Shared by the streaming and non-streaming loops."""
+
+    handler: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
+    allowed_names: frozenset[str]
+    cache: ToolCache
+    max_calls: int
+    deadline: float
+    clock: Callable[[], float]
+    attempt_timeout_s: float
+    model: str
+    on_tool_status: Callable[[str], Awaitable[None]] | None = None
+    calls: int = 0
+    rounds: int = 0
+    failures: int = 0
+    semaphore: asyncio.Semaphore = field(
+        default_factory=lambda: asyncio.Semaphore(_TOOL_CONCURRENCY_LIMIT)
+    )
+
+    async def run_round(self, function_calls: Sequence[Any]) -> list[ToolExecutionResult]:
+        """Run one round. Read-only calls run concurrently; write tools run one at a time after
+        them. Results keep the model's call order (Gemini matches responses to calls by order)."""
+        self.rounds += 1
+        results: list[ToolExecutionResult | None] = [None] * len(function_calls)
+
+        async def _slot(index: int, fc: Any) -> None:
+            results[index] = await self._run_one(fc)
+
+        reads = [
+            (i, fc) for i, fc in enumerate(function_calls) if _call_name(fc) not in WRITE_TOOL_NAMES
+        ]
+        writes = [
+            (i, fc) for i, fc in enumerate(function_calls) if _call_name(fc) in WRITE_TOOL_NAMES
+        ]
+        await asyncio.gather(*[_slot(i, fc) for i, fc in reads])
+        for i, fc in writes:
+            await _slot(i, fc)
+        return [r for r in results if r is not None]
+
+    async def _run_one(self, fc: Any) -> ToolExecutionResult:
+        name = _call_name(fc)
+        args = _call_args(fc)
+        started = time.perf_counter()
+        outcome = "ok"
+
+        if self.calls >= self.max_calls:
+            result = {"error": f"Tool execution limit of {self.max_calls} calls exceeded."}
+            outcome = "limit_exceeded"
+        else:
+            self.calls += 1
+            canonical, arg_error = (None, None)
+            if name in self.allowed_names:
+                canonical, arg_error = _validate_tool_args(name, args)
+            if name not in self.allowed_names:
+                # The model asked for a function it was never offered: never execute it.
+                result = _tool_error(f"Tool '{name}' is not available.", "TOOL_NOT_ALLOWED")
+                outcome = "rejected"
+            elif canonical is None:
+                result = _tool_error(arg_error or "Invalid arguments.", "TOOL_INVALID_ARGUMENTS")
+                outcome = "rejected"
+            else:
+                key = (name, json.dumps(canonical, sort_keys=True, default=str))
+                pending = self.cache.get(key)
+                if pending is not None:
+                    # Identical call (same round, earlier round or the primary model's attempt):
+                    # share the first execution instead of running the tool again.
+                    result = await asyncio.shield(pending)
+                    outcome = "cached"
+                else:
+                    future: asyncio.Future[dict[str, Any]] = (
+                        asyncio.get_running_loop().create_future()
+                    )
+                    self.cache[key] = future
+                    try:
+                        result, transient = await self._execute(name, args)
+                    except BaseException:
+                        self.cache.pop(key, None)
+                        future.cancel()
+                        raise
+                    future.set_result(result)
+                    if transient and name not in WRITE_TOOL_NAMES:
+                        # Let a later round or the fallback model retry a timed-out read.
+                        self.cache.pop(key, None)
+                    outcome = "error" if "error" in result else "ok"
+
+        if "error" in result:
+            self.failures += 1
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        log_event(
+            logger,
+            "ai.tool.call",
+            level=logging.INFO if outcome in ("ok", "cached") else logging.WARNING,
+            message="function call executed"
+            if outcome in ("ok", "cached")
+            else "function call failed",
+            tool=name,
+            model=self.model,
+            toolRound=self.rounds,
+            outcome=outcome,
+            errorCode=result.get("errorCode") if "error" in result else None,
+            durationMs=duration_ms,
+        )
+        return ToolExecutionResult(tool_name=name, args=args, result=result)
+
+    async def _execute(self, name: str, args: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        """Run the handler inside the request deadline; return (bounded result, transient)."""
+        budget_s = min(
+            self.deadline - self.clock() - _MIN_SYNTHESIS_SECONDS, self.attempt_timeout_s
+        )
+        if budget_s <= 0:
+            return _tool_error(f"Tool '{name}' timed out.", "TOOL_TIMEOUT"), True
+        if self.on_tool_status is not None:
+            try:
+                await self.on_tool_status(name)
+            except Exception:  # noqa: BLE001 - a status update must never fail the tool call
+                logger.debug("on_tool_status callback failed", exc_info=True)
+        try:
+            async with start_async_span(f"ai.tool.{name}", attributes={"tool": name}) as span:
+                async with self.semaphore, asyncio.timeout(budget_s):
+                    raw = await self.handler(name, args)
+                result = bound_tool_result(name, raw, max_bytes=MAX_TOOL_RESULT_BYTES)
+                if "error" in result:
+                    span.mark_error(str(result.get("errorCode") or "tool_error"))
+                return result, False
+        except TimeoutError:
+            return _tool_error(f"Tool '{name}' timed out.", "TOOL_TIMEOUT"), True
+        except Exception as exc:  # noqa: BLE001 - every handler failure becomes a safe dict
+            return sanitize_tool_error(name, exc), True
+
+    def log_summary(self, *, termination: str, usage: dict[str, int]) -> None:
+        log_event(
+            logger,
+            "ai.tool_loop.completed",
+            level=logging.INFO,
+            message="function calling loop finished",
+            model=self.model,
+            toolRounds=self.rounds,
+            toolCalls=self.calls,
+            toolFailures=self.failures,
+            termination=termination,
+            inputTokens=usage["input_tokens"],
+            outputTokens=usage["output_tokens"],
+            totalTokens=usage["total_tokens"],
+        )
+
+
+def _call_name(fc: Any) -> str:
+    name = getattr(fc, "name", None)
+    return name if isinstance(name, str) else str(fc)
+
+
+def _call_args(fc: Any) -> dict[str, Any]:
+    raw = getattr(fc, "args", None) or {}
+    if isinstance(raw, dict):
+        return raw
+    try:
+        return dict(raw)
+    except (TypeError, ValueError):
+        return {}
+
+
+def _tool_loop_termination(
+    *,
+    tools_enabled: bool,
+    round_count: int,
+    max_tool_rounds: int,
+    loop: _ToolLoop,
+    max_total_tool_calls: int,
+) -> str:
+    if tools_enabled:
+        return "model_answered"
+    if round_count >= max_tool_rounds:
+        return "max_tool_rounds"
+    if loop.calls >= max_total_tool_calls:
+        return "max_tool_calls"
+    return "token_budget"
 
 
 def _normalize_media_inputs(
@@ -362,8 +600,8 @@ class GeminiClient:
             )
 
         # Request-scoped tool execution cache: persists across model fallback attempts
-        # to ensure zero duplicate HTTP/DB calls for identical read-only tool calls.
-        tool_cache: dict[tuple[str, str], dict[str, Any]] = {}
+        # to ensure zero duplicate HTTP/DB calls for identical tool calls.
+        tool_cache: ToolCache = {}
 
         last: ClassifiedError | None = None
         attempts = 0
@@ -487,7 +725,7 @@ class GeminiClient:
         schema: type[BaseModel] | None = None,
         tools: list[Any],
         tool_handler: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]],
-        tool_cache: dict[tuple[str, str], dict[str, Any]],
+        tool_cache: ToolCache,
         max_tool_rounds: int = _DEFAULT_MAX_TOOL_ROUNDS,
         max_total_tool_calls: int = _DEFAULT_MAX_TOOL_CALLS,
         max_total_tokens: int | None = None,
@@ -495,7 +733,6 @@ class GeminiClient:
         system_instruction: str | None = None,
     ) -> tuple[Any, list[ToolExecutionResult], dict[str, int]]:
         round_count = 0
-        total_tool_calls = 0
         executed_tool_results: list[ToolExecutionResult] = []
         accumulated_usage = {
             "input_tokens": 0,
@@ -504,7 +741,16 @@ class GeminiClient:
             "thinking_tokens": 0,
             "total_tokens": 0,
         }
-        semaphore = asyncio.Semaphore(_TOOL_CONCURRENCY_LIMIT)
+        loop = _ToolLoop(
+            handler=tool_handler,
+            allowed_names=declared_tool_names(tools),
+            cache=tool_cache,
+            max_calls=max_total_tool_calls,
+            deadline=deadline,
+            clock=self._clock,
+            attempt_timeout_s=self._attempt_timeout_s,
+            model=model,
+        )
 
         # Build initial contents
         initial_parts: list[types.Part] = [
@@ -526,7 +772,7 @@ class GeminiClient:
 
             tools_enabled = (
                 round_count < max_tool_rounds
-                and total_tool_calls < max_total_tool_calls
+                and loop.calls < max_total_tool_calls
                 and (
                     max_total_tokens is None or accumulated_usage["total_tokens"] < max_total_tokens
                 )
@@ -592,9 +838,22 @@ class GeminiClient:
                                 parsed_ok = True
                         except Exception:
                             parsed_ok = False
-                    if not parsed_ok and (round_count > 0 or not tools_enabled):
+                    if not parsed_ok and tools_enabled and round_count > 0:
+                        # Gemini cannot apply response_schema while tools are offered: ask once
+                        # more with tools off and the schema on. A turn that already had the
+                        # schema is final, so this repair happens at most once.
                         round_count = max_tool_rounds
                         continue
+                loop.log_summary(
+                    termination=_tool_loop_termination(
+                        tools_enabled=tools_enabled,
+                        round_count=round_count,
+                        max_tool_rounds=max_tool_rounds,
+                        loop=loop,
+                        max_total_tool_calls=max_total_tool_calls,
+                    ),
+                    usage=accumulated_usage,
+                )
                 break
 
             round_count += 1
@@ -606,47 +865,12 @@ class GeminiClient:
                     parts=[types.Part(function_call=fc) for fc in function_calls],
                 )
 
-            async def _run_single(fc: Any) -> tuple[Any, dict[str, Any]]:
-                nonlocal total_tool_calls
-                call_name = getattr(fc, "name", str(fc))
-                raw_args = getattr(fc, "args", {}) or {}
-                if not isinstance(raw_args, dict):
-                    raw_args = dict(raw_args)
-
-                if total_tool_calls >= max_total_tool_calls:
-                    return fc, {
-                        "error": f"Tool execution limit of {max_total_tool_calls} calls exceeded."
-                    }
-
-                total_tool_calls += 1
-                cache_key = (call_name, json.dumps(raw_args, sort_keys=True))
-                if cache_key in tool_cache:
-                    return fc, tool_cache[cache_key]
-
-                try:
-                    async with semaphore:
-                        res = await tool_handler(call_name, raw_args)
-                except Exception as exc:
-                    res = sanitize_tool_error(call_name, exc)
-
-                tool_cache[cache_key] = res
-                return fc, res
-
-            call_results = await asyncio.gather(*[_run_single(fc) for fc in function_calls])
-
-            response_parts: list[types.Part] = []
-            for fc, res in call_results:
-                call_name = getattr(fc, "name", str(fc))
-                raw_args = getattr(fc, "args", {}) or {}
-                if not isinstance(raw_args, dict):
-                    raw_args = dict(raw_args)
-
-                executed_tool_results.append(
-                    ToolExecutionResult(tool_name=call_name, args=raw_args, result=res)
-                )
-                response_parts.append(
-                    types.Part.from_function_response(name=call_name, response=res)
-                )
+            round_results = await loop.run_round(function_calls)
+            executed_tool_results.extend(round_results)
+            response_parts = [
+                types.Part.from_function_response(name=r.tool_name, response=r.result)
+                for r in round_results
+            ]
 
             contents.append(model_content)
             contents.append(types.Content(role="user", parts=response_parts))
@@ -778,7 +1002,8 @@ class GeminiClient:
         plan = self._build_model_plan(primary_model, fallback_model)
         started = self._clock()
         deadline = started + deadline_s
-        tool_cache: dict[tuple[str, str], dict[str, Any]] = {}
+        tool_cache: ToolCache = {}
+        allowed_tool_names = declared_tool_names(tools)
         last: ClassifiedError | None = None
         attempts = 0
         emitted_any_chunk = False
@@ -798,8 +1023,21 @@ class GeminiClient:
                 "total_tokens": 0,
             }
             round_count = 0
-            total_tool_calls = 0
-            semaphore = asyncio.Semaphore(_TOOL_CONCURRENCY_LIMIT)
+            loop = (
+                _ToolLoop(
+                    handler=tool_handler,
+                    allowed_names=allowed_tool_names,
+                    cache=tool_cache,
+                    max_calls=max_total_tool_calls,
+                    deadline=deadline,
+                    clock=self._clock,
+                    attempt_timeout_s=self._attempt_timeout_s,
+                    model=model,
+                    on_tool_status=on_tool_status,
+                )
+                if tools and tool_handler is not None
+                else None
+            )
 
             initial_parts: list[types.Part] = [
                 types.Part.from_bytes(data=item.data, mime_type=item.mime_type)
@@ -830,10 +1068,9 @@ class GeminiClient:
                     turn_timeout_s = min(turn_remaining, self._attempt_timeout_s)
 
                     tools_enabled = (
-                        bool(tools)
-                        and tool_handler is not None
+                        loop is not None
                         and round_count < max_tool_rounds
-                        and total_tool_calls < max_total_tool_calls
+                        and loop.calls < max_total_tool_calls
                         and (
                             max_total_tokens is None
                             or accumulated_usage["total_tokens"] < max_total_tokens
@@ -967,67 +1204,50 @@ class GeminiClient:
                     for k, v in turn_usage.items():
                         accumulated_usage[k] += v
 
-                    if turn_function_calls and tools_enabled and tool_handler is not None:
+                    if turn_function_calls and tools_enabled and loop is not None:
                         round_count += 1
+                        # A streamed turn arrives in several chunks: the model turn sent back must
+                        # hold every part (thoughts, text, all function calls), not the first
+                        # chunk's only, or Gemini rejects the unmatched function responses.
+                        merged_parts = [
+                            part
+                            for content in turn_model_contents
+                            for part in (getattr(content, "parts", None) or [])
+                        ]
+                        has_all_calls = sum(
+                            1 for part in merged_parts if getattr(part, "function_call", None)
+                        ) == len(turn_function_calls)
                         model_content = (
-                            turn_model_contents[0]
-                            if turn_model_contents
+                            types.Content(role="model", parts=merged_parts)
+                            if merged_parts and has_all_calls
                             else types.Content(
                                 role="model",
                                 parts=[types.Part(function_call=fc) for fc in turn_function_calls],
                             )
                         )
 
-                        async def _run_stream_tool(
-                            fc: Any,
-                            sem: asyncio.Semaphore = semaphore,
-                        ) -> tuple[Any, dict[str, Any]]:
-                            nonlocal total_tool_calls
-                            call_name = getattr(fc, "name", str(fc))
-                            raw_args = getattr(fc, "args", {}) or {}
-                            if not isinstance(raw_args, dict):
-                                raw_args = dict(raw_args)
-                            if total_tool_calls >= max_total_tool_calls:
-                                return fc, {
-                                    "error": (
-                                        f"Tool execution limit of {max_total_tool_calls} "
-                                        "calls exceeded."
-                                    )
-                                }
-                            total_tool_calls += 1
-                            cache_key = (call_name, json.dumps(raw_args, sort_keys=True))
-                            if cache_key in tool_cache:
-                                return fc, tool_cache[cache_key]
-                            if on_tool_status is not None:
-                                await on_tool_status(call_name)
-                            try:
-                                async with sem:
-                                    res = await tool_handler(call_name, raw_args)
-                            except Exception as exc:  # noqa: BLE001
-                                res = sanitize_tool_error(call_name, exc)
-                            tool_cache[cache_key] = res
-                            return fc, res
-
-                        call_results = await asyncio.gather(
-                            *[_run_stream_tool(fc) for fc in turn_function_calls]
-                        )
-                        response_parts: list[types.Part] = []
-                        for fc, res in call_results:
-                            call_name = getattr(fc, "name", str(fc))
-                            raw_args = getattr(fc, "args", {}) or {}
-                            if not isinstance(raw_args, dict):
-                                raw_args = dict(raw_args)
-                            executed_tool_results.append(
-                                ToolExecutionResult(tool_name=call_name, args=raw_args, result=res)
-                            )
-                            response_parts.append(
-                                types.Part.from_function_response(name=call_name, response=res)
-                            )
+                        round_results = await loop.run_round(turn_function_calls)
+                        executed_tool_results.extend(round_results)
+                        response_parts = [
+                            types.Part.from_function_response(name=r.tool_name, response=r.result)
+                            for r in round_results
+                        ]
 
                         contents.append(model_content)
                         contents.append(types.Content(role="user", parts=response_parts))
                         continue
 
+                    if loop is not None:
+                        loop.log_summary(
+                            termination=_tool_loop_termination(
+                                tools_enabled=tools_enabled,
+                                round_count=round_count,
+                                max_tool_rounds=max_tool_rounds,
+                                loop=loop,
+                                max_total_tool_calls=max_total_tool_calls,
+                            ),
+                            usage=accumulated_usage,
+                        )
                     final_usage = LlmUsage(
                         model=model,
                         is_fallback=is_fallback,
@@ -1362,21 +1582,30 @@ def get_coach_tools() -> list[types.Tool]:
 
 
 def create_gemini_tools_from_schemas(tool_schemas: list[dict[str, Any]]) -> list[types.Tool]:
-    """Helper converting tool definitions into Gemini Tool format."""
+    """Convert discovered (MCP) tool definitions into one Gemini Tool.
+
+    Uses `parameters_json_schema`, like the native coach declarations, so full Pydantic JSON
+    Schemas (including nested `$defs`/`$ref`) are accepted. Raises ValueError for definitions
+    Gemini would reject at request time (invalid or duplicate names, non-object parameters), so
+    callers can fall back to the native tools before any model call is made.
+    """
     decls: list[types.FunctionDeclaration] = []
+    seen: set[str] = set()
     for s in tool_schemas:
-        schema_dict = s.get("input_schema", {})
-        cleaned = {
-            k: v
-            for k, v in schema_dict.items()
-            if k not in ("$schema", "title", "additionalProperties")
-        }
-        parsed = types.Schema.model_validate(cleaned)
+        name = s.get("name")
+        if not isinstance(name, str) or not _FUNCTION_NAME_RE.fullmatch(name):
+            raise ValueError(f"Invalid Gemini function name: {name!r}")
+        if name in seen:
+            raise ValueError(f"Duplicate Gemini function name: {name!r}")
+        seen.add(name)
+        schema_dict = s.get("input_schema") or {"type": "object", "properties": {}}
+        if not isinstance(schema_dict, dict) or schema_dict.get("type", "object") != "object":
+            raise ValueError(f"Parameters of Gemini function {name!r} must be a JSON object schema")
         decls.append(
             types.FunctionDeclaration(
-                name=s["name"],
-                description=s.get("description", ""),
-                parameters=parsed,
+                name=name,
+                description=str(s.get("description") or ""),
+                parameters_json_schema={k: v for k, v in schema_dict.items() if k != "$schema"},
             )
         )
     return [types.Tool(function_declarations=decls)]

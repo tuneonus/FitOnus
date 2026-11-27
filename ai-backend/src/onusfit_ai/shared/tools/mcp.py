@@ -11,7 +11,11 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from onusfit_ai.shared.contracts.tools import MCP_NO_FALLBACK_ERROR_CODES, TOOL_ARG_SCHEMAS
+from onusfit_ai.shared.contracts.tools import (
+    MCP_NO_FALLBACK_ERROR_CODES,
+    TOOL_ARG_SCHEMAS,
+    WRITE_TOOL_NAMES,
+)
 from onusfit_ai.shared.llm.gemini import create_gemini_tools_from_schemas
 from onusfit_ai.shared.logging import log_event
 from onusfit_ai.shared.tools.client import InternalToolsClient, bind_request_tools_client
@@ -164,7 +168,7 @@ class McpClientAdapter:
                 )
         else:
             for t_name, s_cls in TOOL_ARG_SCHEMAS.items():
-                if not self.include_write_tools and t_name == "persist_workout_plan":
+                if not self.include_write_tools and t_name in WRITE_TOOL_NAMES:
                     continue
                 tool_dicts.append(
                     {
@@ -201,7 +205,7 @@ class McpClientAdapter:
                     return {"error": f"Forbidden identity parameter '{forbidden_key}' rejected"}
 
             # Mutation tools remain disabled unless durable approval & Node persistence are enabled
-            if not self.include_write_tools and name == "persist_workout_plan":
+            if not self.include_write_tools and name in WRITE_TOOL_NAMES:
                 return {"error": f"Mutation tool '{name}' is disabled without durable approval"}
 
             start = time.perf_counter()

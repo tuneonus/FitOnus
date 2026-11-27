@@ -23,6 +23,15 @@ TOOL_VALIDATE_WORKOUT_PLAN = "validate_workout_plan"
 TOOL_PERSIST_WORKOUT_PLAN = "persist_workout_plan"
 TOOL_PREVIEW_NUTRITION_PLAN = "preview_nutrition_plan"
 
+# Tools that change persistent state. The Gemini function-calling loop runs them one at a time
+# (never in parallel) and never re-runs one after a failure; the MCP adapter hides them unless
+# durable approval is enabled.
+WRITE_TOOL_NAMES: frozenset[str] = frozenset({TOOL_PERSIST_WORKOUT_PLAN})
+
+# Largest serialized tool result handed back to Gemini as a function response. Larger results are
+# replaced by an error asking for a narrower query, so one tool cannot flood the token budget.
+MAX_TOOL_RESULT_BYTES = 65_536
+
 # Service JWT claims configuration
 TOOL_JWT_ISSUER = "onusfit-ai-backend"
 TOOL_JWT_AUDIENCE = "onusfit-node-api"

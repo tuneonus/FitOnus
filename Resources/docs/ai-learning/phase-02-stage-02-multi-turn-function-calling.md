@@ -51,6 +51,20 @@ In single-turn tool calling, a model emits a single function call, receives the 
 | **6. Deadline Headroom** | `_MIN_SYNTHESIS_SECONDS = 2.0s` | If remaining wall-clock time is < 2.0s before a turn, safely aborts with `PROVIDER_TIMEOUT` instead of initiating a hanging model call. |
 | **7. Structured Output Compatibility** | Dynamic schema enforcement | Intermediate tool turns run without JSON schemas; final synthesis turns apply `response_schema` with tools disabled (`mode=NONE`). |
 
+### Hardening added later (AI Phase 08)
+
+Both loops (`generate_text` and `generate_text_stream`) now run tool calls through one executor, `_ToolLoop` in `shared/llm/gemini.py`. Tests: `ai-backend/tests/test_function_calling_hardening.py`.
+
+- **Declared tools only.** A call to a function that was not declared to Gemini for this request is answered with `TOOL_NOT_ALLOWED` and never executed.
+- **Pydantic validation first.** Arguments are checked against `TOOL_ARG_SCHEMAS` before the handler runs. Failures return `TOOL_INVALID_ARGUMENTS` with field names and rules, but never the rejected values, so the model can fix the call. The cache key uses the validated arguments, so `{}` and `{"days": 7}` count as the same call.
+- **One execution per identical call.** Concurrent duplicates in a single round wait for the first execution and reuse its result.
+- **Deadline-bounded calls.** Each call may use at most `min(remaining deadline - 2 s, GEMINI_ATTEMPT_TIMEOUT_S)`. A timed-out read leaves the cache, so a later round or the fallback model may retry it. Write tools (`WRITE_TOOL_NAMES`) are never retried and run one at a time, after the reads.
+- **Bounded results.** A result that is not a dict is wrapped as `{"result": ...}`. Non-JSON results become `TOOL_INVALID_RESULT`, and results over `MAX_TOOL_RESULT_BYTES` (64 KB) become `TOOL_RESULT_TOO_LARGE`.
+- **Termination.** The structured-output repair turn runs at most once. A turn that already had the response schema is final.
+- **Streaming.** The model turn sent back after a streamed function call contains every streamed part (thoughts and all calls), not only the parts from the first chunk.
+- **MCP declarations.** `create_gemini_tools_from_schemas` uses `parameters_json_schema`, as the native declarations do, so nested `$defs`/`$ref` schemas work. Invalid or duplicate names raise `ValueError` before any model call, and coach chat then falls back to the native tools.
+- **Telemetry.** Each call logs `ai.tool.call` (tool, round, outcome, `errorCode`, `durationMs`) inside an `ai.tool.<name>` span. Each loop logs `ai.tool_loop.completed` (rounds, calls, failures, termination reason, token totals).
+
 ---
 
 ## 3. Architecture Sequence Diagram

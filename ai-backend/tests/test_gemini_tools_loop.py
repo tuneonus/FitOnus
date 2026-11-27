@@ -24,7 +24,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 from onusfit_ai.shared.llm.errors import LlmServiceError
-from onusfit_ai.shared.llm.gemini import GeminiClient
+from onusfit_ai.shared.llm.gemini import GeminiClient, get_coach_tools
 from onusfit_ai.shared.llm.ports import sanitize_tool_error
 
 
@@ -108,7 +108,7 @@ async def test_single_tool_round() -> None:
         assert args == {"days": 7}
         return {"workouts": [{"id": "w1", "name": "Push Day"}]}
 
-    tool = types.Tool(function_declarations=[])
+    tool = get_coach_tools()[0]
     result = await client.generate_text(
         "How are my workouts?",
         primary_model="primary",
@@ -178,7 +178,7 @@ async def test_multiple_sequential_tool_rounds() -> None:
         primary_model="primary",
         fallback_model=None,
         deadline_s=10.0,
-        tools=[types.Tool(function_declarations=[])],
+        tools=get_coach_tools(),
         tool_handler=mock_handler,
     )
 
@@ -230,7 +230,7 @@ async def test_parallel_tool_calls_with_bounded_concurrency() -> None:
         primary_model="primary",
         fallback_model=None,
         deadline_s=10.0,
-        tools=[types.Tool(function_declarations=[])],
+        tools=get_coach_tools(),
         tool_handler=mock_handler,
     )
 
@@ -282,7 +282,7 @@ async def test_max_tool_rounds_enforcement_forces_final_synthesis() -> None:
         primary_model="primary",
         fallback_model=None,
         deadline_s=10.0,
-        tools=[types.Tool(function_declarations=[])],
+        tools=get_coach_tools(),
         tool_handler=mock_handler,
         max_tool_rounds=3,
     )
@@ -335,7 +335,7 @@ async def test_max_total_tool_calls_limit() -> None:
         primary_model="primary",
         fallback_model=None,
         deadline_s=10.0,
-        tools=[types.Tool(function_declarations=[])],
+        tools=get_coach_tools(),
         tool_handler=mock_handler,
         max_total_tool_calls=5,
     )
@@ -377,7 +377,7 @@ async def test_token_accounting_and_budget_limit() -> None:
         primary_model="primary",
         fallback_model=None,
         deadline_s=10.0,
-        tools=[types.Tool(function_declarations=[])],
+        tools=get_coach_tools(),
         tool_handler=mock_handler,
         max_total_tokens=120,
     )
@@ -422,7 +422,7 @@ async def test_deadline_headroom_exhaustion_returns_provider_timeout() -> None:
             primary_model="primary",
             fallback_model=None,
             deadline_s=10.0,  # deadline is at 110.0
-            tools=[types.Tool(function_declarations=[])],
+            tools=get_coach_tools(),
             tool_handler=mock_handler,
         )
 
@@ -460,7 +460,7 @@ async def test_tool_error_sanitization() -> None:
         primary_model="primary",
         fallback_model=None,
         deadline_s=10.0,
-        tools=[types.Tool(function_declarations=[])],
+        tools=get_coach_tools(),
         tool_handler=hostile_handler,
     )
 
@@ -526,7 +526,7 @@ async def test_model_fallback_without_duplicate_tool_execution() -> None:
         primary_model="primary",
         fallback_model="fallback",
         deadline_s=10.0,
-        tools=[types.Tool(function_declarations=[])],
+        tools=get_coach_tools(),
         tool_handler=mock_handler,
     )
 
@@ -570,7 +570,7 @@ async def test_structured_output_compatibility_with_tools() -> None:
         primary_model="primary",
         fallback_model=None,
         deadline_s=10.0,
-        tools=[types.Tool(function_declarations=[])],
+        tools=get_coach_tools(),
         tool_handler=mock_handler,
         schema=SampleStructuredOutput,
     )
