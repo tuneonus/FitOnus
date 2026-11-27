@@ -54,7 +54,7 @@ def test_embed_response_satisfies_node_schema_contract(
     usage = body["usage"]
     assert usage["model"] == "gemini-embedding-001"
     assert usage["isFallback"] is False
-    assert isinstance(usage["inputTokens"], int) and usage["inputTokens"] >= 1
+    assert isinstance(usage["inputTokens"], int) and usage["inputTokens"] >= 0
     assert usage["outputTokens"] == 0
     assert usage["cachedTokens"] == 0
     assert usage["thinkingTokens"] == 0

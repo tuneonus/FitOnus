@@ -92,7 +92,7 @@ export function createContainer(
   logger?: Logger,
   overrides: ContainerOverrides = {},
 ): Container {
-  const database = new Database(pool);
+  const database = new Database(pool, { logger });
   const uow = new PgUnitOfWork(database);
   const passwordHasher = new Argon2PasswordHasher();
   const keyedHasher = new HmacKeyedHasher(config.security.hmacSecret);

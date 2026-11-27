@@ -44,6 +44,9 @@ parent_span_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 llm_metrics_recorded_var: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "llm_metrics_recorded", default=False
 )
+embedding_metrics_recorded_var: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "embedding_metrics_recorded", default=False
+)
 
 _REDACTIONS = (
     (re.compile(r"AIza[0-9A-Za-z_\-]{20,}"), "[redacted-api-key]"),

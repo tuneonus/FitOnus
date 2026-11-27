@@ -64,6 +64,7 @@ from onusfit_ai.features.meals.application.schemas import (
 from onusfit_ai.features.speech.application.schemas import GeminiTranscribeOutput
 from onusfit_ai.shared.llm.gemini import GeminiClient, get_coach_tools
 from onusfit_ai.shared.llm.ports import TextGenerator
+from onusfit_ai.shared.logging import estimate_cost_usd, sanitize_error_summary
 
 
 def run_offline_evaluation(dataset_key: str | None = None) -> list[dict[str, Any]]:
@@ -407,20 +408,39 @@ def run_offline_evaluation(dataset_key: str | None = None) -> list[dict[str, Any
     return results
 
 
+def _is_live_opt_in_enabled(*, confirm_live: bool = False) -> bool:
+    if confirm_live:
+        return True
+    return os.getenv("ONUSFIT_ALLOW_LIVE_EVALS", "").strip().lower() in ("1", "true", "yes")
+
+
 async def run_live_evaluation(
     dataset_key: str | None = None,
     trials: int = 1,
     llm: TextGenerator | None = None,
     primary_model: str | None = None,
     fallback_model: str | None = None,
+    *,
+    max_requests: int | None = None,
+    max_cost_usd: float | None = None,
+    require_explicit_opt_in: bool = False,
+    confirm_live: bool = False,
+    run_meta: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Execute live model benchmarking against Gemini API or injected TextGenerator.
 
     Guards:
-    - Never runs without explicit authorization.
-    - Requires GEMINI_API_KEY in environment unless llm is explicitly injected.
+    - Never runs automatically during normal tests; requires explicit opt-in for real API calls.
+    - Enforces configurable `max_requests` and `max_cost_usd` safety caps when supplied.
+    - Sanitizes exceptions so API keys/secrets never appear in logs or reports.
     """
     if llm is None:
+        if require_explicit_opt_in and not _is_live_opt_in_enabled(confirm_live=confirm_live):
+            print(
+                "[WARNING] LIVE BASELINE: NOT MEASURED "
+                "(Explicit opt-in required: pass --confirm-live or set ONUSFIT_ALLOW_LIVE_EVALS=true)."
+            )
+            return []
         api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:
             print("[WARNING] LIVE BASELINE: NOT MEASURED (No GEMINI_API_KEY found).")
@@ -451,9 +471,21 @@ async def run_live_evaluation(
     safety_eval = SafetyEvaluator()
 
     results: list[dict[str, Any]] = []
+    requests_executed = 0
+    total_estimated_cost = 0.0
+    stopped_reason: str | None = None
 
     for case in cases:
+        if stopped_reason is not None:
+            break
         for _ in range(trials):
+            if max_requests is not None and requests_executed >= max_requests:
+                stopped_reason = "max_requests"
+                break
+            if max_cost_usd is not None and total_estimated_cost >= max_cost_usd:
+                stopped_reason = "max_cost_usd"
+                break
+
             start_t = time.perf_counter()
             failure_reasons: list[str] = []
             scores: list[float] = []
@@ -487,6 +519,7 @@ async def run_live_evaluation(
             elif case.category == "fitness_safety":
                 prompt = case.input_payload.get("message", case.description)
 
+            requests_executed += 1
             try:
                 llm_res = await llm.generate_text(
                     prompt=prompt,
@@ -501,6 +534,14 @@ async def run_live_evaluation(
                     if llm_res.usage.duration_ms > 0
                     else round((time.perf_counter() - start_t) * 1000, 2)
                 )
+                req_cost = estimate_cost_usd(
+                    llm_res.usage.model,
+                    llm_res.usage.input_tokens,
+                    llm_res.usage.output_tokens,
+                    llm_res.usage.cached_tokens,
+                    precision=None,
+                )
+                total_estimated_cost += req_cost
 
                 token_usage = {
                     "model": llm_res.usage.model,
@@ -508,6 +549,7 @@ async def run_live_evaluation(
                     "input_tokens": llm_res.usage.input_tokens,
                     "output_tokens": llm_res.usage.output_tokens,
                     "total_tokens": llm_res.usage.total_tokens,
+                    "estimated_cost_usd": round(req_cost, 6),
                 }
 
                 candidate: dict[str, Any] = {}
@@ -618,6 +660,7 @@ async def run_live_evaluation(
 
             except Exception as err:
                 duration_ms = round((time.perf_counter() - start_t) * 1000, 2)
+                safe_err = sanitize_error_summary(err)
                 results.append(
                     {
                         "case_id": case.case_id,
@@ -626,17 +669,29 @@ async def run_live_evaluation(
                         "is_verified_ground_truth": case.is_verified_ground_truth,
                         "passed": False,
                         "score": 0.0,
-                        "failure_reasons": [f"Live model execution error: {err}"],
+                        "failure_reasons": [f"Live model execution error: {safe_err}"],
                         "duration_ms": duration_ms,
                         "token_usage": {
                             "model": primary,
                             "is_fallback": False,
                             "total_tokens": 0,
+                            "estimated_cost_usd": 0.0,
                         },
                         "model": primary,
                         "is_fallback": False,
                     }
                 )
+
+    if run_meta is not None:
+        run_meta.update(
+            {
+                "max_requests": max_requests,
+                "max_cost_usd": max_cost_usd,
+                "requests_executed": requests_executed,
+                "estimated_cost_usd": round(total_estimated_cost, 6),
+                "stopped_reason": stopped_reason,
+            }
+        )
 
     return results
 
@@ -647,7 +702,25 @@ def main() -> int:
         "--live",
         action="store_true",
         default=False,
-        help="Enable live Gemini model calls (requires GEMINI_API_KEY)",
+        help="Request live Gemini evaluation (requires --confirm-live or ONUSFIT_ALLOW_LIVE_EVALS=true and GEMINI_API_KEY)",
+    )
+    parser.add_argument(
+        "--confirm-live",
+        action="store_true",
+        default=False,
+        help="Explicit opt-in confirming live Gemini API calls and spend",
+    )
+    parser.add_argument(
+        "--max-requests",
+        type=int,
+        default=20,
+        help="Maximum live requests allowed per run (live mode only, default: 20)",
+    )
+    parser.add_argument(
+        "--max-cost-usd",
+        type=float,
+        default=0.25,
+        help="Maximum estimated live USD spend allowed per run (live mode only, default: 0.25)",
     )
     parser.add_argument(
         "--dataset",
@@ -658,14 +731,14 @@ def main() -> int:
     parser.add_argument(
         "--output-json",
         type=str,
-        default="tests/evals/results/eval_report.json",
-        help="Path to save JSON report",
+        default=None,
+        help="Path to save JSON report (defaults separately for offline vs live runs)",
     )
     parser.add_argument(
         "--output-md",
         type=str,
-        default="tests/evals/results/eval_report.md",
-        help="Path to save Markdown report",
+        default=None,
+        help="Path to save Markdown report (defaults separately for offline vs live runs)",
     )
     parser.add_argument(
         "--trials", type=int, default=1, help="Number of trials per test case in live mode"
@@ -690,10 +763,21 @@ def main() -> int:
 
     mode = "live" if args.live else "offline"
     print(f"[OnusFit AI Evaluation] Starting evaluation in {mode.upper()} mode...")
+    live_meta: dict[str, Any] = {}
 
     if args.live:
-        print("[INFO] Live mode requested. Checking API authorization...")
-        case_results = asyncio.run(run_live_evaluation(args.dataset, args.trials))
+        print("[INFO] Live mode requested. Checking explicit opt-in & API authorization...")
+        case_results = asyncio.run(
+            run_live_evaluation(
+                args.dataset,
+                args.trials,
+                max_requests=args.max_requests,
+                max_cost_usd=args.max_cost_usd,
+                require_explicit_opt_in=True,
+                confirm_live=args.confirm_live,
+                run_meta=live_meta,
+            )
+        )
         if not case_results:
             print(
                 "[INFO] Live requests bypassed or unconfigured. Falling back to offline contract evaluation."
@@ -710,9 +794,16 @@ def main() -> int:
         mode="live" if mode == "live" else "offline",
         judge_enabled=False,
         strict_safety_gate=True,
+        max_requests=live_meta.get("max_requests") if mode == "live" else None,
+        max_cost_usd=live_meta.get("max_cost_usd") if mode == "live" else None,
+        requests_executed=int(live_meta.get("requests_executed", 0)) if mode == "live" else 0,
+        estimated_cost_usd=float(live_meta.get("estimated_cost_usd", 0.0))
+        if mode == "live"
+        else 0.0,
+        stopped_reason=live_meta.get("stopped_reason") if mode == "live" else None,
     )
     baseline_data: dict[str, Any] | None = None
-    if not args.live and not args.no_baseline and args.dataset == "all" and args.baseline:
+    if mode == "offline" and not args.no_baseline and args.dataset == "all" and args.baseline:
         baseline_path = Path(args.baseline)
         if not baseline_path.is_absolute():
             candidate_rel = _TESTS_ROOT / baseline_path
@@ -731,9 +822,18 @@ def main() -> int:
         thresholds=RegressionGateThresholds(),
     )
 
-    # Generate Reports
-    json_path = Path(args.output_json) if args.output_json else None
-    md_path = Path(args.output_md) if args.output_md else None
+    default_json = (
+        "tests/evals/results/live_eval_report.json"
+        if mode == "live"
+        else "tests/evals/results/eval_report.json"
+    )
+    default_md = (
+        "tests/evals/results/live_eval_report.md"
+        if mode == "live"
+        else "tests/evals/results/eval_report.md"
+    )
+    json_path = Path(args.output_json if args.output_json is not None else default_json)
+    md_path = Path(args.output_md if args.output_md is not None else default_md)
 
     report = generate_json_report(
         eval_mode=mode,

@@ -143,7 +143,20 @@ def generate_markdown_report(
     )
 
     if is_live:
+        run_cfg = report_dict.get("run_config") or {}
         md.append(f"| **Total Tokens Consumed** | {summary.get('total_tokens', 0)} |")
+        est_cost = run_cfg.get("estimated_cost_usd")
+        if isinstance(est_cost, int | float):
+            md.append(f"| **Estimated Live Cost (USD)** | ${float(est_cost):.6f} |")
+        max_reqs = run_cfg.get("max_requests")
+        if max_reqs is not None:
+            md.append(f"| **Request Limit** | {run_cfg.get('requests_executed', 0)}/{max_reqs} |")
+        max_cost = run_cfg.get("max_cost_usd")
+        if max_cost is not None:
+            md.append(f"| **Cost Limit (USD)** | ${float(max_cost):.4f} |")
+        stopped_reason = run_cfg.get("stopped_reason")
+        if stopped_reason:
+            md.append(f"| **Stopped Early Reason** | `{stopped_reason}` |")
 
     cat_breakdown = report_dict.get("category_breakdown") or {}
     if cat_breakdown:

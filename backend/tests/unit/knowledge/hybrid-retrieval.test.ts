@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PythonAiClient } from '../../../src/shared/ai/python-ai-client.js';
+import { defaultAiMetrics } from '../../../src/shared/ai/ai-metrics.js';
 import { KnowledgeService } from '../../../src/modules/knowledge/application/knowledge-service.js';
 import type {
   HybridChunk,
   KnowledgeRepository,
   TextChunk,
 } from '../../../src/modules/knowledge/domain/knowledge.types.js';
+import { createCapturingLogger } from '../../helpers/capture-logger.js';
 
 describe('KnowledgeService Hybrid Retrieval & Lexical Search', () => {
   let mockRepo: KnowledgeRepository;
@@ -113,6 +115,23 @@ describe('KnowledgeService Hybrid Retrieval & Lexical Search', () => {
       expect(results).toHaveLength(1);
       expect(results[0]!.documentSlug).toBe('issn-protein-intake');
       expect(results[0]!.rrfScore).toBeCloseTo(0.032, 3);
+    });
+
+    it('reports RRF without falsely claiming Cross-Encoder reranking', async () => {
+      defaultAiMetrics.reset();
+      const capture = createCapturingLogger();
+      const loggedService = new KnowledgeService(mockRepo, mockPythonAi, undefined, capture.logger);
+
+      await loggedService.searchHybrid('optimal daily protein intake');
+
+      const snap = defaultAiMetrics.getSnapshot();
+      expect(snap.rag['hybrid']?.retrievals).toBe(1);
+      expect(snap.rag['hybrid']?.rerankedCount).toBe(0);
+      const events = capture.events('ai.rag.retrieval');
+      expect(events).toHaveLength(1);
+      expect(events[0]?.['reranked']).toBe(false);
+      expect(events[0]?.['fusionMethod']).toBe('rrf');
+      defaultAiMetrics.reset();
     });
   });
 

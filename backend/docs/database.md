@@ -2,10 +2,14 @@
 
 ## Access pattern
 
-- `database/pool.ts` creates one `pg.Pool` with connection, idle, statement and idle-in-transaction timeouts.
-- `database/transaction.ts` wraps it in `Database`, the only query surface repositories receive. All values are
-  passed as parameters (`$1`, `$2`, …). The few dynamic fragments (sort columns, test database names) go through
-  `database/sql.ts` (`orderByClause` whitelists, `quoteIdentifier` validates, `escapeLike` escapes `%`/`_`).
+- `database/pool.ts` creates one `pg.Pool` with connection, idle, statement and idle-in-transaction timeouts,
+  and increments process-local `poolErrorCount` in `database/db-metrics.ts` on idle client errors.
+- `database/transaction.ts` wraps it in `Database`, the only query surface repositories receive. It records query
+  duration and slow-query warnings (`db.query.slow`, default `250 ms`) into `DatabaseMetricsRegistry` using
+  low-cardinality `(operation, target)` labels (`select:knowledge_chunks`, etc.) without logging SQL text or
+  parameters (`$1`, `$2`, …). All values are passed as parameters. The few dynamic fragments (sort columns, test
+  database names) go through `database/sql.ts` (`orderByClause` whitelists, `quoteIdentifier` validates, `escapeLike`
+  escapes `%`/`_`).
 
 ## Transactions (unit of work)
 

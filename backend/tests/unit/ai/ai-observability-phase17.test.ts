@@ -916,11 +916,14 @@ describe('Integrated Node AI observability', () => {
     const serialized = capture.text();
     expect(serialized).not.toContain('my secret knee pain query');
     expect(serialized).not.toContain('Sensitive chunk content');
-    expect(capture.events('ai.rag.retrieval').length).toBeGreaterThanOrEqual(1);
-    expect(capture.events('ai.rag.grounding').length).toBeGreaterThanOrEqual(1);
+    expect(capture.events('ai.rag.retrieval')).toHaveLength(1);
+    const retrievalEvent = capture.events('ai.rag.retrieval')[0]!;
+    expect(retrievalEvent['reranked']).toBe(false);
+    expect(retrievalEvent['fusionMethod']).toBe('rrf');
+    expect(capture.events('ai.rag.grounding')).toHaveLength(1);
     const snap = defaultAiMetrics.getSnapshot();
     expect(snap.rag['hybrid']?.retrievals).toBe(1);
-    expect(snap.rag['hybrid']?.rerankedCount).toBe(1);
+    expect(snap.rag['hybrid']?.rerankedCount).toBe(0);
   });
 });
 

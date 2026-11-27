@@ -23,6 +23,7 @@ from onusfit_ai.shared.logging.logging import (
     ai_request_id_var,
     clean_fields,
     correlation_id_var,
+    embedding_metrics_recorded_var,
     feature_var,
     llm_metrics_recorded_var,
     log_event,
@@ -213,6 +214,7 @@ class RequestObservabilityMiddleware:
             ai_request_id_var.set(ai_request_id),
             feature_var.set(feature),
             llm_metrics_recorded_var.set(False),
+            embedding_metrics_recorded_var.set(False),
         )
         trace_tokens = bind_trace_context(trace_ctx)
         started = time.perf_counter()
@@ -279,3 +281,4 @@ class RequestObservabilityMiddleware:
             ai_request_id_var.reset(tokens[1])
             feature_var.reset(tokens[2])
             llm_metrics_recorded_var.reset(tokens[3])
+            embedding_metrics_recorded_var.reset(tokens[4])

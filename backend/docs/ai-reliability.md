@@ -80,3 +80,28 @@ call, `aiRequestId` (the ledger `request_id`). Events: `ai.call.completed`, `ai.
 feature, model, durations, token counts and categories only: never messages, fitness context, images, audio, error
 text, keys, tokens or user ids. None of this changes quota, refund, cache or response behavior. Field list, search
 recipes and the privacy design: `docs/ai/learning/07-ai-observability.md`.
+
+## Observability Truthfulness & Process-Local vs Persistent Metrics (Phase 01)
+
+- **In-memory vs Persistent Boundary:** Snapshot registries (`AiMetricsRegistry` in `src/shared/ai/ai-metrics.ts` and
+  `ai-backend/src/onusfit_ai/shared/logging/metrics.py`, plus `DatabaseMetricsRegistry` in `src/database/db-metrics.ts`)
+  explicitly expose `persistence: { scope: 'process_memory', persistent: false, resetsOnRestart: true }`. Only the
+  PostgreSQL ledger (`gemini_usage_events`) persists across process restarts.
+- **Histogram Percentiles:** Both Node (`LatencyWindow` in `src/shared/metrics/latency-window.ts`) and Python
+  (`_LatencyWindow`) compute linear-interpolated `p50Ms`, `p95Ms`, and `p99Ms` over a bounded sliding window of the
+  latest `256` samples (`windowSize`), while `count`, `avgMs`, and `maxMs` reflect lifetime totals in that process.
+  Empty windows cleanly return `0` across all fields.
+- **RAG Reranking vs RRF:** `KnowledgeService.searchHybrid` fuses dense vector + lexical full-text candidates using
+  Reciprocal Rank Fusion (`fusionMethod: 'rrf'`) and reports `reranked: false` until a genuine second-stage
+  Cross-Encoder reranker is enabled.
+- **Embedding Telemetry:** Python (`embed_knowledge_texts` / `GeminiClient.embed_content`) and Node (`PythonAiClient.embed`)
+  record embedding latency, model, request counts, success/failure, and provider-reported `input_tokens` only when
+  supplied by the Gemini SDK (`tokenUsageReported`). Missing provider token counts are never fabricated.
+- **SQL Query Instrumentation:** `Database` (`src/database/transaction.ts`) wraps each query in `runMeasuredQuery`
+  (measuring query execution inside transaction queue order without changing COMMIT/ROLLBACK semantics), classifies queries
+  by low-cardinality `(operation, target)` labels (never logging raw SQL text or bind parameters), and warns via
+  `db.query.slow` when duration reaches `slowQueryThresholdMs` (default `250 ms`).
+- **Offline vs Live Benchmarking:** `ai-backend/tests/evals/runner.py` defaults to deterministic offline contract runs
+  (`eval_report.json` / `eval_report.md`, `LIVE BASELINE: NOT MEASURED`). Live Gemini runs require explicit opt-in
+  (`--live` plus `--confirm-live` or `ONUSFIT_ALLOW_LIVE_EVALS=true`), enforce `--max-requests` and `--max-cost-usd`,
+  sanitize errors, and write to separate `live_eval_report.json` / `live_eval_report.md` outputs.

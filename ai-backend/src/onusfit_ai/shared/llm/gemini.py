@@ -48,7 +48,8 @@ from onusfit_ai.shared.llm.ports import (
     ToolExecutionResult,
     sanitize_tool_error,
 )
-from onusfit_ai.shared.logging.logging import log_event
+from onusfit_ai.shared.logging.logging import embedding_metrics_recorded_var, log_event
+from onusfit_ai.shared.logging.metrics import metrics_registry
 from onusfit_ai.shared.observability.observability import category_for_gemini_kind
 from onusfit_ai.shared.utils.audio import estimate_audio_duration_seconds
 
@@ -1129,6 +1130,7 @@ class GeminiClient:
             config_kwargs["title"] = title
 
         config = types.EmbedContentConfig(**config_kwargs)
+        started = time.perf_counter()
 
         try:
             async with asyncio.timeout(max(0.5, timeout_s)):
@@ -1137,22 +1139,85 @@ class GeminiClient:
                     contents=contents,
                     config=config,
                 )
+            duration_ms = (time.perf_counter() - started) * 1000.0
             raw_embeddings = getattr(response, "embeddings", None) or []
-            return [
-                EmbeddingResult(values=list(getattr(emb, "values", []))) for emb in raw_embeddings
-            ]
+            results = _build_embedding_results(response, raw_embeddings)
+            reported_tokens = [r.input_tokens for r in results if r.input_tokens is not None]
+            total_input_tokens = sum(reported_tokens) if reported_tokens else None
+
+            if not embedding_metrics_recorded_var.get():
+                try:
+                    metrics_registry.record_embedding_call(
+                        model=model,
+                        duration_ms=duration_ms,
+                        success=True,
+                        text_count=len(contents),
+                        input_tokens=total_input_tokens,
+                    )
+                except Exception:  # noqa: BLE001 - fail-open observability
+                    pass
+            return results
         except Exception as exc:  # noqa: BLE001
+            duration_ms = (time.perf_counter() - started) * 1000.0
             classified = classify_gemini_error(exc)
+            err_category = category_for_gemini_kind(classified.kind)
+            if not embedding_metrics_recorded_var.get():
+                try:
+                    metrics_registry.record_embedding_call(
+                        model=model,
+                        duration_ms=duration_ms,
+                        success=False,
+                        text_count=len(contents),
+                        error_category=err_category,
+                        timeout=(classified.kind == "TIMEOUT"),
+                    )
+                except Exception:  # noqa: BLE001 - fail-open observability
+                    pass
             log_event(
                 logger,
                 "ai.gemini.embed_failed",
                 level=logging.WARNING,
                 message="gemini embedding attempt failed",
                 model=model,
-                errorCategory=category_for_gemini_kind(classified.kind),
+                durationMs=round(max(0.0, duration_ms), 2),
+                errorCategory=err_category,
                 geminiKind=classified.kind,
             )
             raise _to_llm_error(classified, attempts_made=1) from exc
+
+
+def _coerce_token_count(raw: Any) -> int | None:
+    if isinstance(raw, int | float) and not isinstance(raw, bool) and raw >= 0:
+        return int(raw)
+    return None
+
+
+def _build_embedding_results(response: Any, raw_embeddings: list[Any]) -> list[EmbeddingResult]:
+    """Extract embedding vectors and genuine provider token counts without fabricating estimates."""
+    per_item_counts = [
+        _coerce_token_count(getattr(getattr(emb, "statistics", None), "token_count", None))
+        for emb in raw_embeddings
+    ]
+    has_item_counts = any(count is not None for count in per_item_counts)
+
+    usage_meta = getattr(response, "usage_metadata", None)
+    meta_tokens = _coerce_token_count(getattr(usage_meta, "prompt_token_count", None))
+    if meta_tokens is None:
+        meta_tokens = _coerce_token_count(getattr(usage_meta, "total_token_count", None))
+
+    results: list[EmbeddingResult] = []
+    for idx, emb in enumerate(raw_embeddings):
+        values = list(getattr(emb, "values", []))
+        item_tokens: int | None
+        if has_item_counts:
+            item_tokens = per_item_counts[idx]
+        elif meta_tokens is not None and raw_embeddings:
+            # Attribute batch-level provider tokens to item 0 so batch sum stays exact.
+            item_tokens = meta_tokens if idx == 0 else 0
+        else:
+            item_tokens = None
+        results.append(EmbeddingResult(values=values, input_tokens=item_tokens))
+    return results
 
 
 def _extract_stream_chunk_text(chunk: Any) -> str:

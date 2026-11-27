@@ -206,3 +206,75 @@ def test_runner_cli_passes_with_baseline_gate(
     assert gate.baseline_compared is True
     assert json_path.exists()
     assert md_path.exists()
+
+
+def test_live_evaluation_requires_explicit_opt_in(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify --live without opt-in aborts even if GEMINI_API_KEY is present in environment."""
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-present-key-not-used")
+    monkeypatch.delenv("ONUSFIT_ALLOW_LIVE_EVALS", raising=False)
+    results = asyncio.run(
+        run_live_evaluation(llm=None, require_explicit_opt_in=True, confirm_live=False)
+    )
+    assert results == []
+    assert "Explicit opt-in required" in capsys.readouterr().out
+
+
+def test_live_evaluation_enforces_request_and_cost_limits_and_redacts_secrets(
+    tmp_path: Path,
+) -> None:
+    """Verify max_requests, max_cost_usd, error sanitization, and separate live reporting."""
+    mock_llm = FakeLlm(
+        parsed={
+            "text": "Good job! Keep hydrating.",
+            "followUps": ["Drink water?"],
+            "sources": ["Profile"],
+            "medicalNote": False,
+        }
+    )
+
+    meta_req: dict[str, object] = {}
+    results_req = asyncio.run(
+        run_live_evaluation(
+            dataset_key="coach_chat",
+            trials=1,
+            llm=mock_llm,
+            max_requests=2,
+            max_cost_usd=10.0,
+            run_meta=meta_req,
+        )
+    )
+    assert len(results_req) == 2
+    assert meta_req["requests_executed"] == 2
+    assert meta_req["stopped_reason"] == "max_requests"
+
+    # Error redaction test
+    fake_secret = "AIzaSyFAKEKEY12345678901234567890"
+    err_llm = FakeLlm(error=RuntimeError(f"upstream failed with key={fake_secret}"))
+    err_results = asyncio.run(
+        run_live_evaluation(
+            dataset_key="coach_chat",
+            trials=1,
+            llm=err_llm,
+            max_requests=1,
+        )
+    )
+    assert len(err_results) == 1
+    assert fake_secret not in str(err_results[0]["failure_reasons"])
+    assert err_results[0]["passed"] is False
+
+    # Cost limit stops right after request budget reaches threshold
+    meta_cost: dict[str, object] = {}
+    results_cost = asyncio.run(
+        run_live_evaluation(
+            dataset_key="coach_chat",
+            trials=1,
+            llm=mock_llm,
+            max_requests=10,
+            max_cost_usd=0.00001,
+            run_meta=meta_cost,
+        )
+    )
+    assert len(results_cost) == 1
+    assert meta_cost["stopped_reason"] == "max_cost_usd"

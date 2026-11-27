@@ -468,98 +468,106 @@ export class KnowledgeService {
 
     const startedAt = performance.now();
     const correlationId = options.correlationId ?? currentCorrelationId();
-    return withAiSpan('rag.search_hybrid', { attributes: { mode: 'hybrid' } }, async (span) => {
-      try {
-        // 1. Embed query with RETRIEVAL_QUERY task type via Python AI / Gemini
-        const embedResult = await this.pythonAi.embed({
-          userId: 'system',
-          requestId: `hybrid-${crypto.randomUUID()}`,
-          texts: [cleanQuery],
-          taskType: 'RETRIEVAL_QUERY',
-          dimensions: 768,
-          correlationId,
-        });
-
-        const queryEmbedding = embedResult.embeddings[0];
-        if (!queryEmbedding || queryEmbedding.length !== 768) {
-          throw new AppError('internal', 'INTERNAL_ERROR', 'Failed to generate query embedding vector.');
-        }
-
-        // 2. Query repository with hybrid retrieval + RRF
-        const results = await this.repository.findHybridChunks({
-          query: cleanQuery,
-          embedding: queryEmbedding,
-          limit: options.limit ?? 5,
-          minSimilarity: options.minSimilarity ?? 0.0,
-          category: options.category,
-          rrfK: options.rrfK,
-          vectorWeight: options.vectorWeight,
-          textWeight: options.textWeight,
-        });
-        const durationMs = performance.now() - startedAt;
-        const scores = results
-          .map((r) => (r.similarity > 0 ? r.similarity : r.rrfScore))
-          .filter((s) => Number.isFinite(s));
-        const topScore = scores.length > 0 ? Math.max(...scores) : undefined;
-        const avgScore =
-          scores.length > 0 ? scores.reduce((acc, s) => acc + s, 0) / scores.length : undefined;
-        span.setAttribute('returnedCount', results.length);
+    return withAiSpan(
+      'rag.search_hybrid',
+      { attributes: { mode: 'hybrid', fusionMethod: 'rrf' } },
+      async (span) => {
         try {
-          defaultAiMetrics.recordRagRetrieval({
-            mode: 'hybrid',
-            durationMs,
-            candidateCount: results.length,
-            returnedCount: results.length,
-            topScore,
-            avgScore,
-            reranked: true,
+          // 1. Embed query with RETRIEVAL_QUERY task type via Python AI / Gemini
+          const embedResult = await this.pythonAi.embed({
+            userId: 'system',
+            requestId: `hybrid-${crypto.randomUUID()}`,
+            texts: [cleanQuery],
+            taskType: 'RETRIEVAL_QUERY',
+            dimensions: 768,
+            correlationId,
           });
-          this.logger?.info(
-            ragRetrievalFields({
-              correlationId,
+
+          const queryEmbedding = embedResult.embeddings[0];
+          if (!queryEmbedding || queryEmbedding.length !== 768) {
+            throw new AppError('internal', 'INTERNAL_ERROR', 'Failed to generate query embedding vector.');
+          }
+
+          // 2. Query repository with hybrid retrieval + RRF
+          const results = await this.repository.findHybridChunks({
+            query: cleanQuery,
+            embedding: queryEmbedding,
+            limit: options.limit ?? 5,
+            minSimilarity: options.minSimilarity ?? 0.0,
+            category: options.category,
+            rrfK: options.rrfK,
+            vectorWeight: options.vectorWeight,
+            textWeight: options.textWeight,
+          });
+          const durationMs = performance.now() - startedAt;
+          const scores = results
+            .map((r) => (r.similarity > 0 ? r.similarity : r.rrfScore))
+            .filter((s) => Number.isFinite(s));
+          const topScore = scores.length > 0 ? Math.max(...scores) : undefined;
+          const avgScore =
+            scores.length > 0 ? scores.reduce((acc, s) => acc + s, 0) / scores.length : undefined;
+          span.setAttribute('returnedCount', results.length);
+          try {
+            // RRF merges candidate ranks; second-stage Cross-Encoder reranking is not active yet.
+            defaultAiMetrics.recordRagRetrieval({
               mode: 'hybrid',
               durationMs,
               candidateCount: results.length,
               returnedCount: results.length,
               topScore,
               avgScore,
-              reranked: true,
-              success: true,
-            }),
-            'RAG hybrid search completed',
-          );
-        } catch {
-          // Fail-open observability
-        }
-        return results;
-      } catch (err) {
-        const durationMs = performance.now() - startedAt;
-        span.markError('internal_error');
-        try {
-          defaultAiMetrics.recordRagRetrieval({
-            mode: 'hybrid',
-            durationMs,
-            failed: true,
-          });
-          this.logger?.warn(
-            ragRetrievalFields({
-              correlationId,
+              reranked: false,
+            });
+            this.logger?.info(
+              ragRetrievalFields({
+                correlationId,
+                mode: 'hybrid',
+                durationMs,
+                candidateCount: results.length,
+                returnedCount: results.length,
+                topScore,
+                avgScore,
+                reranked: false,
+                fusionMethod: 'rrf',
+                success: true,
+              }),
+              'RAG hybrid search completed',
+            );
+          } catch {
+            // Fail-open observability
+          }
+          return results;
+        } catch (err) {
+          const durationMs = performance.now() - startedAt;
+          span.markError('internal_error');
+          try {
+            defaultAiMetrics.recordRagRetrieval({
               mode: 'hybrid',
               durationMs,
-              candidateCount: 0,
-              returnedCount: 0,
-              reranked: true,
-              success: false,
-              errorCategory: 'internal_error',
-            }),
-            'RAG hybrid search failed',
-          );
-        } catch {
-          // Fail-open observability
+              reranked: false,
+              failed: true,
+            });
+            this.logger?.warn(
+              ragRetrievalFields({
+                correlationId,
+                mode: 'hybrid',
+                durationMs,
+                candidateCount: 0,
+                returnedCount: 0,
+                reranked: false,
+                fusionMethod: 'rrf',
+                success: false,
+                errorCategory: 'internal_error',
+              }),
+              'RAG hybrid search failed',
+            );
+          } catch {
+            // Fail-open observability
+          }
+          throw err;
         }
-        throw err;
-      }
-    });
+      },
+    );
   }
 
   /**

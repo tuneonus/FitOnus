@@ -130,6 +130,11 @@ class BenchmarkRunConfig(BaseModel):
     mode: Literal["offline", "live"] = "offline"
     judge_enabled: bool = False
     strict_safety_gate: bool = True
+    max_requests: int | None = Field(default=None, ge=1)
+    max_cost_usd: float | None = Field(default=None, ge=0.0)
+    requests_executed: int = Field(default=0, ge=0)
+    estimated_cost_usd: float = Field(default=0.0, ge=0.0)
+    stopped_reason: str | None = None
 
 
 class EvaluationMetricResult(BaseModel):

@@ -59,6 +59,7 @@ class EmbeddingResult:
     """Vector representation of text output by Gemini embedding models."""
 
     values: list[float]
+    input_tokens: int | None = None
 
 
 @dataclass(frozen=True)

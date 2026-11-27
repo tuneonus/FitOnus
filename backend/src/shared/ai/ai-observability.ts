@@ -300,6 +300,7 @@ export function ragRetrievalFields(input: {
   topScore?: number | undefined;
   avgScore?: number | undefined;
   reranked?: boolean | undefined;
+  fusionMethod?: 'rrf' | 'none' | undefined;
   grounded?: boolean | undefined;
   citationsCount?: number | undefined;
   success: boolean;
@@ -317,6 +318,7 @@ export function ragRetrievalFields(input: {
     returnedCount: Math.max(0, input.returnedCount),
     emptyResult,
     reranked: Boolean(input.reranked),
+    ...(input.fusionMethod ? { fusionMethod: input.fusionMethod } : {}),
     grounded: Boolean(input.grounded ?? input.returnedCount > 0),
     citationsCount: Math.max(0, input.citationsCount ?? 0),
     success: input.success,

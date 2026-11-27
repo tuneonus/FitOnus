@@ -96,6 +96,8 @@ def estimate_cost_usd(
     output_tokens: int,
     cached_tokens: int = 0,
     pricing_table: dict[str, tuple[float, float, float]] | None = None,
+    *,
+    precision: int | None = 6,
 ) -> float:
     table = pricing_table or DEFAULT_MODEL_PRICING_USD_PER_M
     in_rate, out_rate, cached_rate = table.get(model, _DEFAULT_PRICING)
@@ -105,7 +107,7 @@ def estimate_cost_usd(
         + (max(0, output_tokens) * out_rate)
         + (max(0, cached_tokens) * cached_rate)
     ) / 1_000_000.0
-    return round(cost, 6)
+    return round(cost, precision) if precision is not None else cost
 
 
 def _percentile(sorted_values: list[float], pct: float) -> float:
@@ -113,7 +115,8 @@ def _percentile(sorted_values: list[float], pct: float) -> float:
         return 0.0
     if len(sorted_values) == 1:
         return round(sorted_values[0], 3)
-    pos = (pct / 100.0) * (len(sorted_values) - 1)
+    clamped_pct = min(100.0, max(0.0, pct))
+    pos = (clamped_pct / 100.0) * (len(sorted_values) - 1)
     lower = math.floor(pos)
     upper = math.ceil(pos)
     if lower == upper:
@@ -143,6 +146,7 @@ class _LatencyWindow:
         avg = round(self.total_sum / self.total_count, 3) if self.total_count > 0 else 0.0
         return {
             "count": self.total_count,
+            "windowSize": len(ordered),
             "avgMs": avg,
             "p50Ms": _percentile(ordered, 50.0),
             "p95Ms": _percentile(ordered, 95.0),
@@ -210,6 +214,18 @@ class _MultimodalModalitySeries:
 
 
 @dataclass
+class _EmbeddingSeries:
+    requests: int = 0
+    successes: int = 0
+    failures: int = 0
+    timeouts: int = 0
+    texts_embedded: int = 0
+    input_tokens: int = 0
+    token_usage_reported_requests: int = 0
+    latency: _LatencyWindow = field(default_factory=_LatencyWindow)
+
+
+@dataclass
 class _StreamingSeries:
     total_streams: int = 0
     completed_streams: int = 0
@@ -250,6 +266,8 @@ class AiMetricsRegistry:
         self._multimodal_validation_reasons: dict[str, int] = {}
         self._http_requests: dict[str, int] = {}
         self._streaming = _StreamingSeries()
+        self._embedding_latency = _LatencyWindow()
+        self._embeddings_by_model: dict[str, _EmbeddingSeries] = {}
 
     def reset(self) -> None:
         with self._lock:
@@ -295,6 +313,41 @@ class AiMetricsRegistry:
             if math.isfinite(duration_ms) and duration_ms >= 0:
                 s.duration.add(duration_ms)
 
+    def record_embedding_call(
+        self,
+        *,
+        model: str,
+        duration_ms: float,
+        success: bool,
+        text_count: int = 0,
+        input_tokens: int | None = None,
+        error_category: str | None = None,
+        timeout: bool = False,
+    ) -> None:
+        """Record embedding generation latency, outcome, and provider-reported input tokens."""
+        model_key = _bound_dynamic_key(self._embeddings_by_model, model, self._max_series)
+        cat = _bound_closed(error_category, ALLOWED_ERROR_CATEGORIES) if error_category else None
+        is_timeout = timeout or cat in ("gemini_timeout", "python_timeout")
+
+        with self._lock:
+            series = self._embeddings_by_model.setdefault(model_key, _EmbeddingSeries())
+            series.requests += 1
+            if success:
+                series.successes += 1
+            else:
+                series.failures += 1
+            if is_timeout:
+                series.timeouts += 1
+            series.texts_embedded += max(0, text_count)
+            if input_tokens is not None and not isinstance(input_tokens, bool):
+                series.input_tokens += max(0, int(input_tokens))
+                series.token_usage_reported_requests += 1
+            series.latency.add(duration_ms)
+            self._embedding_latency.add(duration_ms)
+
+            if cat is not None:
+                self._errors_by_category[cat] = self._errors_by_category.get(cat, 0) + 1
+
     def record_llm_call(
         self,
         *,
@@ -316,7 +369,12 @@ class AiMetricsRegistry:
         feat = _bound_closed(feature, ALLOWED_FEATURES)
         retries = retry_count if retry_count is not None else max(0, attempts - 1)
         cost = estimate_cost_usd(
-            model, input_tokens, output_tokens, cached_tokens, self._pricing_table
+            model,
+            input_tokens,
+            output_tokens,
+            cached_tokens,
+            self._pricing_table,
+            precision=None,
         )
         cat = _bound_closed(error_category, ALLOWED_ERROR_CATEGORIES) if error_category else None
 
@@ -341,7 +399,7 @@ class AiMetricsRegistry:
                 series.cached_tokens += max(0, cached_tokens)
                 series.thinking_tokens += max(0, thinking_tokens)
                 series.total_tokens += max(0, total_tokens)
-                series.estimated_cost_usd = round(series.estimated_cost_usd + cost, 6)
+                series.estimated_cost_usd += cost
                 series.latency.add(duration_ms)
 
             if cat is not None:
@@ -528,7 +586,7 @@ class AiMetricsRegistry:
                     "cachedTokens": s.cached_tokens,
                     "thinkingTokens": s.thinking_tokens,
                     "totalTokens": s.total_tokens,
-                    "estimatedCostUsd": s.estimated_cost_usd,
+                    "estimatedCostUsd": round(s.estimated_cost_usd, 6),
                     "latency": s.latency.summary(),
                 }
 
@@ -608,7 +666,50 @@ class AiMetricsRegistry:
                 "validationFailuresByReason": dict(self._multimodal_validation_reasons),
             }
 
+            emb_total = sum(s.requests for s in self._embeddings_by_model.values())
+            emb_success = sum(s.successes for s in self._embeddings_by_model.values())
+            emb_fail = sum(s.failures for s in self._embeddings_by_model.values())
+            emb_timeouts = sum(s.timeouts for s in self._embeddings_by_model.values())
+            emb_texts = sum(s.texts_embedded for s in self._embeddings_by_model.values())
+            emb_tokens = sum(s.input_tokens for s in self._embeddings_by_model.values())
+            emb_reported = sum(
+                s.token_usage_reported_requests for s in self._embeddings_by_model.values()
+            )
+            embeddings_summary = {
+                "totalRequests": emb_total,
+                "successCount": emb_success,
+                "failureCount": emb_fail,
+                "timeoutCount": emb_timeouts,
+                "successRate": round(emb_success / emb_total, 4) if emb_total else 0.0,
+                "failureRate": round(emb_fail / emb_total, 4) if emb_total else 0.0,
+                "textsEmbedded": emb_texts,
+                "inputTokens": emb_tokens,
+                "tokenUsageReportedRequests": emb_reported,
+                "latency": self._embedding_latency.summary(),
+                "byModel": {
+                    model: {
+                        "requests": s.requests,
+                        "successes": s.successes,
+                        "failures": s.failures,
+                        "timeouts": s.timeouts,
+                        "failureRate": round(s.failures / s.requests, 4) if s.requests else 0.0,
+                        "textsEmbedded": s.texts_embedded,
+                        "inputTokens": s.input_tokens,
+                        "tokenUsageReportedRequests": s.token_usage_reported_requests,
+                        "latency": s.latency.summary(),
+                    }
+                    for model, s in self._embeddings_by_model.items()
+                },
+            }
+
             return {
+                "persistence": {
+                    "scope": "process_memory",
+                    "persistent": False,
+                    "resetsOnRestart": True,
+                    "latencyWindowSamples": MAX_LATENCY_SAMPLES,
+                    "persistentLedgers": ["postgresql:gemini_usage_events"],
+                },
                 "ai": {
                     "totalRequests": total_reqs,
                     "successCount": total_success,
@@ -626,6 +727,7 @@ class AiMetricsRegistry:
                     "byModel": {k: _ser_feature(v) for k, v in self._models.items()},
                     "errorsByCategory": dict(self._errors_by_category),
                 },
+                "embeddings": embeddings_summary,
                 "rag": rag_summary,
                 "agent": agent_summary,
                 "multimodal": multimodal_summary,

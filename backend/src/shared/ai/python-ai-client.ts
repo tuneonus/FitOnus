@@ -321,17 +321,12 @@ export class PythonAiClient {
             });
           }
           try {
-            defaultAiMetrics.recordLlmCall({
-              feature: 'knowledge_embed',
+            defaultAiMetrics.recordEmbeddingCall({
               model: parsed.data.usage.model,
               durationMs: Math.round(performance.now() - startedAt),
               success: true,
-              inputTokens: parsed.data.usage.inputTokens,
-              outputTokens: parsed.data.usage.outputTokens,
-              cachedTokens: parsed.data.usage.cachedTokens,
-              thinkingTokens: parsed.data.usage.thinkingTokens,
-              totalTokens: parsed.data.usage.totalTokens,
-              isFallback: parsed.data.usage.isFallback,
+              textCount: params.texts.length,
+              inputTokens: parsed.data.usage.inputTokens > 0 ? parsed.data.usage.inputTokens : undefined,
             });
           } catch {
             // Fail-open observability
@@ -341,17 +336,14 @@ export class PythonAiClient {
           const cat = error instanceof PythonAiError ? error.kind : 'internal_error';
           span.markError(cat);
           try {
-            defaultAiMetrics.recordLlmCall({
-              feature: 'knowledge_embed',
+            defaultAiMetrics.recordEmbeddingCall({
               durationMs: Math.round(performance.now() - startedAt),
               success: false,
+              textCount: params.texts.length,
               errorCategory:
                 error instanceof PythonAiError && error.kind === 'timeout'
                   ? 'python_timeout'
                   : 'python_unavailable',
-              timeout:
-                error instanceof PythonAiError &&
-                (error.kind === 'timeout' || error.kind === 'provider_timeout'),
             });
           } catch {
             // Fail-open observability

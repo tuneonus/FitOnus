@@ -1,6 +1,7 @@
+import { LatencyWindow, MAX_LATENCY_SAMPLES, type LatencySummary } from '../metrics/latency-window.js';
 import { AI_ERROR_CATEGORIES } from './ai-observability.js';
 
-export const MAX_LATENCY_SAMPLES = 256;
+export { MAX_LATENCY_SAMPLES, type LatencySummary };
 export const MAX_SERIES_PER_GROUP = 64;
 export const OVERFLOW_LABEL = '_other';
 
@@ -51,58 +52,6 @@ function boundDynamicKey<T>(map: Map<string, T>, rawKey: string | undefined, max
     return clean;
   }
   return OVERFLOW_LABEL;
-}
-
-export interface LatencySummary {
-  readonly count: number;
-  readonly avgMs: number;
-  readonly p50Ms: number;
-  readonly p95Ms: number;
-  readonly p99Ms: number;
-  readonly maxMs: number;
-}
-
-class LatencyWindow {
-  private readonly samples: number[] = [];
-  private writeIndex = 0;
-  private totalCount = 0;
-  private totalSum = 0;
-  private maxVal = 0;
-
-  add(valueMs: number): void {
-    const safeVal = Number.isFinite(valueMs) ? Math.max(0, valueMs) : 0;
-    if (this.samples.length < MAX_LATENCY_SAMPLES) {
-      this.samples.push(safeVal);
-    } else {
-      this.samples[this.writeIndex] = safeVal;
-      this.writeIndex = (this.writeIndex + 1) % MAX_LATENCY_SAMPLES;
-    }
-    this.totalCount += 1;
-    this.totalSum += safeVal;
-    if (safeVal > this.maxVal) this.maxVal = safeVal;
-  }
-
-  summary(): LatencySummary {
-    const sorted = [...this.samples].sort((a, b) => a - b);
-    const pct = (p: number): number => {
-      if (sorted.length === 0) return 0;
-      if (sorted.length === 1) return Math.round(sorted[0]! * 1000) / 1000;
-      const pos = (p / 100) * (sorted.length - 1);
-      const lo = Math.floor(pos);
-      const hi = Math.ceil(pos);
-      if (lo === hi) return Math.round(sorted[lo]! * 1000) / 1000;
-      const val = sorted[lo]! * (1 - (pos - lo)) + sorted[hi]! * (pos - lo);
-      return Math.round(val * 1000) / 1000;
-    };
-    return {
-      count: this.totalCount,
-      avgMs: this.totalCount > 0 ? Math.round((this.totalSum / this.totalCount) * 1000) / 1000 : 0,
-      p50Ms: pct(50),
-      p95Ms: pct(95),
-      p99Ms: pct(99),
-      maxMs: Math.round(this.maxVal * 1000) / 1000,
-    };
-  }
 }
 
 interface FeatureSeries {
@@ -230,6 +179,30 @@ export interface MultimodalMetricsSnapshot {
   readonly validationLatency: LatencySummary;
 }
 
+export interface EmbeddingModelSnapshot {
+  readonly requests: number;
+  readonly successes: number;
+  readonly failures: number;
+  readonly failureRate: number;
+  readonly textsEmbedded: number;
+  readonly inputTokens: number;
+  readonly tokenUsageReportedRequests: number;
+  readonly latency: LatencySummary;
+}
+
+export interface EmbeddingsMetricsSnapshot {
+  readonly totalRequests: number;
+  readonly successCount: number;
+  readonly failureCount: number;
+  readonly successRate: number;
+  readonly failureRate: number;
+  readonly textsEmbedded: number;
+  readonly inputTokens: number;
+  readonly tokenUsageReportedRequests: number;
+  readonly latency: LatencySummary;
+  readonly byModel: Record<string, EmbeddingModelSnapshot>;
+}
+
 export interface StreamingMetricsSummary {
   readonly totalStreams: number;
   readonly completedStreams: number;
@@ -242,7 +215,16 @@ export interface StreamingMetricsSummary {
   readonly duration: LatencySummary;
 }
 
+export interface MetricsPersistenceDescriptor {
+  readonly scope: 'process_memory';
+  readonly persistent: false;
+  readonly resetsOnRestart: true;
+  readonly latencyWindowSamples: number;
+  readonly persistentLedgers: readonly string[];
+}
+
 export interface AiMetricsSnapshot {
+  readonly persistence: MetricsPersistenceDescriptor;
   readonly ai: {
     readonly totalRequests: number;
     readonly successCount: number;
@@ -260,6 +242,7 @@ export interface AiMetricsSnapshot {
     readonly byModel: Record<string, FeatureMetricsSnapshot>;
     readonly errorsByCategory: Record<string, number>;
   };
+  readonly embeddings: EmbeddingsMetricsSnapshot;
   readonly rag: Record<string, RagMetricsSnapshot>;
   readonly agent: {
     readonly byEngine: Record<string, AgentMetricsSnapshot>;
@@ -278,14 +261,26 @@ export interface AiMetricsSnapshot {
   };
 }
 
+interface EmbeddingModelSeries {
+  requests: number;
+  successes: number;
+  failures: number;
+  textsEmbedded: number;
+  inputTokens: number;
+  tokenUsageReportedRequests: number;
+  latency: LatencyWindow;
+}
+
 /**
- * Bounded-cardinality in-memory metrics collector for AI, RAG, Agent, and Multimodal pipelines.
+ * Bounded-cardinality in-memory metrics collector for AI, Embedding, RAG, Agent, and Multimodal pipelines.
  */
 export class AiMetricsRegistry {
   private readonly maxSeries: number;
   private features = new Map<string, FeatureSeries>();
   private models = new Map<string, FeatureSeries>();
   private errorsByCategory = new Map<string, number>();
+  private embeddingLatency = new LatencyWindow();
+  private embeddingModels = new Map<string, EmbeddingModelSeries>();
   private ragModes = new Map<string, RagSeries>();
   private agentEngines = new Map<string, AgentSeries>();
   private agentRouting = new Map<string, number>();
@@ -312,6 +307,8 @@ export class AiMetricsRegistry {
     this.features.clear();
     this.models.clear();
     this.errorsByCategory.clear();
+    this.embeddingLatency = new LatencyWindow();
+    this.embeddingModels.clear();
     this.ragModes.clear();
     this.agentEngines.clear();
     this.agentRouting.clear();
@@ -329,6 +326,47 @@ export class AiMetricsRegistry {
       ttft: new LatencyWindow(),
       duration: new LatencyWindow(),
     };
+  }
+
+  recordEmbeddingCall(input: {
+    model?: string | undefined;
+    durationMs: number;
+    success: boolean;
+    textCount?: number | undefined;
+    inputTokens?: number | undefined;
+    errorCategory?: string | null | undefined;
+  }): void {
+    const safeDuration = Number.isFinite(input.durationMs) ? Math.max(0, input.durationMs) : 0;
+    const modelKey = boundDynamicKey(this.embeddingModels, input.model, this.maxSeries);
+    let series = this.embeddingModels.get(modelKey);
+    if (!series) {
+      series = {
+        requests: 0,
+        successes: 0,
+        failures: 0,
+        textsEmbedded: 0,
+        inputTokens: 0,
+        tokenUsageReportedRequests: 0,
+        latency: new LatencyWindow(),
+      };
+      this.embeddingModels.set(modelKey, series);
+    }
+
+    series.requests += 1;
+    if (input.success) series.successes += 1;
+    else series.failures += 1;
+    series.textsEmbedded += Math.max(0, input.textCount ?? 0);
+    if (input.inputTokens !== undefined && Number.isFinite(input.inputTokens)) {
+      series.inputTokens += Math.max(0, Math.trunc(input.inputTokens));
+      series.tokenUsageReportedRequests += 1;
+    }
+    series.latency.add(safeDuration);
+    this.embeddingLatency.add(safeDuration);
+
+    if (input.errorCategory) {
+      const cat = boundClosed(input.errorCategory, ALLOWED_ERROR_CATEGORIES);
+      this.errorsByCategory.set(cat, (this.errorsByCategory.get(cat) ?? 0) + 1);
+    }
   }
 
   recordLlmCall(input: {
@@ -381,7 +419,7 @@ export class AiMetricsRegistry {
       s.cachedTokens += Math.max(0, input.cachedTokens ?? 0);
       s.thinkingTokens += Math.max(0, input.thinkingTokens ?? 0);
       s.totalTokens += Math.max(0, input.totalTokens ?? 0);
-      s.estimatedCostUsd = Math.round((s.estimatedCostUsd + Math.max(0, cost)) * 1_000_000) / 1_000_000;
+      s.estimatedCostUsd += Math.max(0, Number.isFinite(cost) ? cost : 0);
       s.latency.add(input.durationMs);
     }
 
@@ -396,14 +434,12 @@ export class AiMetricsRegistry {
     const featKey = boundClosed(feature, ALLOWED_FEATURES);
     const featSeries = this.features.get(featKey);
     if (featSeries) {
-      featSeries.estimatedCostUsd =
-        Math.round((featSeries.estimatedCostUsd + costUsd) * 1_000_000) / 1_000_000;
+      featSeries.estimatedCostUsd += costUsd;
     }
     const modelKey = boundDynamicKey(this.models, model, this.maxSeries);
     const modelSeries = this.models.get(modelKey);
     if (modelSeries) {
-      modelSeries.estimatedCostUsd =
-        Math.round((modelSeries.estimatedCostUsd + costUsd) * 1_000_000) / 1_000_000;
+      modelSeries.estimatedCostUsd += costUsd;
     }
   }
 
@@ -596,7 +632,7 @@ export class AiMetricsRegistry {
       cachedTokens: s.cachedTokens,
       thinkingTokens: s.thinkingTokens,
       totalTokens: s.totalTokens,
-      estimatedCostUsd: s.estimatedCostUsd,
+      estimatedCostUsd: Math.round(s.estimatedCostUsd * 1_000_000) / 1_000_000,
       latency: s.latency.summary(),
     });
 
@@ -665,7 +701,40 @@ export class AiMetricsRegistry {
       };
     }
 
+    let embedTotal = 0;
+    let embedSuccess = 0;
+    let embedFailure = 0;
+    let embedTexts = 0;
+    let embedTokens = 0;
+    let embedReported = 0;
+    const embedByModel: Record<string, EmbeddingModelSnapshot> = {};
+    for (const [k, s] of this.embeddingModels.entries()) {
+      embedTotal += s.requests;
+      embedSuccess += s.successes;
+      embedFailure += s.failures;
+      embedTexts += s.textsEmbedded;
+      embedTokens += s.inputTokens;
+      embedReported += s.tokenUsageReportedRequests;
+      embedByModel[k] = {
+        requests: s.requests,
+        successes: s.successes,
+        failures: s.failures,
+        failureRate: s.requests > 0 ? Math.round((s.failures / s.requests) * 10_000) / 10_000 : 0,
+        textsEmbedded: s.textsEmbedded,
+        inputTokens: s.inputTokens,
+        tokenUsageReportedRequests: s.tokenUsageReportedRequests,
+        latency: s.latency.summary(),
+      };
+    }
+
     return {
+      persistence: {
+        scope: 'process_memory',
+        persistent: false,
+        resetsOnRestart: true,
+        latencyWindowSamples: MAX_LATENCY_SAMPLES,
+        persistentLedgers: ['postgresql:gemini_usage_events'],
+      },
       ai: {
         totalRequests,
         successCount,
@@ -682,6 +751,18 @@ export class AiMetricsRegistry {
         byFeature,
         byModel,
         errorsByCategory: Object.fromEntries(this.errorsByCategory.entries()),
+      },
+      embeddings: {
+        totalRequests: embedTotal,
+        successCount: embedSuccess,
+        failureCount: embedFailure,
+        successRate: embedTotal > 0 ? Math.round((embedSuccess / embedTotal) * 10_000) / 10_000 : 0,
+        failureRate: embedTotal > 0 ? Math.round((embedFailure / embedTotal) * 10_000) / 10_000 : 0,
+        textsEmbedded: embedTexts,
+        inputTokens: embedTokens,
+        tokenUsageReportedRequests: embedReported,
+        latency: this.embeddingLatency.summary(),
+        byModel: embedByModel,
       },
       rag,
       agent: {
