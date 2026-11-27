@@ -23,16 +23,8 @@ import type {
   UserContextRepository,
 } from '../ports.js';
 import { CoachContextAssembler } from '../services/context-assembler.js';
-import type { CoachChatStreamService } from '../stream-ports.js';
-
-const REPLAY_TTL_MS = 5 * 60 * 1000;
-const MAX_REPLAY_ENTRIES = 256;
-
-interface CompletedReplayEntry {
-  readonly digest: string;
-  readonly expiresAt: number;
-  readonly events: readonly CoachStreamEvent[];
-}
+import { InMemoryStreamDedupStore } from '../services/in-memory-stream-dedup-store.js';
+import type { CoachChatStreamService, CoachStreamDedupStore } from '../stream-ports.js';
 
 export interface StreamCoachChatInput {
   readonly userId: string;
@@ -65,6 +57,11 @@ export interface StreamCoachChatDeps {
   readonly jobQueue?: MemoryExtractionJobQueue | undefined;
   readonly onJobEnqueued?: (() => void) | undefined;
   readonly metrics?: NodeStreamMetricsCollector | undefined;
+  /**
+   * In-flight dedup and replay of completed streams. Defaults to this process's memory; the composition root passes
+   * the Redis-backed store when Redis is configured so retries are recognised on every instance.
+   */
+  readonly dedupStore?: CoachStreamDedupStore | undefined;
 }
 
 function requestDigest(userId: string, message: string, conversationId?: string): string {
@@ -75,10 +72,10 @@ function requestDigest(userId: string, message: string, conversationId?: string)
 
 export class StreamCoachChatUseCase {
   private readonly contextAssembler: CoachContextAssembler;
-  private readonly inFlightKeys = new Set<string>();
-  private readonly completedReplays = new Map<string, CompletedReplayEntry>();
+  private readonly dedupStore: CoachStreamDedupStore;
 
   constructor(private readonly deps: StreamCoachChatDeps) {
+    this.dedupStore = deps.dedupStore ?? new InMemoryStreamDedupStore();
     this.contextAssembler = new CoachContextAssembler({
       userContextRepo: deps.userContextRepo,
       ...(deps.conversationRepo ? { conversationRepo: deps.conversationRepo } : {}),
@@ -99,70 +96,50 @@ export class StreamCoachChatUseCase {
     }
 
     const userId = input.userId.trim();
-    const idemKey = input.idempotencyKey?.trim();
-    const clientMsgId = input.clientMessageId?.trim();
-    const dedupKey = idemKey
-      ? `${userId}:idem:${idemKey}`
-      : clientMsgId
-        ? `${userId}:cid:${clientMsgId}`
-        : null;
     const digest = requestDigest(userId, trimmedMessage, input.conversationId?.trim());
 
-    this.pruneExpiredReplays();
-    if (idemKey) {
-      const replay = this.completedReplays.get(`${userId}:idem:${idemKey}`);
-      if (replay) {
-        if (replay.digest !== digest) {
-          throw conflict(
-            'IDEMPOTENCY_KEY_REUSED',
-            'Idempotency key cannot be reused with a different request payload.',
-          );
-        }
-        callbacks.onStreamReady?.();
-        for (const event of replay.events) {
-          if (input.signal?.aborted) break;
-          await callbacks.onEvent(event);
-        }
-        return;
+    const begun = await this.dedupStore.begin({
+      userId,
+      idempotencyKey: input.idempotencyKey?.trim(),
+      clientMessageId: input.clientMessageId?.trim(),
+      digest,
+    });
+    if (begun.kind === 'key_reused') {
+      throw conflict(
+        'IDEMPOTENCY_KEY_REUSED',
+        'Idempotency key cannot be reused with a different request payload.',
+      );
+    }
+    if (begun.kind === 'in_progress') {
+      throw conflict('IDEMPOTENCY_REQUEST_IN_PROGRESS', 'A matching coaching stream is already in progress.');
+    }
+    if (begun.kind === 'replay') {
+      callbacks.onStreamReady?.();
+      for (const event of begun.events) {
+        if (input.signal?.aborted) break;
+        await callbacks.onEvent(event);
       }
+      return;
     }
 
-    if (dedupKey) {
-      if (this.inFlightKeys.has(dedupKey)) {
-        throw conflict(
-          'IDEMPOTENCY_REQUEST_IN_PROGRESS',
-          'A matching coaching stream is already in progress.',
-        );
-      }
-      this.inFlightKeys.add(dedupKey);
-    }
-
+    let completedEvents: readonly CoachStreamEvent[] | null = null;
     try {
-      await this.deps.aiUsageGate.run({ userId, action: 'coach_chat' }, () =>
-        this.streamInsideGate(
-          userId,
-          trimmedMessage,
-          input,
-          callbacks,
-          idemKey ? `${userId}:idem:${idemKey}` : null,
-          digest,
-        ),
+      completedEvents = await this.deps.aiUsageGate.run({ userId, action: 'coach_chat' }, () =>
+        this.streamInsideGate(userId, trimmedMessage, input, callbacks),
       );
     } finally {
-      if (dedupKey) {
-        this.inFlightKeys.delete(dedupKey);
-      }
+      // Frees the slot on every path (quota refusal, provider error, abort); keeps a replay only after a full reply.
+      await this.dedupStore.finish(begun.lease, completedEvents);
     }
   }
 
+  /** Streams one reply. Returns the events to keep for replay when it completed normally, else null. */
   private async streamInsideGate(
     userId: string,
     trimmedMessage: string,
     input: StreamCoachChatInput,
     callbacks: StreamCoachChatCallbacks,
-    replayCacheKey: string | null,
-    digest: string,
-  ): Promise<void> {
+  ): Promise<readonly CoachStreamEvent[] | null> {
     const requestId = `stream-${randomUUID()}`;
     let conversationId = input.conversationId?.trim();
     if (this.deps.conversationRepo) {
@@ -345,20 +322,14 @@ export class StreamCoachChatUseCase {
         tracker.finish('completed');
       }
 
-      if (replayCacheKey && completedResponse && !input.signal?.aborted) {
-        this.saveReplay(replayCacheKey, {
-          digest,
-          expiresAt: Date.now() + REPLAY_TTL_MS,
-          events: replayEvents,
-        });
-      }
+      return completedResponse && !input.signal?.aborted ? replayEvents : null;
     } catch (err) {
       if (input.signal?.aborted) {
         tracker.finish('cancelled', 'STREAM_CANCELLED');
         if (!streamStarted) {
           throw new AppError('unavailable', 'SERVICE_UNAVAILABLE', 'Generation stopped.');
         }
-        return;
+        return null;
       }
       if (!streamStarted) {
         const errorCode =
@@ -401,6 +372,7 @@ export class StreamCoachChatUseCase {
         retryable: safeErr.retryable,
         timestamp: new Date().toISOString(),
       });
+      return null;
     }
   }
 
@@ -430,24 +402,5 @@ export class StreamCoachChatUseCase {
     const fallbackId = `msg-${randomUUID()}`;
     await store(fallbackId);
     return fallbackId;
-  }
-
-  private pruneExpiredReplays(): void {
-    const now = Date.now();
-    for (const [key, entry] of this.completedReplays) {
-      if (entry.expiresAt <= now) {
-        this.completedReplays.delete(key);
-      }
-    }
-  }
-
-  private saveReplay(key: string, entry: CompletedReplayEntry): void {
-    this.completedReplays.set(key, entry);
-    if (this.completedReplays.size > MAX_REPLAY_ENTRIES) {
-      const oldestKey = this.completedReplays.keys().next().value;
-      if (oldestKey) {
-        this.completedReplays.delete(oldestKey);
-      }
-    }
   }
 }

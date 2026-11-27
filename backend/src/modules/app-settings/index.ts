@@ -13,7 +13,7 @@ import { TestGeminiConnectionUseCase } from './application/use-cases/test-gemini
 import { RollbackGeminiKeyUseCase } from './application/use-cases/rollback-gemini-key.js';
 import { GetGeminiUsageAnalyticsUseCases } from './application/use-cases/get-gemini-usage.js';
 import { GeminiRuntimeService } from './application/services/gemini-runtime-service.js';
-import { createAiRateLimiter } from '../../shared/ai/ai-rate-limit.js';
+import { createAiRateLimiter, type AiRateLimitStore } from '../../shared/ai/ai-rate-limit.js';
 import { AiUsageGateService } from './application/services/ai-usage-gate.js';
 import { PgAppSettingsRepository } from './infrastructure/pg-app-settings-repository.js';
 import {
@@ -69,6 +69,8 @@ export interface CreateAppSettingsModuleOptions {
   encryptionKey: string;
   fallbackApiKey?: string;
   fallbackModel?: string;
+  /** Shared AI burst counters (Redis) when configured; the in-process store otherwise. */
+  aiRateLimitStore?: AiRateLimitStore;
 }
 
 export function createAppSettingsModule(options: CreateAppSettingsModuleOptions): AppSettingsModule {
@@ -81,8 +83,12 @@ export function createAppSettingsModule(options: CreateAppSettingsModuleOptions)
   });
   const getPublicAppConfig = new GetPublicAppConfigUseCase(repository);
   const checkAndRecordAiQuota = new CheckAndRecordAiQuotaUseCase(repository);
-  // Per-user burst limiter (in-memory; see shared/ai/ai-rate-limit.ts for the multi-instance limitation).
-  const aiUsageGate = new AiUsageGateService(checkAndRecordAiQuota, createAiRateLimiter());
+  // Per-user burst limiter: Redis-backed (exact across instances) when configured, otherwise in-memory (see
+  // shared/ai/ai-rate-limit.ts for the multi-instance limitation of the in-memory store).
+  const aiUsageGate = new AiUsageGateService(
+    checkAndRecordAiQuota,
+    createAiRateLimiter(options.aiRateLimitStore ? { store: options.aiRateLimitStore } : {}),
+  );
 
   const getGeminiConfig = new GetGeminiConfigUseCase({
     repo: repository,

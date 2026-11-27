@@ -120,6 +120,7 @@ The architecture proposal and roadmap describe planned work. They do not indicat
 - [new-module-guide.md](../../backend/docs/new-module-guide.md)
 - [private-media.md](../../backend/docs/private-media.md): private member pictures (profile picture, progress photos): the separate private bucket and its credentials, signed-URL reads, ownership rules, the deletion queue and worker, the 50-photo limit, and how to test without real storage
 - [notifications.md](../../backend/docs/notifications.md)
+- [redis.md](../../backend/docs/redis.md): optional Redis for multiple API instances (shared rate limits, AI burst limit, coach-stream dedup and encrypted replay, tool-token replay), the fail-open/fail-closed policy per endpoint, key namespaces and TTLs, metrics, Render Key Value deployment, and real-server tests
 
 ## Mobile
 

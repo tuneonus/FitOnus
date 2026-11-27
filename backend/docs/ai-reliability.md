@@ -45,16 +45,18 @@ Rejections are HTTP 429, code `RATE_LIMITED`, message `Too many requests. Try ag
 text as the global limiters) plus `details.retryAfterSeconds`. A rejected request reserves no quota, creates
 no conversation or message and calls no provider. Cached insight reads call no provider and are not counted.
 
-### Limitation: in-memory counters and multiple instances
+### Multiple instances: Redis-backed counters
 
-Counters live in the memory of one API process. With N instances (for example Render scaled out) each keeps
-its own counters, so a user's effective burst budget is up to N x the limit, and counters reset when an
-instance restarts or redeploys. The **daily AI quota is not affected**: it is an atomic PostgreSQL counter,
-exact across instances, and remains the hard cap on spend. The burst limit is abuse protection, not billing.
+Without `REDIS_URL`, counters live in the memory of one API process. With N instances (for example Render scaled
+out) each keeps its own counters, so a user's effective burst budget is up to N x the limit, and counters reset
+when an instance restarts or redeploys.
 
-To make it exact across instances without code changes elsewhere, implement `AiRateLimitStore` on a shared
-store (Redis: `INCR key`, `PEXPIRE key windowMs` on the first hit) and pass it to `createAiRateLimiter`.
-No Redis is required today.
+With `REDIS_URL` set, the composition root passes `RedisAiRateLimitStore` (`shared/ai/redis-ai-rate-limit-store.ts`)
+to `createAiRateLimiter`: one atomic counter per user and action, shared by every instance. If Redis cannot answer,
+the store falls back to this instance's counters (fail-open) and records the fallback. See [redis.md](redis.md).
+
+Either way, the **daily AI quota is not affected**: it is an atomic PostgreSQL counter, exact across instances,
+and remains the hard cap on spend. The burst limit is abuse protection, not billing.
 
 Limits are code defaults. Making them environment-configurable needs `config/env.ts` and `container.ts`.
 

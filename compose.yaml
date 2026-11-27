@@ -12,6 +12,8 @@
 #        docker compose --profile app up --build
 #   4. Python AI backend container only (when running Node on host):
 #        docker compose --profile ai up --build
+#   5. Optional Redis-compatible shared state (multi-instance rate limits, locks; see backend/docs/redis.md):
+#        docker compose --profile redis up -d
 name: fitonus
 
 services:
@@ -32,6 +34,47 @@ services:
     cpus: '1.0'
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Optional shared state for multi-instance testing (rate limits, locks, stream idempotency); see
+  # backend/docs/redis.md. Valkey 8 is Redis-compatible (Render Key Value runs Valkey). Opt-in profile, so the other
+  # profiles never need it:
+  #   root .env: REDIS_PASSWORD=<openssl rand -hex 24>
+  #   docker compose --profile redis up -d
+  #   host-run Node:      REDIS_URL=redis://default:<password>@127.0.0.1:6379
+  #   with --profile app: REDIS_URL=redis://default:<password>@redis:6379 (in backend/.env)
+  # Password required, localhost-only port, nothing written to disk, and `noeviction`: these keys are counters, locks
+  # and replay records, never a cache, so they must not be silently evicted.
+  redis:
+    profiles: [redis]
+    image: valkey/valkey:8.1-alpine
+    restart: unless-stopped
+    init: true
+    user: valkey
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        [ -n "$$REDIS_PASSWORD" ] || { echo 'Set REDIS_PASSWORD in the root .env' >&2; exit 1; };
+        exec valkey-server --requirepass "$$REDIS_PASSWORD" --protected-mode yes
+        --maxmemory 64mb --maxmemory-policy noeviction --save '' --appendonly no
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+    read_only: true
+    tmpfs:
+      - /data:rw,noexec,nosuid,size=8m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    cpus: '0.5'
+    healthcheck:
+      test: ['CMD-SHELL', 'valkey-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping | grep -q PONG']
       interval: 5s
       timeout: 3s
       retries: 20

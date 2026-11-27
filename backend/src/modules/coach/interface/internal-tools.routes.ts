@@ -3,6 +3,7 @@ import { jwtVerify } from 'jose';
 import { createActor } from '../../../shared/auth/actor.js';
 import { AppError } from '../../../shared/errors/app-error.js';
 import { defineRoute, type RouteGroup } from '../../../shared/http/route.js';
+import type { TokenReplayGuard } from '../../../shared/redis/redis-one-time-token-guard.js';
 import type { InternalToolsController } from './internal-tools.controller.js';
 import {
   getExerciseDetailsInputSchema,
@@ -57,6 +58,11 @@ export class ToolReplayCache {
 
 export const toolReplayCache = new ToolReplayCache();
 
+/** This instance's memory only: exact while the API runs as one instance (the default without Redis). */
+export const localToolReplayGuard: TokenReplayGuard = {
+  checkAndStore: (jti, expiresAt) => Promise.resolve(toolReplayCache.checkAndStore(jti, expiresAt)),
+};
+
 function unauthorizedError(message = 'Invalid service token.'): AppError {
   return new AppError('unauthorized', 'INVALID_TOKEN', message);
 }
@@ -66,7 +72,10 @@ function unauthorizedError(message = 'Invalid service token.'): AppError {
  * Verifies short-lived HS256 service JWTs minted by the Python AI backend.
  * Populates req.actor with the authenticated user ID from payload.sub.
  */
-export function createInternalServiceAuth(serviceSecret: string): RequestHandler {
+export function createInternalServiceAuth(
+  serviceSecret: string,
+  replayGuard: TokenReplayGuard = localToolReplayGuard,
+): RequestHandler {
   const secretKey = new TextEncoder().encode(serviceSecret);
 
   return async (req: Request, _res: Response, next) => {
@@ -103,7 +112,8 @@ export function createInternalServiceAuth(serviceSecret: string): RequestHandler
       }
 
       const jti = typeof payload.jti === 'string' ? payload.jti : '';
-      if (!jti || !toolReplayCache.checkAndStore(jti, exp)) {
+      // Throws 503 (an AppError, re-thrown below) when a shared guard cannot decide: never a silent accept.
+      if (!jti || !(await replayGuard.checkAndStore(jti, exp))) {
         throw unauthorizedError('Service token replay detected.');
       }
 
@@ -125,11 +135,11 @@ export function createInternalServiceAuth(serviceSecret: string): RequestHandler
 export function createInternalToolsRoutes(
   basePath: string,
   controller: InternalToolsController,
-  options: { serviceSecret: string; limiter?: RequestHandler },
+  options: { serviceSecret: string; limiter?: RequestHandler; replayGuard?: TokenReplayGuard },
 ): RouteGroup {
   const authMiddleware: RequestHandler[] = [
     ...(options.limiter ? [options.limiter] : []),
-    createInternalServiceAuth(options.serviceSecret),
+    createInternalServiceAuth(options.serviceSecret, options.replayGuard),
   ];
 
   return {

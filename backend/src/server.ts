@@ -83,6 +83,14 @@ function main(): void {
     );
   }
 
+  // The URL carries the password and is never logged; host and TLS flag are logged when the connection opens.
+  if (!config.redis) {
+    logger.warn(
+      'REDIS_URL not configured: rate limits, the AI burst limit and stream/token replay protection are per instance ' +
+        '(exact only while the API runs as a single instance)',
+    );
+  }
+
   const pool = createPool(config.database, logger);
   const container = createContainer(config, pool, logger);
   const app = createApp({ config, logger, container });
@@ -122,7 +130,8 @@ function main(): void {
     server.close((error) => {
       dispatcherStopped
         .catch(() => undefined)
-        .then(() => pool.end())
+        // Redis closes after the HTTP server, so requests still in flight can finish their rate-limit and lock calls.
+        .then(() => Promise.all([pool.end(), container.redis?.stop() ?? Promise.resolve()]))
         .catch((poolError: unknown) => logger.error({ err: poolError }, 'Error closing database pool'))
         .finally(() => {
           if (error) logger.error({ err: error }, 'Error closing HTTP server');
@@ -149,17 +158,26 @@ function main(): void {
     logger.fatal({ err: error }, 'HTTP server failed to start');
     process.exit(1);
   });
-  server.listen(config.http.port, config.http.host, () => {
-    logger.info({ host: config.http.host, port: config.http.port, env: config.env }, 'Server listening');
-    // Pre-warm database connection in background so initial client requests don't suffer cold-start delay
-    pool
-      .query('SELECT 1')
-      .then(() => {
-        logger.info('PostgreSQL connection pool pre-warmed and ready');
-      })
-      .catch((err) => {
-        logger.warn({ err }, 'Background PostgreSQL pre-warm failed');
-      });
+  const listen = (): void => {
+    server.listen(config.http.port, config.http.host, () => {
+      logger.info({ host: config.http.host, port: config.http.port, env: config.env }, 'Server listening');
+      // Pre-warm database connection in background so initial client requests don't suffer cold-start delay
+      pool
+        .query('SELECT 1')
+        .then(() => {
+          logger.info('PostgreSQL connection pool pre-warmed and ready');
+        })
+        .catch((err) => {
+          logger.warn({ err }, 'Background PostgreSQL pre-warm failed');
+        });
+    });
+  };
+
+  // Wait (bounded by REDIS_CONNECT_TIMEOUT_MS) for Redis before taking traffic, so fail-closed limiters do not refuse
+  // the first requests while the connection is still opening. `start` never rejects: Redis being down never stops
+  // the API from starting.
+  void (container.redis ? container.redis.start() : Promise.resolve(true)).then(() => {
+    if (!stopping) listen();
   });
 }
 

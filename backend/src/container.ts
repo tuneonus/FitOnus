@@ -53,6 +53,10 @@ import type { PublicObjectStore } from './shared/storage/object-store.js';
 import type { PrivateObjectStore } from './shared/storage/private-object-store.js';
 import { R2ObjectStore } from './shared/storage/r2-object-store.js';
 import type { Logger } from './shared/logging/logger.js';
+import { RedisAiRateLimitStore } from './shared/ai/redis-ai-rate-limit-store.js';
+import { RedisConnection } from './shared/redis/redis-connection.js';
+import type { RedisGateway } from './shared/redis/redis-gateway.js';
+import { RedisKeyspace } from './shared/redis/redis-keyspace.js';
 import { Argon2PasswordHasher } from './shared/security/argon2-password-hasher.js';
 import { HmacKeyedHasher } from './shared/security/hmac-keyed-hasher.js';
 
@@ -71,6 +75,8 @@ export interface Container {
   privateMedia?: PrivateMedia | null;
   knowledge?: KnowledgeModule;
   coach?: CoachModule;
+  /** The Redis connection to start before listening and close on shutdown; null when REDIS_URL is unset. */
+  redis?: RedisConnection | null;
 }
 
 export interface ContainerOverrides {
@@ -80,6 +86,11 @@ export interface ContainerOverrides {
   imageStore?: PublicObjectStore | null;
   /** Replaces the private member-photo store (tests inject an in-memory one so no test ever reaches real storage). */
   privateStore?: PrivateObjectStore | null;
+  /**
+   * Replaces the Redis connection (tests inject an in-memory gateway, or null to force process-memory mode). When
+   * set, no connection is opened, whatever REDIS_URL says.
+   */
+  redisGateway?: RedisGateway | null;
 }
 
 /**
@@ -101,7 +112,22 @@ export function createContainer(
     keyedHasher,
     config.idempotency,
   );
-  const rateLimiters = createRateLimiters(config.rateLimit);
+  // Redis is optional shared state for multi-instance deployments. PostgreSQL stays the system of record: the
+  // transactional idempotency table, advisory locks, SKIP LOCKED queues and the AI quota counter are unchanged.
+  const redisConnection =
+    overrides.redisGateway === undefined && config.redis
+      ? new RedisConnection(config.redis, logger ? { logger } : {})
+      : null;
+  const redisGateway: RedisGateway | null =
+    overrides.redisGateway !== undefined ? overrides.redisGateway : redisConnection;
+  const redis = redisGateway
+    ? {
+        gateway: redisGateway,
+        keyspace: new RedisKeyspace(config.redis?.keyPrefix ?? `onusfit:${config.env}`, keyedHasher),
+        ...(logger ? { logger } : {}),
+      }
+    : undefined;
+  const rateLimiters = createRateLimiters(config.rateLimit, redis);
 
   let shuttingDown = false;
   const lifecycle = {
@@ -217,6 +243,7 @@ export function createContainer(
     encryptionKey: process.env.AI_ENCRYPTION_KEY || config.security.hmacSecret,
     fallbackApiKey: config.gemini.apiKey,
     fallbackModel: config.gemini.fallbackModel,
+    ...(redis ? { aiRateLimitStore: new RedisAiRateLimitStore(redis) } : {}),
   });
 
   const workouts = createWorkoutsModule({
@@ -365,6 +392,7 @@ export function createContainer(
     weightRepo: progress.weightRepo,
     knowledgeService: knowledge.service,
     profileRepo: profile.profileRepo,
+    ...(redis ? { redis: { ...redis, replaySecret: config.security.hmacSecret } } : {}),
   });
 
   const fcm = config.notifications.fcm;
@@ -440,5 +468,6 @@ export function createContainer(
     privateMedia,
     knowledge,
     coach,
+    redis: redisConnection,
   };
 }

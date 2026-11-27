@@ -34,7 +34,11 @@ Pin the base image by digest for reproducible builds.
 - [ ] Backups with point-in-time recovery, and a restore drill done (see [database.md](database.md#backups-and-recovery)).
 - [ ] `npm run db:cleanup` scheduled (e.g. hourly).
 - [ ] Log shipping configured; alerts on 5xx rate, latency, readiness failures and pool exhaustion.
-- [ ] Multiple replicas: replace the in-memory rate-limit stores with a shared store.
+- [ ] Multiple replicas: set `REDIS_URL` (Render Key Value internal URL with internal authentication on, or
+      `rediss://`; maxmemory policy `noeviction`) so rate limits, the AI burst limit and stream/token replay
+      protection are shared. See [redis.md](redis.md#deployment). With Redis configured, alert on the fail-closed
+      log lines and on 503s from `POST /api/v1/auth/login` ([redis.md](redis.md#alerts)): sign-in and password reset
+      answer 503 while Redis is down or full.
 
 ## Observability, later
 
@@ -52,7 +56,7 @@ the same way. None of this is installed by default on purpose.
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Background jobs                   | `pg-boss` (PostgreSQL-backed, no new infrastructure), run in a separate `src/worker.ts` process, not in the HTTP process                                     |
 | Reliable events to other systems  | Outbox table written in the business transaction + a worker relaying with `FOR UPDATE SKIP LOCKED`                                                           |
-| Caching / distributed rate limits | Redis behind small ports (`Cache`, rate-limit store); always define invalidation before adding a cache                                                       |
+| Caching                           | Distributed rate limits already use Redis ([redis.md](redis.md)); a cache would be a new port with its own namespace and TTLs; define invalidation first |
 | WebSockets                        | Authenticate the handshake with the same `authenticateAccessToken`, re-check sessions periodically, keep payloads minimal, scope rooms per user/tenant       |
 | External integrations             | `src/integrations/<provider>/` adapters implementing a port owned by the module that needs it; timeouts, retries only for idempotent calls, a fake for tests |
 | File uploads                      | Private object storage with short-lived presigned URLs, content-type sniffing and size limits; never public permanent URLs for user data                     |

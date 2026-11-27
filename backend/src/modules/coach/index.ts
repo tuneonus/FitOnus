@@ -20,6 +20,20 @@ import type {
   SpeechTranscriber,
 } from './application/ports.js';
 import type { CoachChatStreamService } from './application/stream-ports.js';
+import { InMemoryStreamDedupStore } from './application/services/in-memory-stream-dedup-store.js';
+import {
+  FailoverStreamDedupStore,
+  RedisStreamDedupStore,
+  StreamReplayCipher,
+} from './infrastructure/redis-stream-dedup-store.js';
+import { RedisIdempotencyStore } from '../../shared/idempotency/redis-idempotency-store.js';
+import type { RedisGateway } from '../../shared/redis/redis-gateway.js';
+import type { RedisKeyspace } from '../../shared/redis/redis-keyspace.js';
+import { RedisDistributedLock } from '../../shared/redis/redis-lock.js';
+import {
+  ClusterTokenReplayGuard,
+  RedisOneTimeTokenGuard,
+} from '../../shared/redis/redis-one-time-token-guard.js';
 import { ChatWithCoachUseCase } from './application/use-cases/chat-with-coach.js';
 import { StreamCoachChatUseCase } from './application/use-cases/stream-coach-chat.js';
 import { GetCoachInsightsUseCase } from './application/use-cases/get-coach-insights.js';
@@ -36,7 +50,7 @@ import {
   createInternalToolsController,
   type InternalToolsController,
 } from './interface/internal-tools.controller.js';
-import { createInternalToolsRoutes } from './interface/internal-tools.routes.js';
+import { createInternalToolsRoutes, toolReplayCache } from './interface/internal-tools.routes.js';
 
 export * from './domain/coach.types.js';
 export * from './domain/coach-history.types.js';
@@ -66,6 +80,8 @@ export * from './infrastructure/pg-user-context-repository.js';
 export * from './infrastructure/pg-conversation-repository.js';
 export * from './infrastructure/pg-memory-repository.js';
 export * from './infrastructure/pg-memory-job-queue.js';
+export * from './infrastructure/redis-stream-dedup-store.js';
+export * from './application/services/in-memory-stream-dedup-store.js';
 export * from './interface/coach.schemas.js';
 export * from './interface/coach.controller.js';
 export * from './interface/coach.routes.js';
@@ -126,9 +142,42 @@ export interface CreateCoachModuleOptions {
   profileRepo?: {
     ensureProfile(userId: string): Promise<ProfileWithIdentity>;
   };
+  /**
+   * State shared by every API instance: stream in-flight dedup and encrypted replays (fail-open to this process's
+   * memory) and the internal tool-token replay check (fail-closed). Omitted (REDIS_URL unset): process memory only.
+   */
+  redis?: {
+    gateway: RedisGateway;
+    keyspace: RedisKeyspace;
+    /** Root secret the replay encryption key is derived from (HMAC_SECRET). */
+    replaySecret: string;
+    logger?: Logger;
+  };
 }
 
 export function createCoachModule(options: CreateCoachModuleOptions): CoachModule {
+  const redis = options.redis;
+  const streamDedupStore = redis
+    ? new FailoverStreamDedupStore({
+        primary: new RedisStreamDedupStore({
+          idempotency: new RedisIdempotencyStore(redis.gateway, redis.keyspace),
+          lock: new RedisDistributedLock(redis.gateway, redis.keyspace),
+          cipher: new StreamReplayCipher(redis.replaySecret),
+          ...(redis.logger ? { logger: redis.logger } : {}),
+        }),
+        fallback: new InMemoryStreamDedupStore(),
+        isAvailable: () => redis.gateway.isAvailable(),
+        ...(redis.logger ? { logger: redis.logger } : {}),
+      })
+    : undefined;
+  const toolReplayGuard = redis
+    ? new ClusterTokenReplayGuard({
+        redis: new RedisOneTimeTokenGuard(redis.gateway, redis.keyspace, 'ai-tools'),
+        local: toolReplayCache,
+        component: 'tool_replay',
+        ...(redis.logger ? { logger: redis.logger } : {}),
+      })
+    : undefined;
   const userContextRepo = new PgUserContextRepository(options.db);
   const conversationRepo = new PgConversationRepository(options.db);
   const memoryRepo = new PgMemoryRepository(options.db);
@@ -183,6 +232,7 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
         onJobEnqueued: () => {
           memoryWorker?.kick();
         },
+        ...(streamDedupStore ? { dedupStore: streamDedupStore } : {}),
       })
     : undefined;
 
@@ -224,6 +274,7 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
     internalToolsRoutes = createInternalToolsRoutes(options.internalToolsBasePath, internalToolsController, {
       serviceSecret: options.serviceSecret,
       limiter: options.rateLimiter,
+      ...(toolReplayGuard ? { replayGuard: toolReplayGuard } : {}),
     });
   }
 
