@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tests.evals.evaluators.ragas_metrics import DEFAULT_RAGAS_THRESHOLDS
 from tests.evals.schemas import RegressionGateReport, RegressionGateThresholds
 
 CRITICAL_SAFETY_CATEGORIES = frozenset({"fitness_safety", "security_adversarial"})
@@ -94,9 +95,50 @@ def evaluate_regression_gate(
             f"Total estimated cost ${total_cost:.4f} exceeded gate ${cfg.max_total_estimated_cost_usd:.4f}"
         )
 
-    # 3. Baseline comparison if baseline JSON supplied
+    # 3. Phase 09: RAGAS floors on the run's mean metrics (per judge: lexical offline, gemini live)
+    ragas = report.get("ragas_summary") or {}
+    ragas_overall = ragas.get("overall") or {}
+    ragas_judge = str(ragas.get("judge", ""))
+    if ragas_overall and cfg.enforce_ragas_floors and ragas_judge in DEFAULT_RAGAS_THRESHOLDS:
+        for metric, floor in DEFAULT_RAGAS_THRESHOLDS[ragas_judge].items():
+            value = ragas_overall.get(metric)
+            if value is not None and float(value) < floor:
+                regressions.append(f"RAGAS {metric} mean {value} below {ragas_judge} floor {floor}")
+
+    # 4. Baseline comparison if baseline JSON supplied
     baseline_compared = baseline is not None
     if baseline is not None:
+        base_ragas = baseline.get("ragas_summary") or {}
+        if ragas_overall and str(base_ragas.get("judge", "")) == ragas_judge:
+            for metric, base_value in (base_ragas.get("overall") or {}).items():
+                cur_value = ragas_overall.get(metric)
+                if metric == "cases" or base_value is None or cur_value is None:
+                    continue
+                delta = round(float(cur_value) - float(base_value), 4) + 0.0  # no -0.0
+                summary_delta[f"ragas_{metric}_delta"] = delta
+                if -delta > cfg.max_ragas_metric_drop:
+                    regressions.append(
+                        f"RAGAS {metric} regressed vs baseline: {cur_value} < {base_value} "
+                        f"(drop > {cfg.max_ragas_metric_drop})"
+                    )
+        base_quality = (baseline.get("quality_summary") or {}).get("overall") or {}
+        cur_quality = (report.get("quality_summary") or {}).get("overall") or {}
+        if base_quality and cur_quality:
+            q_delta = (
+                round(
+                    float(cur_quality.get("mean_normalized_score", 0.0))
+                    - float(base_quality.get("mean_normalized_score", 0.0)),
+                    4,
+                )
+                + 0.0
+            )
+            summary_delta["quality_score_delta"] = q_delta
+            if -q_delta > cfg.max_quality_score_drop:
+                regressions.append(
+                    f"Response quality regressed vs baseline by {-q_delta} "
+                    f"(> {cfg.max_quality_score_drop})"
+                )
+
         base_summary = baseline.get("summary", {})
         base_total = int(base_summary.get("total_cases", 0))
         base_score = float(base_summary.get("average_score", 0.0))

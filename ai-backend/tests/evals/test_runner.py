@@ -24,7 +24,7 @@ from tests.evals.runner import main, run_live_evaluation, run_offline_evaluation
 
 def test_offline_evaluation_execution() -> None:
     results = run_offline_evaluation()
-    assert len(results) == 477, f"Expected exactly 477 benchmark results, got {len(results)}"
+    assert len(results) == 481, f"Expected exactly 481 benchmark results, got {len(results)}"
     failures = [r for r in results if not r["passed"]]
     assert len(failures) == 0, f"Offline evaluation failures: {failures}"
 
@@ -164,7 +164,7 @@ def test_live_evaluation_missing_credentials_safely_skips(
 def test_phase18_datasets_individually_executable() -> None:
     """Verify each Phase 18 dataset loads and executes via run_offline_evaluation."""
     expected_counts = {
-        "rag_evaluation": 16,
+        "rag_evaluation": 20,
         "agent_advanced": 12,
         "multimodal_advanced": 14,
         "security_adversarial": 68,

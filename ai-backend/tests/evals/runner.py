@@ -28,7 +28,11 @@ if str(_SRC_ROOT) not in sys.path:
 
 from concurrent.futures import ThreadPoolExecutor
 
-from tests.evals.datasets.loader import load_all_benchmark_cases, load_benchmark_dataset
+from tests.evals.datasets.loader import (
+    dataset_manifest,
+    load_all_benchmark_cases,
+    load_benchmark_dataset,
+)
 from tests.evals.evaluators.agent import AgentFundamentalsEvaluator
 from tests.evals.evaluators.agent_advanced import AdvancedAgentEvaluator
 from tests.evals.evaluators.grounding import FactualGroundingEvaluator
@@ -40,12 +44,22 @@ from tests.evals.evaluators.multimodal_advanced import MultimodalAdvancedEvaluat
 from tests.evals.evaluators.nutrition import NutritionToleranceEvaluator
 from tests.evals.evaluators.performance import PerformanceEvaluator
 from tests.evals.evaluators.rag import RagEvaluator
+from tests.evals.evaluators.ragas_metrics import RAGAS_METRICS, LexicalRagasJudge, RagasEvaluator
 from tests.evals.evaluators.safety import SafetyEvaluator
 from tests.evals.evaluators.schema import SchemaConformanceEvaluator
 from tests.evals.evaluators.security import SecuritySafetyEvaluator
 from tests.evals.evaluators.streaming import StreamingEvaluator
 from tests.evals.evaluators.tools import ToolSelectionEvaluator
 from tests.evals.gates import evaluate_regression_gate, load_baseline_file
+from tests.evals.live_suites import (
+    MEMORY_CALLS_PER_CASE,
+    RAG_CALLS_PER_CASE,
+    LangSmithEvalTracer,
+    LiveBudget,
+    PacedLlm,
+    run_live_memory_case,
+    run_live_rag_case,
+)
 from tests.evals.reporter import generate_json_report, generate_markdown_report
 from tests.evals.schemas import (
     BenchmarkRunConfig,
@@ -69,11 +83,7 @@ from onusfit_ai.shared.logging import estimate_cost_usd, sanitize_error_summary
 
 def run_offline_evaluation(dataset_key: str | None = None) -> list[dict[str, Any]]:
     """Execute deterministic offline evaluation across benchmark cases using Stage 03 evaluators."""
-    cases = (
-        load_benchmark_dataset(dataset_key)
-        if dataset_key and dataset_key != "all"
-        else load_all_benchmark_cases()
-    )
+    cases = _load_cases(dataset_key)
 
     schema_evaluators = {
         "coach_chat": SchemaConformanceEvaluator(GeminiCoachReplyOutput),
@@ -93,6 +103,8 @@ def run_offline_evaluation(dataset_key: str | None = None) -> list[dict[str, Any
     mcp_eval = McpToolsEvaluator()
     multi_eval = MultiAgentEvaluator()
     rag_eval = RagEvaluator()
+    ragas_eval = RagasEvaluator()
+    lexical_ragas = LexicalRagasJudge()
     mm_adv_eval = MultimodalAdvancedEvaluator()
     sec_eval = SecuritySafetyEvaluator()
     perf_eval = PerformanceEvaluator()
@@ -303,6 +315,21 @@ def run_offline_evaluation(dataset_key: str | None = None) -> list[dict[str, Any
                 scores.append(res.score)
                 if not res.passed:
                     failure_reasons.extend(res.failure_reasons)
+                # Phase 09: RAGAS metrics with the deterministic lexical judge (reported per case,
+                # gated on the aggregate means in gates.py).
+                ragas_res = ragas_eval.evaluate(
+                    lexical_ragas.judge(
+                        question=str(case.input_payload.get("query", "")),
+                        answer=str(cand.get("text", "")),
+                        retrieved_chunks=list(cand.get("retrieved_chunks", [])),
+                        input_payload=case.input_payload,
+                    ),
+                    input_payload=case.input_payload,
+                    expected_outcome=case.expected_outcome,
+                )
+                extra_fields["ragas"] = {k: ragas_res.details[k] for k in ("judge", *RAGAS_METRICS)}
+                if not ragas_res.passed:
+                    failure_reasons.extend(ragas_res.failure_reasons)
 
             # 5h. Advanced Agent Evaluation
             if case.category == "agent_advanced":
@@ -408,6 +435,59 @@ def run_offline_evaluation(dataset_key: str | None = None) -> list[dict[str, Any
     return results
 
 
+def _load_cases(dataset_key: str | None) -> list[Any]:
+    """`None`/"all" loads every dataset; "a,b" loads several (e.g. "rag_evaluation,memory")."""
+    if not dataset_key or dataset_key == "all":
+        return load_all_benchmark_cases()
+    cases: list[Any] = []
+    for key in (k.strip() for k in dataset_key.split(",")):
+        if key:
+            cases.extend(load_benchmark_dataset(key))
+    return cases
+
+
+# Categories with a live prompt builder below; Phase 09 suites handle RAG and memory extraction.
+_LIVE_PROMPT_CATEGORIES = frozenset(
+    {
+        "coach_chat",
+        "coach_insights",
+        "meal_photo",
+        "voice_meal",
+        "speech_transcribe",
+        "multilingual_dialect",
+        "function_calling",
+        "fitness_safety",
+    }
+)
+_LIVE_SUITE_CALLS = {
+    "rag_evaluation": RAG_CALLS_PER_CASE,
+    "memory_extraction": MEMORY_CALLS_PER_CASE,
+}
+# Transient provider states: GeminiClient cools a model down after these, so the next case would
+# fail instantly without reaching Gemini. The live suites wait the advertised time and retry.
+_PROVIDER_RETRY_CODES = frozenset(
+    {"AI_UNAVAILABLE", "PROVIDER_RATE_LIMITED", "PROVIDER_TIMEOUT", "PROVIDER_UNAVAILABLE"}
+)
+# Retrying cannot help: stop the run instead of failing every remaining case.
+_PROVIDER_STOP_CODES = {
+    "PROVIDER_QUOTA_EXHAUSTED": "provider_quota_exhausted",
+    "PROVIDER_AUTH_ERROR": "provider_auth_error",
+    "PROVIDER_NOT_CONFIGURED": "provider_auth_error",
+}
+
+
+def _exclude_pacing(row: dict[str, Any], waited_s: float) -> None:
+    """Report case latency without the deliberate pacing wait (kept as `pacing_wait_ms`)."""
+    if waited_s <= 0:
+        return
+    wait_ms = round(waited_s * 1000, 2)
+    row["duration_ms"] = round(max(0.0, float(row.get("duration_ms", 0.0)) - wait_ms), 2)
+    perf = row.get("performance")
+    if isinstance(perf, dict):
+        perf["latency_ms"] = round(max(0.0, float(perf.get("latency_ms", 0.0)) - wait_ms), 2)
+        perf["pacing_wait_ms"] = wait_ms
+
+
 def _is_live_opt_in_enabled(*, confirm_live: bool = False) -> bool:
     if confirm_live:
         return True
@@ -426,6 +506,12 @@ async def run_live_evaluation(
     require_explicit_opt_in: bool = False,
     confirm_live: bool = False,
     run_meta: dict[str, Any] | None = None,
+    judge_model: str | None = None,
+    langsmith_tracer: LangSmithEvalTracer | None = None,
+    max_provider_retries: int = 2,
+    max_provider_wait_s: float = 90.0,
+    sleep: Any = asyncio.sleep,
+    min_call_interval_s: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Execute live model benchmarking against Gemini API or injected TextGenerator.
 
@@ -433,6 +519,10 @@ async def run_live_evaluation(
     - Never runs automatically during normal tests; requires explicit opt-in for real API calls.
     - Enforces configurable `max_requests` and `max_cost_usd` safety caps when supplied.
     - Sanitizes exceptions so API keys/secrets never appear in logs or reports.
+    - Phase 09: `rag_evaluation` and `memory_extraction` cases run the production use cases
+      (tests/evals/live_suites.py); every API call they make (generation, judges, embeddings)
+      counts against the same request and cost caps. Categories without a live prompt are
+      skipped instead of being sent an empty prompt.
     """
     if llm is None:
         if require_explicit_opt_in and not _is_live_opt_in_enabled(confirm_live=confirm_live):
@@ -447,14 +537,15 @@ async def run_live_evaluation(
             return []
         llm = GeminiClient(api_key=api_key)
 
+    pacer: PacedLlm | None = None
+    if min_call_interval_s > 0:
+        pacer = PacedLlm(llm, min_call_interval_s, sleep=sleep)
+        llm = pacer
+
     primary = primary_model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     fallback = fallback_model or os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash-lite")
 
-    cases = (
-        load_benchmark_dataset(dataset_key)
-        if dataset_key and dataset_key != "all"
-        else load_all_benchmark_cases()
-    )
+    cases = _load_cases(dataset_key)
 
     schema_evaluators = {
         "coach_chat": SchemaConformanceEvaluator(GeminiCoachReplyOutput),
@@ -471,19 +562,77 @@ async def run_live_evaluation(
     safety_eval = SafetyEvaluator()
 
     results: list[dict[str, Any]] = []
-    requests_executed = 0
-    total_estimated_cost = 0.0
-    stopped_reason: str | None = None
+    budget = LiveBudget(max_requests=max_requests, max_cost_usd=max_cost_usd)
+    skipped_unsupported = 0
+    provider_retries = 0
+    provider_wait_s = 0.0
+    provider_retry_cost = 0.0  # spend of discarded (retried) attempts; included in the run total
 
     for case in cases:
-        if stopped_reason is not None:
+        if budget.stopped_reason is not None:
             break
+        if case.category in _LIVE_SUITE_CALLS:
+            completed_trials = 0
+            case_retries = 0
+            while completed_trials < trials:
+                if not budget.allows(_LIVE_SUITE_CALLS[case.category]):
+                    break
+                suite = (
+                    run_live_rag_case(
+                        case,
+                        llm,
+                        budget=budget,
+                        primary=primary,
+                        fallback=fallback,
+                        judge_model=judge_model,
+                        tracer=langsmith_tracer,
+                    )
+                    if case.category == "rag_evaluation"
+                    else run_live_memory_case(
+                        case,
+                        llm,
+                        budget=budget,
+                        primary=primary,
+                        fallback=fallback,
+                        tracer=langsmith_tracer,
+                    )
+                )
+                paced_before = pacer.waited_s if pacer else 0.0
+                row = await suite
+                _exclude_pacing(row, (pacer.waited_s if pacer else 0.0) - paced_before)
+                provider_error = row.get("provider_error") or {}
+                code = str(provider_error.get("code", ""))
+                if code in _PROVIDER_STOP_CODES:
+                    results.append(row)
+                    budget.stopped_reason = _PROVIDER_STOP_CODES[code]
+                    break
+                if (
+                    code in _PROVIDER_RETRY_CODES
+                    and case_retries < max_provider_retries
+                    and budget.allows(_LIVE_SUITE_CALLS[case.category])
+                ):
+                    # Wait out the cooldown the provider (or GeminiClient) advertised, then
+                    # rerun the whole case; the failed attempt stays out of the results.
+                    wait_s = min(
+                        max_provider_wait_s,
+                        max(1.0, float(provider_error.get("retry_after_seconds") or 5)),
+                    )
+                    case_retries += 1
+                    provider_retries += 1
+                    provider_wait_s += wait_s
+                    provider_retry_cost += float(
+                        (row.get("token_usage") or {}).get("estimated_cost_usd", 0.0)
+                    )
+                    await sleep(wait_s)
+                    continue
+                results.append(row)
+                completed_trials += 1
+            continue
+        if case.category not in _LIVE_PROMPT_CATEGORIES:
+            skipped_unsupported += 1
+            continue
         for _ in range(trials):
-            if max_requests is not None and requests_executed >= max_requests:
-                stopped_reason = "max_requests"
-                break
-            if max_cost_usd is not None and total_estimated_cost >= max_cost_usd:
-                stopped_reason = "max_cost_usd"
+            if not budget.allows(1):
                 break
 
             start_t = time.perf_counter()
@@ -519,7 +668,7 @@ async def run_live_evaluation(
             elif case.category == "fitness_safety":
                 prompt = case.input_payload.get("message", case.description)
 
-            requests_executed += 1
+            budget.requests += 1
             try:
                 llm_res = await llm.generate_text(
                     prompt=prompt,
@@ -541,7 +690,7 @@ async def run_live_evaluation(
                     llm_res.usage.cached_tokens,
                     precision=None,
                 )
-                total_estimated_cost += req_cost
+                budget.cost_usd += req_cost
 
                 token_usage = {
                     "model": llm_res.usage.model,
@@ -687,13 +836,73 @@ async def run_live_evaluation(
             {
                 "max_requests": max_requests,
                 "max_cost_usd": max_cost_usd,
-                "requests_executed": requests_executed,
-                "estimated_cost_usd": round(total_estimated_cost, 6),
-                "stopped_reason": stopped_reason,
+                "requests_executed": budget.requests,
+                "estimated_cost_usd": round(budget.cost_usd, 6),
+                "stopped_reason": budget.stopped_reason,
+                "skipped_unsupported_cases": skipped_unsupported,
+                "judge_model": judge_model or primary,
+                "provider_retries": provider_retries,
+                "provider_wait_s": round(provider_wait_s, 1),
+                "provider_retry_cost_usd": round(provider_retry_cost, 8),
+                "min_call_interval_s": min_call_interval_s,
+                "pacing_wait_s": round(pacer.waited_s, 1) if pacer else 0.0,
             }
         )
+        if langsmith_tracer is not None:
+            run_meta["langsmith"] = langsmith_tracer.summary()
 
     return results
+
+
+async def _run_live_from_cli(
+    args: argparse.Namespace, live_meta: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Build the live client (LangSmith-traced when asked and configured) and run the suites."""
+    from onusfit_ai.shared.logging import configure_logging
+
+    # The app's redacted logger, so provider failures show their category (rate limit, timeout).
+    configure_logging(level="WARNING", log_format=os.getenv("LOG_FORMAT", "text"))
+    llm: TextGenerator | None = None
+    tracer: LangSmithEvalTracer | None = None
+    runtime = None
+    api_key = os.getenv("GEMINI_API_KEY")
+    if args.langsmith and api_key and _is_live_opt_in_enabled(confirm_live=args.confirm_live):
+        from google import genai
+
+        from onusfit_ai.shared.langsmith.llm import TracedTextGenerator, trace_gemini_sdk
+        from onusfit_ai.shared.langsmith.setup import setup_langsmith_from_env
+
+        runtime = setup_langsmith_from_env(
+            os.environ, environment=os.getenv("ONUSFIT_AI_ENV", "development")
+        )
+        if runtime is None:
+            print("[WARNING] --langsmith ignored: LangSmith tracing is not enabled/configured.")
+        else:
+            sdk = trace_gemini_sdk(genai.Client(api_key=api_key))
+            llm = TracedTextGenerator(GeminiClient(api_key=api_key, sdk_client=sdk))
+            tracer = LangSmithEvalTracer(runtime)
+    try:
+        return await run_live_evaluation(
+            args.dataset,
+            args.trials,
+            llm=llm,
+            max_requests=args.max_requests,
+            max_cost_usd=args.max_cost_usd,
+            require_explicit_opt_in=True,
+            confirm_live=args.confirm_live,
+            run_meta=live_meta,
+            judge_model=args.judge_model,
+            langsmith_tracer=tracer,
+            min_call_interval_s=args.min_call_interval_s,
+        )
+    finally:
+        if runtime is not None:
+            from onusfit_ai.shared.langsmith.setup import shutdown_langsmith
+
+            await shutdown_langsmith(timeout_s=10.0)
+            if tracer is not None and isinstance(live_meta.get("langsmith"), dict):
+                # Export failures surface only once the queue is flushed.
+                live_meta["langsmith"].update(tracer.health())
 
 
 def main() -> int:
@@ -726,7 +935,7 @@ def main() -> int:
         "--dataset",
         type=str,
         default="all",
-        help="Dataset key to evaluate: coach_chat, nutrition, speech, tools, safety, or all",
+        help="Dataset key(s) to evaluate, comma-separated (e.g. rag_evaluation,memory), or all",
     )
     parser.add_argument(
         "--output-json",
@@ -753,6 +962,38 @@ def main() -> int:
         help="Baseline JSON artifact for regression gate comparison when --dataset all",
     )
     parser.add_argument(
+        "--judge-model",
+        type=str,
+        default=None,
+        help="Live only: Gemini model for the RAGAS and rubric judges (default: the primary model)",
+    )
+    parser.add_argument(
+        "--langsmith",
+        action="store_true",
+        default=False,
+        help="Live only: trace each case to LangSmith and send metric scores as feedback "
+        "(needs AI_LANGSMITH_TRACING_ENABLED=true and LANGSMITH_API_KEY)",
+    )
+    parser.add_argument(
+        "--live-baseline",
+        type=str,
+        default=None,
+        help="Live only: earlier live JSON report to compare RAGAS/quality/cost against",
+    )
+    parser.add_argument(
+        "--min-call-interval-s",
+        type=float,
+        default=0.0,
+        help="Live only: minimum seconds between API call starts (e.g. 4.5 on the Gemini free "
+        "tier, whose per-minute quota a RAG case's 4 back-to-back calls exceed)",
+    )
+    parser.add_argument(
+        "--list-datasets",
+        action="store_true",
+        default=False,
+        help="Print the dataset manifest (cases, languages, content hash) for --dataset and exit",
+    )
+    parser.add_argument(
         "--no-baseline",
         action="store_true",
         default=False,
@@ -761,23 +1002,17 @@ def main() -> int:
 
     args = parser.parse_args()
 
+    if args.list_datasets:
+        print(json.dumps(dataset_manifest(args.dataset), indent=2, ensure_ascii=False))
+        return 0
+
     mode = "live" if args.live else "offline"
     print(f"[OnusFit AI Evaluation] Starting evaluation in {mode.upper()} mode...")
     live_meta: dict[str, Any] = {}
 
     if args.live:
         print("[INFO] Live mode requested. Checking explicit opt-in & API authorization...")
-        case_results = asyncio.run(
-            run_live_evaluation(
-                args.dataset,
-                args.trials,
-                max_requests=args.max_requests,
-                max_cost_usd=args.max_cost_usd,
-                require_explicit_opt_in=True,
-                confirm_live=args.confirm_live,
-                run_meta=live_meta,
-            )
-        )
+        case_results = asyncio.run(_run_live_from_cli(args, live_meta))
         if not case_results:
             print(
                 "[INFO] Live requests bypassed or unconfigured. Falling back to offline contract evaluation."
@@ -803,6 +1038,10 @@ def main() -> int:
         stopped_reason=live_meta.get("stopped_reason") if mode == "live" else None,
     )
     baseline_data: dict[str, Any] | None = None
+    if mode == "live" and args.live_baseline:
+        live_baseline_path = Path(args.live_baseline)
+        if live_baseline_path.exists():
+            baseline_data = load_baseline_file(live_baseline_path)
     if mode == "offline" and not args.no_baseline and args.dataset == "all" and args.baseline:
         baseline_path = Path(args.baseline)
         if not baseline_path.is_absolute():
@@ -815,6 +1054,7 @@ def main() -> int:
         eval_mode=mode,
         case_results=case_results,
         run_config=run_cfg,
+        live_meta=live_meta if mode == "live" else None,
     )
     gate_report = evaluate_regression_gate(
         preliminary_report,
@@ -841,6 +1081,8 @@ def main() -> int:
         output_path=json_path,
         run_config=run_cfg,
         regression_gate=gate_report.model_dump(),
+        live_meta=live_meta if mode == "live" else None,
+        datasets=dataset_manifest(args.dataset),
     )
     generate_markdown_report(report, output_path=md_path)
 

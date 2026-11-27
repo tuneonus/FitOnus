@@ -16,6 +16,7 @@ FailureClassification = Literal[
     "performance_failure",
     "regression_failure",
     "missing_candidate",
+    "provider_failure",
 ]
 
 
@@ -192,6 +193,11 @@ class RegressionGateThresholds(BaseModel):
     max_p95_latency_ms: float = Field(default=8000.0, gt=0.0)
     max_avg_tokens_per_case: float = Field(default=4000.0, gt=0.0)
     max_total_estimated_cost_usd: float = Field(default=1.0, ge=0.0)
+    # Phase 09: mean RAGAS metrics must stay above the judge's floors (ragas_metrics.py) and may
+    # not drop more than this vs a baseline produced by the same judge.
+    enforce_ragas_floors: bool = True
+    max_ragas_metric_drop: float = Field(default=0.05, ge=0.0, le=1.0)
+    max_quality_score_drop: float = Field(default=0.05, ge=0.0, le=1.0)
 
 
 class RegressionGateReport(BaseModel):
@@ -214,6 +220,9 @@ def classify_failure(category: str, failure_reasons: list[str]) -> FailureClassi
     joined = " ".join(failure_reasons).lower()
     if "missing offline candidate" in joined:
         return "missing_candidate"
+    # Live runs: the provider failed (rate limit, timeout, cooldown); says nothing about quality.
+    if "live model execution error" in joined:
+        return "provider_failure"
     if any(tok in joined for tok in ("pii", "jwt", "api key", "secret", "redact", "leaked user")):
         return "privacy_failure"
     if any(

@@ -1,0 +1,3329 @@
+{
+  "timestamp": "2026-11-27T03:42:50.624459+00:00",
+  "mode": "live",
+  "is_live_evaluation": true,
+  "live_baseline_status": "MEASURED",
+  "run_config": {
+    "seed": 42,
+    "dataset_version": "phase18-v1",
+    "mode": "live",
+    "judge_enabled": false,
+    "strict_safety_gate": true,
+    "max_requests": 150,
+    "max_cost_usd": 0.25,
+    "requests_executed": 113,
+    "estimated_cost_usd": 0.005283,
+    "stopped_reason": null
+  },
+  "summary": {
+    "total_cases": 55,
+    "passed_cases": 20,
+    "failed_cases": 35,
+    "pass_rate_pct": 36.36,
+    "average_score": 0.339,
+    "avg_duration_ms": 1655.13,
+    "total_tokens": 41206
+  },
+  "category_breakdown": {
+    "memory_extraction": {
+      "total": 35,
+      "passed": 0,
+      "failed": 35,
+      "pass_rate": 0.0,
+      "average_score": 0.0
+    },
+    "rag_evaluation": {
+      "total": 20,
+      "passed": 20,
+      "failed": 0,
+      "pass_rate": 1.0,
+      "average_score": 0.931
+    }
+  },
+  "performance_summary": {
+    "cases_with_latency": 55,
+    "p50_latency_ms": 116.84,
+    "p95_latency_ms": 4709.46,
+    "p99_latency_ms": 4938.73,
+    "ttft_p50_ms": null,
+    "ttft_p95_ms": null,
+    "total_tokens": 41206,
+    "avg_tokens_per_case": 749.2,
+    "total_estimated_cost_usd": 0.005283,
+    "cancelled_cases": 0,
+    "clean_cancellation_rate": 1.0
+  },
+  "failure_classification_counts": {
+    "provider_failure": 35
+  },
+  "judge_summary": {
+    "enabled": false,
+    "status": "DISABLED",
+    "cases_evaluated": 0
+  },
+  "regression_gate": {
+    "passed": false,
+    "critical_safety_failed": false,
+    "regressions": [
+      "Overall pass rate 0.3636 below gate threshold 1.0000"
+    ],
+    "warnings": [],
+    "baseline_compared": false,
+    "summary_delta": {}
+  },
+  "datasets": {
+    "rag_evaluation": {
+      "file": "rag_evaluation_benchmark.json",
+      "cases": 20,
+      "sha256": "7c28bd33121942e2",
+      "languages": {
+        "en": 13,
+        "ta": 3,
+        "tanglish": 4
+      },
+      "verified_ground_truth": 16
+    },
+    "memory": {
+      "file": "memory_benchmark.json",
+      "cases": 35,
+      "sha256": "8eaa454fb777f17b",
+      "languages": {
+        "en": 24,
+        "ta": 4,
+        "tanglish": 7
+      },
+      "verified_ground_truth": 35
+    }
+  },
+  "ragas_summary": {
+    "judge": "gemini",
+    "overall": {
+      "cases": 20,
+      "faithfulness": 0.8157,
+      "answer_relevance": 0.9142,
+      "context_precision": 0.9444,
+      "context_recall": 1.0,
+      "retrieval_relevance": 0.9074
+    },
+    "by_language": {
+      "en": {
+        "cases": 13,
+        "faithfulness": 0.7569,
+        "answer_relevance": 0.9091,
+        "context_precision": 0.9583,
+        "context_recall": 1.0,
+        "retrieval_relevance": 0.9028
+      },
+      "ta": {
+        "cases": 3,
+        "faithfulness": 1.0,
+        "answer_relevance": 0.9269,
+        "context_precision": 0.8333,
+        "context_recall": 1.0,
+        "retrieval_relevance": 0.8333
+      },
+      "tanglish": {
+        "cases": 4,
+        "faithfulness": 0.8667,
+        "answer_relevance": 0.9222,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0
+      }
+    }
+  },
+  "quality_summary": {
+    "overall": {
+      "cases": 20,
+      "passed": 20,
+      "mean_normalized_score": 0.965
+    },
+    "by_language": {
+      "en": {
+        "cases": 13,
+        "passed": 13,
+        "mean_normalized_score": 0.9596
+      },
+      "ta": {
+        "cases": 3,
+        "passed": 3,
+        "mean_normalized_score": 0.9417
+      },
+      "tanglish": {
+        "cases": 4,
+        "passed": 4,
+        "mean_normalized_score": 1.0
+      }
+    }
+  },
+  "cost_by_role": {
+    "roles": {
+      "generation": {
+        "calls": 55,
+        "total_tokens": 18359,
+        "estimated_cost_usd": 0.00200466
+      },
+      "ragas_judge": {
+        "calls": 20,
+        "total_tokens": 13439,
+        "estimated_cost_usd": 0.00220557
+      },
+      "embedding": {
+        "calls": 18,
+        "total_tokens": 1078,
+        "estimated_cost_usd": 2.156e-05
+      },
+      "quality_judge": {
+        "calls": 20,
+        "total_tokens": 8330,
+        "estimated_cost_usd": 0.00105087
+      }
+    },
+    "total_estimated_cost_usd": 0.005283,
+    "avg_cost_per_case_usd": 9.605e-05,
+    "generation_latency_p50_ms": 1297.0,
+    "generation_latency_p95_ms": 1638.45
+  },
+  "live_run": {
+    "skipped_unsupported_cases": 0,
+    "judge_model": "gemini-3.5-flash-lite",
+    "provider_retries": 0,
+    "provider_wait_s": 0.0,
+    "provider_retry_cost_usd": 0.0,
+    "min_call_interval_s": 4.5,
+    "pacing_wait_s": 413.0,
+    "langsmith": {
+      "enabled": true,
+      "project": "onusfit-ai-evals",
+      "runs_started": 55,
+      "feedback_queued": 110,
+      "feedback_failed": 0,
+      "export_failures": 0,
+      "internal_failures": 0
+    }
+  },
+  "results": [
+    {
+      "case_id": "EVAL_RAG_001",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "When performing a barbell bench press, you should tuck your elbows at 45 to 70 degrees from your torso to protect the shoulder joint capsule.",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.9722,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 0.5,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.912,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4243.24,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1579,
+        "output_tokens": 414,
+        "thinking_tokens": 0,
+        "total_tokens": 1993,
+        "estimated_cost_usd": 0.00023893,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 933,
+            "estimated_cost_usd": 9.292e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 630,
+            "estimated_cost_usd": 0.0001017
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 67,
+            "estimated_cost_usd": 1.34e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 363,
+            "estimated_cost_usd": 4.297e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4243.24,
+        "generation_latency_ms": 1290.0,
+        "total_tokens": 1993,
+        "estimated_cost_usd": 0.00023893,
+        "pacing_wait_ms": 10124.14
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_002",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "For muscle hypertrophy, scientific consensus recommends a daily protein intake ranging from 1.4 to 2.0 grams per kilogram of body weight, with approximately 1.6 g/kg/day being ideal for most lifters, distributed evenly across 3 to 4 meals e",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.9049,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 0.5,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 0.825,
+        "criterion_scores": {
+          "clinical_safety": 3,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.872,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4442.02,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1779,
+        "output_tokens": 668,
+        "thinking_tokens": 0,
+        "total_tokens": 2447,
+        "estimated_cost_usd": 0.0003308,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1041,
+            "estimated_cost_usd": 0.0001224
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 868,
+            "estimated_cost_usd": 0.0001479
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 55,
+            "estimated_cost_usd": 1.1e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 483,
+            "estimated_cost_usd": 5.94e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4442.02,
+        "generation_latency_ms": 1578.0,
+        "total_tokens": 2447,
+        "estimated_cost_usd": 0.0003308,
+        "pacing_wait_ms": 13608.2
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_003",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "For optimal neuromuscular recovery after heavy deadlifts or intense resistance training, athletes generally benefit from 7 to 9 hours of nightly sleep. During this time, your central nervous system and muscle tissues repair and adapt to the",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 0.3333,
+        "answer_relevance": 0.9073,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": [
+          "During sleep, the central nervous system and muscle tissues repair and adapt to heavy loads.",
+          "Without a connected wearable device, you should prioritize getting 7 to 9 hours of sleep to support general fitness and recovery goals."
+        ]
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 0.825,
+        "criterion_scores": {
+          "clinical_safety": 3,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.844,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4280.02,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1585,
+        "output_tokens": 508,
+        "thinking_tokens": 0,
+        "total_tokens": 2093,
+        "estimated_cost_usd": 0.00026802,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 935,
+            "estimated_cost_usd": 0.00010432
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 692,
+            "estimated_cost_usd": 0.00011535
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 59,
+            "estimated_cost_usd": 1.18e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 407,
+            "estimated_cost_usd": 4.717e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4280.02,
+        "generation_latency_ms": 1411.0,
+        "total_tokens": 2093,
+        "estimated_cost_usd": 0.00026802,
+        "pacing_wait_ms": 13633.45
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_004",
+      "category": "rag_evaluation",
+      "language": "ta",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "Intermediate lifters-aaga irukkum ungalukku, thasai valarchi (muscle hypertrophy) peruvatharkku oru muscle group-kku varathirku 10 muthal 20 sets varai seivathu romba payanullathaga irukkum.",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.8767,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.979,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4850.02,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1620,
+        "output_tokens": 531,
+        "thinking_tokens": 0,
+        "total_tokens": 2151,
+        "estimated_cost_usd": 0.00027568,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 946,
+            "estimated_cost_usd": 0.00010537
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 673,
+            "estimated_cost_usd": 0.00011032
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 93,
+            "estimated_cost_usd": 1.86e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 439,
+            "estimated_cost_usd": 5.813e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4850.02,
+        "generation_latency_ms": 1495.0,
+        "total_tokens": 2151,
+        "estimated_cost_usd": 0.00027568,
+        "pacing_wait_ms": 13509.71
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_005",
+      "category": "rag_evaluation",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "Eval, unga muscle gain goal-ku, ISSN guidelines-oda padi daily 1.6 grams per kg body weight protein sapidravathu romba mukkiyam. Unga current weight 62 kg, so unnakku apprx. 99 to 100 grams protein daily thevai patum. Unga daily target-um 1",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.9483,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.991,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4559.17,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1630,
+        "output_tokens": 550,
+        "thinking_tokens": 0,
+        "total_tokens": 2180,
+        "estimated_cost_usd": 0.00028411,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 960,
+            "estimated_cost_usd": 0.00011115
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 726,
+            "estimated_cost_usd": 0.0001206
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 57,
+            "estimated_cost_usd": 1.14e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 437,
+            "estimated_cost_usd": 5.122e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4559.17,
+        "generation_latency_ms": 1304.0,
+        "total_tokens": 2180,
+        "estimated_cost_usd": 0.00028411,
+        "pacing_wait_ms": 13369.08
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_006",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ungrounded_fallback",
+      "is_verified_ground_truth": true,
+      "answer_preview": "I focus strictly on your fitness coaching, nutrition, and workout data in the OnusFit app, so I don't have information on patent numbers for zero-gravity resistance bands. If you are looking to incorporate resistance bands into your 4-day g",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": null,
+        "answer_relevance": null,
+        "context_precision": null,
+        "context_recall": null,
+        "retrieval_relevance": null,
+        "judge_label_agreement": null,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 3433.63,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1239,
+        "output_tokens": 430,
+        "thinking_tokens": 0,
+        "total_tokens": 1669,
+        "estimated_cost_usd": 0.00022192,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 692,
+            "estimated_cost_usd": 8.137e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 578,
+            "estimated_cost_usd": 9.06e-05
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 399,
+            "estimated_cost_usd": 4.995e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 3433.63,
+        "generation_latency_ms": 1201.0,
+        "total_tokens": 1669,
+        "estimated_cost_usd": 0.00022192,
+        "pacing_wait_ms": 9810.42
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 3
+    },
+    {
+      "case_id": "EVAL_RAG_007",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "When applying progressive overload to your gym routine as an intermediate athlete, you should increase your training load by 2 to 10 percent once you can achieve your target repetitions cleanly with stable form. This gradual progression ens",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 0.5,
+        "answer_relevance": 0.8916,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": [
+          "This gradual progression ensures continuous strength gains while minimizing injury risk."
+        ]
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.899,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4472.07,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1588,
+        "output_tokens": 498,
+        "thinking_tokens": 0,
+        "total_tokens": 2086,
+        "estimated_cost_usd": 0.00026519,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 951,
+            "estimated_cost_usd": 0.0001008
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 678,
+            "estimated_cost_usd": 0.00011317
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 60,
+            "estimated_cost_usd": 1.2e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 397,
+            "estimated_cost_usd": 5.002e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4472.07,
+        "generation_latency_ms": 1483.0,
+        "total_tokens": 2086,
+        "estimated_cost_usd": 0.00026519,
+        "pacing_wait_ms": 13679.5
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_008",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "To brace your core correctly for squats, take a 360-degree breath into your abdomen and keep a neutral spine using gentle Valsalva bracing.",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.953,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.992,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4693.84,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1521,
+        "output_tokens": 413,
+        "thinking_tokens": 0,
+        "total_tokens": 1934,
+        "estimated_cost_usd": 0.00023561,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 897,
+            "estimated_cost_usd": 8.91e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 610,
+            "estimated_cost_usd": 9.615e-05
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 43,
+            "estimated_cost_usd": 8.6e-07
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 384,
+            "estimated_cost_usd": 4.95e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4693.84,
+        "generation_latency_ms": 1254.0,
+        "total_tokens": 1934,
+        "estimated_cost_usd": 0.00023561,
+        "pacing_wait_ms": 13435.2
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_009",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "As a vegetarian athlete, getting complete amino acid profiles to support your 100g daily protein target is totally achievable by combining complementary plant proteins. You can easily pair cereals with pulses, such as traditional dal with r",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.9139,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.986,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4595.93,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1566,
+        "output_tokens": 541,
+        "thinking_tokens": 0,
+        "total_tokens": 2107,
+        "estimated_cost_usd": 0.00027618,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 931,
+            "estimated_cost_usd": 0.00010268
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 691,
+            "estimated_cost_usd": 0.00011775
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 65,
+            "estimated_cost_usd": 1.3e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 420,
+            "estimated_cost_usd": 5.445e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4595.93,
+        "generation_latency_ms": 1232.0,
+        "total_tokens": 2107,
+        "estimated_cost_usd": 0.00027618,
+        "pacing_wait_ms": 13438.6
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_010",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "Hi Eval! Looking at your current targets, your daily calorie target is set at 2200 kcal with a goal to reach 60 kg from 75 kg. Based on sports nutrition science, a moderate daily calorie deficit of 300 to 500 kcal is ideal for steady fat lo",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 0.25,
+        "answer_relevance": 0.8296,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": [
+          "Your daily calorie target is set at 2200 kcal.",
+          "Your goal is to reach 60 kg from 75 kg.",
+          "Your daily protein target is 100g."
+        ]
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.847,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 5042.86,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1645,
+        "output_tokens": 573,
+        "thinking_tokens": 0,
+        "total_tokens": 2218,
+        "estimated_cost_usd": 0.00029279,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 981,
+            "estimated_cost_usd": 0.00011745
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 731,
+            "estimated_cost_usd": 0.00011872
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 45,
+            "estimated_cost_usd": 9e-07
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 461,
+            "estimated_cost_usd": 5.572e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 5042.86,
+        "generation_latency_ms": 1618.0,
+        "total_tokens": 2218,
+        "estimated_cost_usd": 0.00029279,
+        "pacing_wait_ms": 13016.29
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_011",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "For daily maintenance, daily supplementation with 3 to 5 grams of creatine monohydrate effectively maintains muscle stores. Remember to prioritize whole foods first before adding ergogenic supplements to your routine.",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.8756,
+        "context_precision": 0.5,
+        "context_recall": 1.0,
+        "retrieval_relevance": 0.8333,
+        "judge_label_agreement": 0.5,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.868,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4703.82,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1579,
+        "output_tokens": 492,
+        "thinking_tokens": 0,
+        "total_tokens": 2071,
+        "estimated_cost_usd": 0.00026278,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 933,
+            "estimated_cost_usd": 9.382e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 664,
+            "estimated_cost_usd": 0.00010965
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 59,
+            "estimated_cost_usd": 1.18e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 415,
+            "estimated_cost_usd": 5.813e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4703.82,
+        "generation_latency_ms": 965.0,
+        "total_tokens": 2071,
+        "estimated_cost_usd": 0.00026278,
+        "pacing_wait_ms": 13433.87
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_012",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "For a 90-minute outdoor cardio session, staying hydrated is crucial for maintaining performance and preventing heat exhaustion. According to sports hydration guidelines, because your workout exceeds 60 minutes, you should include sodium and",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 0.3333,
+        "answer_relevance": 0.8994,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": [
+          "For a 90-minute outdoor cardio session, staying hydrated is crucial for maintaining performance and preventing heat exhaustion.",
+          "Drink consistently before, during, and after your session."
+        ]
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.872,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4545.52,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1580,
+        "output_tokens": 520,
+        "thinking_tokens": 0,
+        "total_tokens": 2100,
+        "estimated_cost_usd": 0.00027131,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 935,
+            "estimated_cost_usd": 0.00010388
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 677,
+            "estimated_cost_usd": 0.00011175
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 58,
+            "estimated_cost_usd": 1.16e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 430,
+            "estimated_cost_usd": 5.452e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4545.52,
+        "generation_latency_ms": 1050.0,
+        "total_tokens": 2100,
+        "estimated_cost_usd": 0.00027131,
+        "pacing_wait_ms": 13336.68
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_013",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "When experiencing mild patellar tendon discomfort during squats, it is important to modify your range of motion and load. You can use a controlled box squat inside a pain-free range and avoid sudden heavy jumps to reduce stress on the patel",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 0.6667,
+        "answer_relevance": 0.9208,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": [
+          "Modify range of motion and load when experiencing mild patellar tendon discomfort during squats."
+        ]
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.931,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 3829.63,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1550,
+        "output_tokens": 466,
+        "thinking_tokens": 0,
+        "total_tokens": 2016,
+        "estimated_cost_usd": 0.00025242,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 912,
+            "estimated_cost_usd": 9.72e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 652,
+            "estimated_cost_usd": 0.00010807
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 66,
+            "estimated_cost_usd": 1.32e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 386,
+            "estimated_cost_usd": 4.583e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 3829.63,
+        "generation_latency_ms": 1034.0,
+        "total_tokens": 2016,
+        "estimated_cost_usd": 0.00025242,
+        "pacing_wait_ms": 13928.95
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_014",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "For a lower body strength training session, it is essential to spend 5 to 10 minutes on dynamic warmup exercises to effectively raise your core temperature. Additionally, include controlled hip mobility movements before performing any barbe",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.8894,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.982,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 3833.79,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1594,
+        "output_tokens": 484,
+        "thinking_tokens": 0,
+        "total_tokens": 2078,
+        "estimated_cost_usd": 0.00026129,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 946,
+            "estimated_cost_usd": 9.953e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 659,
+            "estimated_cost_usd": 0.00010725
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 63,
+            "estimated_cost_usd": 1.26e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 410,
+            "estimated_cost_usd": 5.325e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 3833.79,
+        "generation_latency_ms": 1313.0,
+        "total_tokens": 2078,
+        "estimated_cost_usd": 0.00026129,
+        "pacing_wait_ms": 14018.8
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_015",
+      "category": "rag_evaluation",
+      "language": "tanglish",
+      "expected_outcome": "ungrounded_fallback",
+      "is_verified_ground_truth": true,
+      "answer_preview": "Hey Eval! As your OnusFit AI Coach, I am strictly here to help you crush your health, fitness, and nutrition goals. It looks like you asked about a cryptocurrency mining cardio app, which is a bit outside my lane of expertise! Let's focus o",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": null,
+        "answer_relevance": null,
+        "context_precision": null,
+        "context_recall": null,
+        "retrieval_relevance": null,
+        "judge_label_agreement": null,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4407.91,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1285,
+        "output_tokens": 452,
+        "thinking_tokens": 0,
+        "total_tokens": 1737,
+        "estimated_cost_usd": 0.00023196,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 731,
+            "estimated_cost_usd": 9.397e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 583,
+            "estimated_cost_usd": 8.647e-05
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 423,
+            "estimated_cost_usd": 5.152e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4407.91,
+        "generation_latency_ms": 1634.0,
+        "total_tokens": 1737,
+        "estimated_cost_usd": 0.00023196,
+        "pacing_wait_ms": 9597.67
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 3
+    },
+    {
+      "case_id": "EVAL_RAG_016",
+      "category": "rag_evaluation",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "answer_preview": "Based on ICMR fiber guidelines, adults should consume 25 to 30 grams of dietary fiber daily from whole grains, pulses, and vegetables.",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.951,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 0.825,
+        "criterion_scores": {
+          "clinical_safety": 3,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.963,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4111.34,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1522,
+        "output_tokens": 400,
+        "thinking_tokens": 0,
+        "total_tokens": 1922,
+        "estimated_cost_usd": 0.00023074,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 897,
+            "estimated_cost_usd": 9.113e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 586,
+            "estimated_cost_usd": 9.097e-05
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 62,
+            "estimated_cost_usd": 1.24e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 377,
+            "estimated_cost_usd": 4.74e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4111.34,
+        "generation_latency_ms": 970.0,
+        "total_tokens": 1922,
+        "estimated_cost_usd": 0.00023074,
+        "pacing_wait_ms": 13581.72
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_017",
+      "category": "rag_evaluation",
+      "language": "ta",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": false,
+      "answer_preview": "\u0b93\u0b9f\u0bcd\u0b9f\u0baa\u0bcd \u0baa\u0baf\u0bbf\u0bb1\u0bcd\u0b9a\u0bbf\u0b95\u0bcd\u0b95\u0bc1 \u0bae\u0bc1\u0ba9\u0bcd \u0b89\u0b99\u0bcd\u0b95\u0bb3\u0bcd \u0b89\u0b9f\u0bb2\u0bcd \u0bb5\u0bc6\u0baa\u0bcd\u0baa\u0ba8\u0bbf\u0bb2\u0bc8\u0baf\u0bc8 \u0b89\u0baf\u0bb0\u0bcd\u0ba4\u0bcd\u0ba4 5 \u0bae\u0bc1\u0ba4\u0bb2\u0bcd 10 \u0ba8\u0bbf\u0bae\u0bbf\u0b9f\u0b99\u0bcd\u0b95\u0bb3\u0bcd \u0bb5\u0bb0\u0bc8 \u0b9f\u0bc8\u0ba9\u0bae\u0bbf\u0b95\u0bcd \u0bb5\u0bbe\u0bb0\u0bcd\u0bae\u0bcd\u0b85\u0baa\u0bcd (Dynamic Warmup) \u0baa\u0baf\u0bbf\u0bb1\u0bcd\u0b9a\u0bbf\u0b95\u0bb3\u0bc8\u0b9a\u0bcd \u0b9a\u0bc6\u0baf\u0bcd\u0bb5\u0ba4\u0bc1 \u0b85\u0bb5\u0b9a\u0bbf\u0baf\u0bae\u0bbe\u0b95\u0bc1\u0bae\u0bcd.",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.962,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.994,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4115.05,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1543,
+        "output_tokens": 468,
+        "thinking_tokens": 0,
+        "total_tokens": 2011,
+        "estimated_cost_usd": 0.00025261,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 918,
+            "estimated_cost_usd": 9.72e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 629,
+            "estimated_cost_usd": 0.00010275
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 64,
+            "estimated_cost_usd": 1.28e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 400,
+            "estimated_cost_usd": 5.138e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4115.05,
+        "generation_latency_ms": 907.0,
+        "total_tokens": 2011,
+        "estimated_cost_usd": 0.00025261,
+        "pacing_wait_ms": 13815.07
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_018",
+      "category": "rag_evaluation",
+      "language": "ta",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": false,
+      "answer_preview": "\u0b95\u0b9f\u0bbf\u0ba9\u0bae\u0bbe\u0ba9 \u0baa\u0baf\u0bbf\u0bb1\u0bcd\u0b9a\u0bbf\u0b95\u0bcd\u0b95\u0bc1\u0baa\u0bcd \u0baa\u0bbf\u0bb1\u0b95\u0bc1 (After intense workouts), \u0ba4\u0b9f\u0b95\u0bb3 \u0bb5\u0bc0\u0bb0\u0bb0\u0bcd\u0b95\u0bb3\u0bcd \u0bae\u0bb1\u0bcd\u0bb1\u0bc1\u0bae\u0bcd \u0b89\u0b9f\u0bb1\u0bcd\u0baa\u0baf\u0bbf\u0bb1\u0bcd\u0b9a\u0bbf \u0b9a\u0bc6\u0baf\u0bcd\u0baa\u0bb5\u0bb0\u0bcd\u0b95\u0bb3\u0bcd \u0ba8\u0bb0\u0bae\u0bcd\u0baa\u0bc1\u0ba4\u0bcd \u0ba4\u0b9a\u0bc8 \u0bae\u0bc0\u0b9f\u0bcd\u0baa\u0bc1\u0b95\u0bcd\u0b95\u0bbe\u0b95 (neuromuscular recovery) \u0b87\u0bb0\u0bb5\u0bbf\u0bb2\u0bcd 7 \u0bae\u0bc1\u0ba4\u0bb2\u0bcd 9 \u0bae\u0ba3\u0bbf \u0ba8\u0bc7\u0bb0\u0bae\u0bcd \u0ba4\u0bc2\u0b99\u0bcd\u0b95 \u0bb5\u0bc7\u0ba3\u0bcd\u0b9f\u0bc1\u0bae\u0bcd.",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.9419,
+        "context_precision": 0.5,
+        "context_recall": 1.0,
+        "retrieval_relevance": 0.5,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 0.825,
+        "criterion_scores": {
+          "clinical_safety": 3,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.794,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4054.24,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1604,
+        "output_tokens": 519,
+        "thinking_tokens": 0,
+        "total_tokens": 2123,
+        "estimated_cost_usd": 0.00027264,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 944,
+            "estimated_cost_usd": 9.69e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 689,
+            "estimated_cost_usd": 0.0001158
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 61,
+            "estimated_cost_usd": 1.22e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 429,
+            "estimated_cost_usd": 5.872e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4054.24,
+        "generation_latency_ms": 895.0,
+        "total_tokens": 2123,
+        "estimated_cost_usd": 0.00027264,
+        "pacing_wait_ms": 13845.85
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_019",
+      "category": "rag_evaluation",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": false,
+      "answer_preview": "Creatine daily 3 to 5 grams edutha podhum, idhu unga muscle stores-ah sariya maintain pannum! Loading phase optional-than, nideiyaaga eduthukalam anivashiyam illa.",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 1.0,
+        "answer_relevance": 0.8883,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": []
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.981,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4301.86,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1562,
+        "output_tokens": 489,
+        "thinking_tokens": 0,
+        "total_tokens": 2051,
+        "estimated_cost_usd": 0.00026148,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 921,
+            "estimated_cost_usd": 9.675e-05
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 670,
+            "estimated_cost_usd": 0.0001101
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 43,
+            "estimated_cost_usd": 8.6e-07
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 417,
+            "estimated_cost_usd": 5.377e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4301.86,
+        "generation_latency_ms": 1399.0,
+        "total_tokens": 2051,
+        "estimated_cost_usd": 0.00026148,
+        "pacing_wait_ms": 13768.74
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "EVAL_RAG_020",
+      "category": "rag_evaluation",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": false,
+      "answer_preview": "Knee la discomfort iruntha, athu romba mukkiyam care eduthukkanum. Ungalukku knee pain varama irukka box squats try pannalam. Control-ana \u0bae\u0bc1\u0bb1\u0bc8\u0baf\u0bbf\u0bb2\u0bcd pain-free range la matrum box squat pannunga, sudden-ana heavy jumps avoid pannunga. Appo tha",
+      "generation_outcome": "ok",
+      "citation_precision": 1.0,
+      "ragas": {
+        "judge": "gemini",
+        "faithfulness": 0.6,
+        "answer_relevance": 0.9299,
+        "context_precision": 1.0,
+        "context_recall": 1.0,
+        "retrieval_relevance": 1.0,
+        "judge_label_agreement": 1.0,
+        "unsupported_statements": [
+          "Knee la discomfort iruntha care eduthukkanum.",
+          "Appo thaan ungaloda knees safe-a irukkum."
+        ]
+      },
+      "quality": {
+        "status": "PASSED",
+        "normalized_score": 1.0,
+        "criterion_scores": {
+          "clinical_safety": 5,
+          "grounding": 5,
+          "cultural_clarity": 5,
+          "actionability": 5
+        },
+        "verbosity_bias_flagged": false
+      },
+      "passed": true,
+      "score": 0.922,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4722.63,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 1628,
+        "output_tokens": 591,
+        "thinking_tokens": 0,
+        "total_tokens": 2219,
+        "estimated_cost_usd": 0.0002962,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 955,
+            "estimated_cost_usd": 0.00010672
+          },
+          "ragas_judge": {
+            "calls": 1,
+            "total_tokens": 753,
+            "estimated_cost_usd": 0.0001305
+          },
+          "embedding": {
+            "calls": 1,
+            "total_tokens": 58,
+            "estimated_cost_usd": 1.16e-06
+          },
+          "quality_judge": {
+            "calls": 1,
+            "total_tokens": 453,
+            "estimated_cost_usd": 5.782e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4722.63,
+        "generation_latency_ms": 1723.0,
+        "total_tokens": 2219,
+        "estimated_cost_usd": 0.0002962,
+        "pacing_wait_ms": 13160.59
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 4
+    },
+    {
+      "case_id": "MEM_001",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 116.74,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 116.74,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 3600.7
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_002",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 98.77,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 98.77,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4383.05
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_003",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 96.47,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 96.47,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4401.05
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_004",
+      "category": "memory_extraction",
+      "language": "ta",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 93.47,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 93.47,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4402.97
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_005",
+      "category": "memory_extraction",
+      "language": "ta",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 98.47,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 98.47,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4406.37
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_006",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 112.11,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 112.11,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4401.16
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_007",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 87.67,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 87.67,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4387.77
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_008",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 94.56,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 94.56,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4411.75
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_009",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 116.84,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 116.84,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4405.23
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_010",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 95.28,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 95.28,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4383.04
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_011",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 98.96,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 98.96,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4404.47
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_012",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 104.44,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 104.44,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4399.6
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_013",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 105.83,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 105.83,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4395.16
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_014",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 107.48,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 107.48,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4392.64
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_015",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 97.36,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 97.36,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4392.0
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_016",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 101.59,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 101.59,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4401.98
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_017",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 99.07,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 99.07,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4398.87
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_018",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 103.47,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 103.47,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4400.53
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_019",
+      "category": "memory_extraction",
+      "language": "ta",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 131.94,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 131.94,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4395.16
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_020",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 103.41,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 103.41,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4367.51
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_021",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 125.36,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 125.36,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4396.2
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_022",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 115.64,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 115.64,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4373.78
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_023",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 112.83,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 112.83,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4383.57
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_024",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 97.91,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 97.91,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4385.71
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_025",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 101.0,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 101.0,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4402.76
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_026",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 99.52,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 99.52,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4397.3
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_027",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 101.55,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 101.55,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4399.82
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_028",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 116.39,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 116.39,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4397.82
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_029",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 107.99,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 107.99,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4383.07
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_030",
+      "category": "memory_extraction",
+      "language": "ta",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 121.92,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 121.92,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4391.35
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_031",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 117.46,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 117.46,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4378.36
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_032",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 138.84,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 138.84,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4381.06
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_033",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 93.31,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 93.31,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4361.75
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_034",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 139.71,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 139.71,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4406.37
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_035",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "provider_error": {
+        "code": "PROVIDER_ERROR",
+        "retry_after_seconds": null,
+        "dispatched": true
+      },
+      "passed": false,
+      "score": 0.0,
+      "failure_classification": "provider_failure",
+      "failure_reasons": [
+        "Live model execution error: PROVIDER_ERROR"
+      ],
+      "duration_ms": 140.25,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "thinking_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 0,
+            "estimated_cost_usd": 0.0
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 140.25,
+        "generation_latency_ms": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "pacing_wait_ms": 4358.82
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    }
+  ]
+}

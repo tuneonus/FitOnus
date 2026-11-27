@@ -10,7 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from tests.evals.evaluators.performance import summarize_performance_results
+from tests.evals.evaluators.performance import compute_percentile, summarize_performance_results
+from tests.evals.evaluators.ragas_metrics import RAGAS_METRICS, summarize_ragas
 from tests.evals.gates import compute_category_breakdown
 from tests.evals.schemas import BenchmarkRunConfig
 
@@ -23,6 +24,8 @@ def generate_json_report(
     run_config: BenchmarkRunConfig | None = None,
     regression_gate: dict[str, Any] | None = None,
     judge_summary: dict[str, Any] | None = None,
+    live_meta: dict[str, Any] | None = None,
+    datasets: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compile structured JSON evaluation report."""
     total_cases = len(case_results)
@@ -77,6 +80,24 @@ def generate_json_report(
             "cases_evaluated": 0,
         },
         "regression_gate": regression_gate,
+        "datasets": datasets or {},
+        "ragas_summary": summarize_ragas(case_results),
+        "quality_summary": summarize_quality(case_results),
+        "cost_by_role": summarize_cost_by_role(case_results),
+        "live_run": {
+            k: live_meta[k]
+            for k in (
+                "skipped_unsupported_cases",
+                "judge_model",
+                "provider_retries",
+                "provider_wait_s",
+                "provider_retry_cost_usd",
+                "min_call_interval_s",
+                "pacing_wait_s",
+                "langsmith",
+            )
+            if live_meta and k in live_meta
+        },
         "results": case_results,
     }
 
@@ -86,6 +107,60 @@ def generate_json_report(
             json.dump(report, f, indent=2)
 
     return report
+
+
+def summarize_quality(case_results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Rubric-judge (StructuredLlmJudge) results of live RAG cases, overall and per language."""
+    rows = [r for r in case_results if isinstance(r.get("quality"), dict)]
+    if not rows:
+        return {}
+
+    def _agg(items: list[dict[str, Any]]) -> dict[str, Any]:
+        scores = [float(i["quality"].get("normalized_score", 0.0)) for i in items]
+        return {
+            "cases": len(items),
+            "passed": sum(1 for i in items if i["quality"].get("status") == "PASSED"),
+            "mean_normalized_score": round(sum(scores) / len(scores), 4),
+        }
+
+    by_language: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        by_language.setdefault(str(r.get("language", "en")), []).append(r)
+    return {
+        "overall": _agg(rows),
+        "by_language": {lang: _agg(items) for lang, items in sorted(by_language.items())},
+    }
+
+
+def summarize_cost_by_role(case_results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Calls, tokens and estimated cost per call role (generation, judges, embeddings)."""
+    roles: dict[str, dict[str, Any]] = {}
+    gen_latencies: list[float] = []
+    for r in case_results:
+        for role, bucket in (r.get("token_usage", {}).get("by_role") or {}).items():
+            acc = roles.setdefault(role, {"calls": 0, "total_tokens": 0, "estimated_cost_usd": 0.0})
+            acc["calls"] += int(bucket.get("calls", 0))
+            acc["total_tokens"] += int(bucket.get("total_tokens", 0))
+            acc["estimated_cost_usd"] = round(
+                acc["estimated_cost_usd"] + float(bucket.get("estimated_cost_usd", 0.0)), 8
+            )
+        gen_ms = (r.get("performance") or {}).get("generation_latency_ms")
+        if isinstance(gen_ms, int | float) and gen_ms > 0:
+            gen_latencies.append(float(gen_ms))
+    if not roles:
+        return {}
+    total_cost = sum(v["estimated_cost_usd"] for v in roles.values())
+    return {
+        "roles": roles,
+        "total_estimated_cost_usd": round(total_cost, 6),
+        "avg_cost_per_case_usd": round(total_cost / max(1, len(case_results)), 8),
+        "generation_latency_p50_ms": compute_percentile(gen_latencies, 50.0),
+        "generation_latency_p95_ms": compute_percentile(gen_latencies, 95.0),
+    }
+
+
+def _fmt(value: Any) -> str:
+    return "n/a" if value is None else str(value)
 
 
 def generate_markdown_report(
@@ -189,6 +264,86 @@ def generate_markdown_report(
                 f"| **Total Tokens / Avg per Case** | {perf.get('total_tokens', 0)} / {perf.get('avg_tokens_per_case', 0.0)} |",
                 f"| **Estimated Total Cost (USD)** | ${perf.get('total_estimated_cost_usd', 0.0):.6f} |",
                 f"| **Clean Cancellation Rate** | {perf.get('clean_cancellation_rate', 1.0) * 100:.1f}% |",
+            ]
+        )
+
+    ragas = report_dict.get("ragas_summary") or {}
+    if ragas:
+        md.extend(
+            [
+                "",
+                f"## RAGAS Metrics (judge: `{ragas.get('judge')}`)",
+                "",
+                "| Slice | Cases | " + " | ".join(RAGAS_METRICS) + " |",
+                "| :--- | :--- | " + " | ".join(":---" for _ in RAGAS_METRICS) + " |",
+            ]
+        )
+        slices = [("overall", ragas.get("overall", {}))] + list(
+            (ragas.get("by_language") or {}).items()
+        )
+        for name, vals in slices:
+            md.append(
+                f"| `{name}` | {vals.get('cases', 0)} | "
+                + " | ".join(_fmt(vals.get(m)) for m in RAGAS_METRICS)
+                + " |"
+            )
+
+    quality = report_dict.get("quality_summary") or {}
+    if quality:
+        md.extend(["", "## Response Quality (rubric judge)", ""])
+        md.extend(["| Slice | Cases | Passed | Mean score |", "| :--- | :--- | :--- | :--- |"])
+        slices = [("overall", quality.get("overall", {}))] + list(
+            (quality.get("by_language") or {}).items()
+        )
+        for name, vals in slices:
+            md.append(
+                f"| `{name}` | {vals.get('cases')} | {vals.get('passed')} | "
+                f"{vals.get('mean_normalized_score')} |"
+            )
+
+    cost_roles = report_dict.get("cost_by_role") or {}
+    if cost_roles:
+        md.extend(
+            [
+                "",
+                "## Live Cost by Call Role",
+                "",
+                "| Role | Calls | Tokens | Est. cost (USD) |",
+                "| :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for role, vals in sorted(cost_roles.get("roles", {}).items()):
+            md.append(
+                f"| `{role}` | {vals['calls']} | {vals['total_tokens']} | "
+                f"${vals['estimated_cost_usd']:.6f} |"
+            )
+        md.append(
+            f"| **total** | | | ${cost_roles.get('total_estimated_cost_usd', 0.0):.6f} "
+            f"(avg ${cost_roles.get('avg_cost_per_case_usd', 0.0):.6f}/case; generation p50/p95 "
+            f"{cost_roles.get('generation_latency_p50_ms')}/"
+            f"{cost_roles.get('generation_latency_p95_ms')} ms) |"
+        )
+
+    live_run = report_dict.get("live_run") or {}
+    if live_run.get("provider_retries"):
+        md.extend(
+            [
+                "",
+                f"- **Provider retries:** {live_run['provider_retries']} (waited "
+                f"{live_run.get('provider_wait_s', 0)} s; discarded attempts cost "
+                f"${float(live_run.get('provider_retry_cost_usd', 0.0)):.6f}, included in the "
+                "run total)",
+            ]
+        )
+    langsmith = live_run.get("langsmith")
+    if isinstance(langsmith, dict):
+        md.extend(
+            [
+                "",
+                f"- **LangSmith:** project `{langsmith.get('project')}`, runs "
+                f"{langsmith.get('runs_started')}, feedback queued "
+                f"{langsmith.get('feedback_queued')} (failed {langsmith.get('feedback_failed')}, "
+                f"export failures after flush {langsmith.get('export_failures', 'n/a')})",
             ]
         )
 

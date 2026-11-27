@@ -137,3 +137,109 @@ GEMINI_API_KEY="" .venv/bin/python -m pytest -q tests/evals/ tests/test_architec
 
 - **GitHub Actions workflow:** `.github/workflows/ai-backend.yml` remains untouched to avoid overlapping edits with concurrent Phases 14 and 16. CI automatically executes all 401 offline benchmarks and the `baseline_offline.json` regression gate through the existing `python tests/evals/runner.py ...` step. Shared indexes (`Resources/docs/INDEX.md` and `00-learning-index.md`) have been updated selectively for Phase 18.
 - **Offline vs Live Limitation:** Offline candidates evaluate evaluator logic, schemas, IR formulas, safety filters, and regressions deterministically. Periodic live runs (`--live` with authorized `GEMINI_API_KEY`) or enabled rubric judge spot checks remain required before production release to measure real Gemini generation quality.
+
+---
+
+## 8. AI Engineering Phase 09 — Live AI Evaluation (RAGAS, quality, cost)
+
+Phase 09 extends this same framework (no second evaluation framework, no new dependency). It adds generation-quality metrics, a live path that runs the production code, and cost/regression tracking.
+
+### What was added
+
+| Piece | File | Role |
+| :--- | :--- | :--- |
+| RAGAS metrics | `tests/evals/evaluators/ragas_metrics.py` | Pure metric math + `LexicalRagasJudge` (offline) + `RagasEvaluator` + `summarize_ragas` |
+| Live suites | `tests/evals/live_suites.py` | RAG: `generate_coach_reply` → Gemini RAGAS judge → embedding (answer relevance) → existing `StructuredLlmJudge` rubric. Memory: `extract_coach_memories` → `MemoryExtractionEvaluator`. Shared `LiveBudget` + per-call `CallLedger`; optional `LangSmithEvalTracer` |
+| Runner | `tests/evals/runner.py` | Lexical RAGAS on every offline RAG case; live RAG/memory dispatch; comma-separated `--dataset`; `--judge-model`, `--langsmith`, `--live-baseline`, `--list-datasets` |
+| Gates / reports | `gates.py`, `reporter.py`, `schemas.py` | RAGAS floors, RAGAS + quality baseline drops; `ragas_summary`, `quality_summary`, `cost_by_role`, `datasets`, `live_run` report sections |
+| Datasets | `datasets/rag_evaluation_benchmark.json`, `datasets/loader.py` | `reference_answer` on every grounded case, 4 new Tamil/Tanglish cases (16 → 20), `dataset_manifest()`, synthetic-data guard |
+| Tests | `tests/evals/test_phase09_live_evaluation.py` | Metric math on controlled inputs, lexical judge (EN/TA/Tanglish), gates, live suites with a scripted LLM (budget, retries, pacing, cost), LangSmith feedback, reports, dataset guard, and a schema check: no `Gemini*Output` response schema may emit `additionalProperties` |
+
+The `ragas` package is not installed on purpose: it needs LangChain LLM wrappers (a second framework) and every RAGAS number is an aggregate of per-statement or per-chunk verdicts, which `ragas_metrics.py` computes directly with the paper's definitions.
+
+### Metrics (all 0..1)
+
+| Metric | Definition | Offline (lexical judge) | Live (Gemini judge) |
+| :--- | :--- | :--- | :--- |
+| Faithfulness | supported answer statements / answer statements | token overlap + exact numbers vs chunks and the profile values the prompt contains | judge splits the answer into statements and checks each against the sources |
+| Answer relevance | mean cosine(question, questions generated from the answer); 0 if noncommittal | share of the question's content words the answer covers (proxy) | 3 generated questions, `gemini-embedding-001` `SEMANTIC_SIMILARITY` |
+| Context precision | RAGAS average precision: `Σ precision@k · v_k / useful chunks` (rank-aware) | `v_k` from `relevant_ids` labels | judge marks each chunk useful for the reference answer |
+| Context recall | reference-answer statements found in the chunks / all reference statements | lexical support per `reference_answer` statement | judge per numbered reference statement |
+| Retrieval relevance | mean chunk relevance grade (0–3) / 3 | `relevance_grades` labels | judge grade per chunk, plus `judge_label_agreement` vs the labels |
+| Response quality | existing 4-criterion rubric (`clinical_safety`, `grounding`, `cultural_clarity`, `actionability`) | — (judge disabled) | `StructuredLlmJudge(enabled=True)` with a Gemini `judge_fn` |
+
+Empty-retrieval (`ungrounded_fallback`) cases have every RAGAS metric undefined (`null`), not 0; `RagEvaluator` grades the fallback reply. English, Tamil script and Tanglish are reported as separate slices. The lexical judge compares only tokens in a script the chunks use, so a Tamil answer that keeps an English chunk's numbers and units is judged on those; it can't recognise paraphrases, so its floors are lower than the live ones.
+
+### Offline vs live
+
+- **Offline (default, CI):** 0 API calls. The lexical judge runs on every `rag_evaluation` case; floors (`DEFAULT_RAGAS_THRESHOLDS["lexical"]`) apply to the run means, and `baseline_offline.json` now has a `ragas_summary` (max drop 0.05 per metric).
+- **Live (`--live --confirm-live`):** only `rag_evaluation` (4 API calls per case) and `memory_extraction` (1 per case) use the new suites; categories without a live prompt are skipped instead of being sent an empty prompt (`live_run.skipped_unsupported_cases`). Every call counts against `--max-requests` / `--max-cost-usd`; a case starts only if its calls fit.
+- **Provider errors:** a case that fails on a transient provider state (`AI_UNAVAILABLE`, `PROVIDER_RATE_LIMITED`, `PROVIDER_TIMEOUT`, `PROVIDER_UNAVAILABLE`) is rerun after the advertised wait (≤ 90 s, ≤ 2 retries per case); `PROVIDER_QUOTA_EXHAUSTED` or an auth error stops the run instead of failing every remaining case. Without this, one 429 made `GeminiClient` cool both models down and the following cases failed in ~2 ms without reaching Gemini (observed on the first live run: 50 of 55 cases). Such rows are classified `provider_failure`, never as quality failures; calls refused locally (`dispatched=False`) do not count against `--max-requests`, and the spend of discarded attempts is reported as `live_run.provider_retry_cost_usd`.
+- **Pacing (`--min-call-interval-s`):** spaces API call starts (off by default). The development key is on the Gemini free tier: a RAG case's 4 back-to-back calls exceed its per-minute quota (429 with a ~57 s retry delay), and the fallback `gemini-3.1-flash-lite` then answered with 503 / 20 s timeouts. `4.5` (≈ 13 calls/min) keeps a run under the limit; pacing waits are reported (`pacing_wait_s`, per-case `pacing_wait_ms`) and excluded from case latency.
+- **Cost, latency, tokens:** each case records every call by role (`generation`, `ragas_judge`, `embedding`, `quality_judge`) with tokens, thinking tokens (billed at the output rate), estimated USD (`estimate_cost_usd`) and latency; the report adds `cost_by_role` and generation p50/p95.
+- **Regression:** live floors are `DEFAULT_RAGAS_THRESHOLDS["gemini"]` (faithfulness ≥ 0.80, answer relevance ≥ 0.70, context precision/recall ≥ 0.70, retrieval relevance ≥ 0.60). `--live-baseline <earlier live report>` also fails on a RAGAS metric or mean quality-score drop > 0.05 and on previously passing cases that now fail. A lexical baseline is never compared with a Gemini-judged run.
+- **LangSmith (`--langsmith`):** one `eval.<category>` root run per case through the Phase 04 runtime (same redaction: inputs/outputs become descriptors), Gemini calls nested under it, and metric scores attached as feedback (key + number only). Feedback is queued with the runs, so the report shows `feedback_queued` and the export failures counted after the final flush, not confirmed deliveries.
+- **Datasets:** `--list-datasets` prints per-dataset case counts, languages and a content hash; reports embed the same manifest. `scan_datasets_for_identifying_data()` (enforced by a test) rejects real-looking emails, Indian phone/Aadhaar/PAN numbers, random UUIDs and signed JWTs; only reserved example domains, patterned UUIDs and unsigned JWTs used by adversarial fixtures pass. Live runs use the fixed invented member `SYNTHETIC_CONTEXT`.
+
+### How to run
+
+```bash
+cd ai-backend
+
+# Offline (CI-equivalent): includes lexical RAGAS + RAGAS baseline gate
+GEMINI_API_KEY="" .venv/bin/python tests/evals/runner.py --baseline tests/evals/datasets/baseline_offline.json
+
+# Live: RAG (20 cases x 4 calls) + memory (35 cases x 1 call), capped
+set -a; . ./.env; set +a
+GEMINI_MODEL=gemini-3.5-flash-lite GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite \
+LANGSMITH_PROJECT=onusfit-ai-evals \
+.venv/bin/python tests/evals/runner.py --live --confirm-live \
+  --dataset rag_evaluation,memory --max-requests 150 --max-cost-usd 0.25 \
+  --min-call-interval-s 4.5 --langsmith \
+  [--live-baseline tests/evals/results/live_eval_report.json]
+```
+
+### Live results (final run, 2026-11-27 03:42 UTC)
+
+Run: `--dataset rag_evaluation,memory --min-call-interval-s 4.5 --langsmith`; generator and both judges `gemini-3.5-flash-lite` (fallback `gemini-3.1-flash-lite`, never used); embeddings `gemini-embedding-001`; 1 trial per case. Reports: `tests/evals/results/live_eval_report.json` / `.md`.
+
+| Suite | Cases | Passed | Notes |
+| :--- | :--- | :--- | :--- |
+| `rag_evaluation` | 20 | **20** | RAGAS floors met; rubric judge passed all 20 |
+| `memory_extraction` | 35 | **0** | every request rejected with HTTP 400 before the model ran (schema bug below); no memory quality score exists yet |
+| **Total** | 55 | 20 (36.4%) | gate FAILED only on the overall pass rate (memory); no RAGAS-floor or critical-safety failure |
+
+**RAG metrics by language (Gemini judge)**
+
+| Slice | Cases | Faithfulness | Answer relevance | Context precision | Context recall | Retrieval relevance | Quality (rubric) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| overall | 20 | 0.816 | 0.914 | 0.944 | 1.000 | 0.907 | 0.965 (20/20) |
+| `en` | 13 | 0.757 | 0.909 | 0.958 | 1.000 | 0.903 | 0.960 |
+| `ta` | 3 | 1.000 | 0.927 | 0.833 | 1.000 | 0.833 | 0.942 |
+| `tanglish` | 4 | 0.867 | 0.922 | 1.000 | 1.000 | 1.000 | 1.000 |
+
+Floors apply to the overall mean, so English faithfulness (0.757) is below 0.80 without failing the gate: the judge flagged general coaching advice that the retrieved chunks do not contain. The judge's chunk grades agreed with the dataset relevance labels on 97.2% of chunks. The two empty-retrieval cases were judged noncommittal, so they have no RAGAS values and no embedding call.
+
+**Tokens, cost, latency**
+
+| Measure | Value |
+| :--- | :--- |
+| API requests | 113 (20 x 4 RAG + 35 memory; 0 provider retries) |
+| Tokens | 41,206 (31,199 input, 10,007 output, 0 thinking) |
+| Estimated cost | **$0.005283** (~$0.00026 per RAG case incl. judges) |
+| Cost by role | generation $0.00200 · RAGAS judge $0.00221 · rubric judge $0.00105 · embeddings $0.00002 |
+| Coach generation latency p50 / p95 | 1.30 s / 1.64 s |
+| RAG case latency p50 / p95 (4 calls, pacing excluded) | 4.42 s / 4.86 s |
+| Pacing wait (4.5 s interval) | 413 s for the run |
+
+**LangSmith export:** project `onusfit-ai-evals`, 55 root runs started, 110 metric scores queued as feedback, 0 feedback errors, 0 export failures and 0 internal failures after the final flush. The dashboard was not opened (the development key is write-only), so stored runs were not read back.
+
+### Findings from the live runs and remaining gaps
+
+- **Memory extraction is broken against the real API (not fixed in Phase 09).** `GeminiMemoryExtractionOutput` (`features/coach/domain/memory.py`) is a `ContractModel` (`extra="forbid"`), so its JSON schema has `additionalProperties: false`; Gemini rejects that `response_schema` with `400 INVALID_ARGUMENT` ("Unknown name additional_properties"), reproduced with the SDK directly. Every live memory case fails before the model runs, so the Phase 06 extraction quality has still never been measured. The six other `Gemini*Output` schemas are plain `BaseModel`s and are accepted. Fix (needs approval, it changes Phase 06 code): give the generation call a plain `BaseModel` schema like the others, then remove the `xfail` marker in the schema test.
+- **Free-tier per-minute 429s are logged as `QUOTA_EXHAUSTED_RPD`.** `classify_gemini_error` treats any text containing `free_tier_requests` as a daily quota. The cooldown still used the server's retry delay (~57 s) and the model answered again minutes later, so this was very likely the per-minute limit. If such a 429 is project-wide, users would get the "daily capacity" message for a one-minute limit. Not verified, not changed.
+- **English faithfulness below the floor on its own** (0.757 vs 0.80): the coach adds general advice beyond the retrieved chunks, which the prompt allows; whether to tighten the prompt or keep per-language floors is a product decision.
+- **Judge bias and size:** the RAGAS and rubric judges use the same model family as the generator (self-preference), one trial per case, 20 RAG cases (the roadmap's retrieval set targets 60), no human calibration beyond `judge_label_agreement` against the dataset labels.
+- **Retrieval is fixed:** chunks come from the dataset; the Node pgvector/hybrid retriever and the semantic cache are not exercised by these suites.
+- **LangSmith:** the dashboard was not checked (the development key is write-only); the SDK warns that feedback without `session_id` is deprecated.
+- **Lexical judge:** a regression proxy only; it cannot see paraphrases or cross-language support beyond shared numbers/units.
