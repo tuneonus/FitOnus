@@ -241,15 +241,7 @@ def test_dataset_manifest_records_counts_languages_and_hash() -> None:
         GeminiVoiceMealOutput,
         GeminiMultimodalMealOutput,
         GeminiTranscribeOutput,
-        pytest.param(
-            GeminiMemoryExtractionOutput,
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="Found by the Phase 09 live run: ContractModel(extra='forbid') emits "
-                "additionalProperties, Gemini answers 400 INVALID_ARGUMENT to every memory "
-                "extraction. Remove this marker when the schema is fixed.",
-            ),
-        ),
+        GeminiMemoryExtractionOutput,
     ],
 )
 def test_gemini_response_schemas_use_only_fields_the_api_accepts(schema: type[BaseModel]) -> None:

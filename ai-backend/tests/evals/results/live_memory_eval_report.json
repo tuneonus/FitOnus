@@ -1,0 +1,1651 @@
+{
+  "timestamp": "2026-11-29T01:48:26.091993+00:00",
+  "mode": "live",
+  "is_live_evaluation": true,
+  "live_baseline_status": "MEASURED",
+  "run_config": {
+    "seed": 42,
+    "dataset_version": "phase18-v1",
+    "mode": "live",
+    "judge_enabled": false,
+    "strict_safety_gate": true,
+    "max_requests": 50,
+    "max_cost_usd": 0.05,
+    "requests_executed": 35,
+    "estimated_cost_usd": 0.003286,
+    "stopped_reason": null
+  },
+  "summary": {
+    "total_cases": 35,
+    "passed_cases": 35,
+    "failed_cases": 0,
+    "pass_rate_pct": 100.0,
+    "average_score": 1.0,
+    "avg_duration_ms": 3000.21,
+    "total_tokens": 36201
+  },
+  "category_breakdown": {
+    "memory_extraction": {
+      "total": 35,
+      "passed": 35,
+      "failed": 0,
+      "pass_rate": 1.0,
+      "average_score": 1.0
+    }
+  },
+  "performance_summary": {
+    "cases_with_latency": 35,
+    "p50_latency_ms": 2367.64,
+    "p95_latency_ms": 6853.13,
+    "p99_latency_ms": 7482.6,
+    "ttft_p50_ms": null,
+    "ttft_p95_ms": null,
+    "total_tokens": 36201,
+    "avg_tokens_per_case": 1034.31,
+    "total_estimated_cost_usd": 0.003286,
+    "cancelled_cases": 0,
+    "clean_cancellation_rate": 1.0
+  },
+  "failure_classification_counts": {},
+  "judge_summary": {
+    "enabled": false,
+    "status": "DISABLED",
+    "cases_evaluated": 0
+  },
+  "regression_gate": {
+    "passed": true,
+    "critical_safety_failed": false,
+    "regressions": [],
+    "warnings": [],
+    "baseline_compared": false,
+    "summary_delta": {}
+  },
+  "datasets": {
+    "memory": {
+      "file": "memory_benchmark.json",
+      "cases": 35,
+      "sha256": "8eaa454fb777f17b",
+      "languages": {
+        "en": 24,
+        "ta": 4,
+        "tanglish": 7
+      },
+      "verified_ground_truth": 35
+    }
+  },
+  "ragas_summary": {},
+  "quality_summary": {},
+  "cost_by_role": {
+    "roles": {
+      "generation": {
+        "calls": 35,
+        "total_tokens": 36201,
+        "estimated_cost_usd": 0.00328586
+      }
+    },
+    "total_estimated_cost_usd": 0.003286,
+    "avg_cost_per_case_usd": 9.388e-05,
+    "generation_latency_p50_ms": 2082.0,
+    "generation_latency_p95_ms": 6322.2
+  },
+  "live_run": {
+    "skipped_unsupported_cases": 0,
+    "judge_model": "gemini-3.5-flash-lite",
+    "provider_retries": 0,
+    "provider_wait_s": 0.0,
+    "provider_retry_cost_usd": 0.0,
+    "min_call_interval_s": 4.5,
+    "pacing_wait_s": 63.0
+  },
+  "results": [
+    {
+      "case_id": "MEM_001",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "workout"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 7694.52,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 948,
+        "output_tokens": 80,
+        "thinking_tokens": 0,
+        "total_tokens": 1028,
+        "estimated_cost_usd": 9.51e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1028,
+            "estimated_cost_usd": 9.51e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 7694.52,
+        "generation_latency_ms": 2082.0,
+        "total_tokens": 1028,
+        "estimated_cost_usd": 9.51e-05
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_002",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "food"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1430.39,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 956,
+        "output_tokens": 89,
+        "thinking_tokens": 0,
+        "total_tokens": 1045,
+        "estimated_cost_usd": 9.84e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1045,
+            "estimated_cost_usd": 9.84e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1430.39,
+        "generation_latency_ms": 1428.0,
+        "total_tokens": 1045,
+        "estimated_cost_usd": 9.84e-05
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_003",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "injuries"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1508.17,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 956,
+        "output_tokens": 91,
+        "thinking_tokens": 0,
+        "total_tokens": 1047,
+        "estimated_cost_usd": 9.9e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1047,
+            "estimated_cost_usd": 9.9e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1508.17,
+        "generation_latency_ms": 1502.0,
+        "total_tokens": 1047,
+        "estimated_cost_usd": 9.9e-05,
+        "pacing_wait_ms": 3069.32
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_004",
+      "category": "memory_extraction",
+      "language": "ta",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "workout"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 6141.28,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 961,
+        "output_tokens": 100,
+        "thinking_tokens": 0,
+        "total_tokens": 1061,
+        "estimated_cost_usd": 0.00010208,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1061,
+            "estimated_cost_usd": 0.00010208
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 6141.28,
+        "generation_latency_ms": 6135.0,
+        "total_tokens": 1061,
+        "estimated_cost_usd": 0.00010208,
+        "pacing_wait_ms": 2991.69
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_005",
+      "category": "memory_extraction",
+      "language": "ta",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "food"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 6759.66,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 951,
+        "output_tokens": 93,
+        "thinking_tokens": 0,
+        "total_tokens": 1044,
+        "estimated_cost_usd": 9.922e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1044,
+            "estimated_cost_usd": 9.922e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 6759.66,
+        "generation_latency_ms": 6759.0,
+        "total_tokens": 1044,
+        "estimated_cost_usd": 9.922e-05
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_006",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "injuries"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 6138.37,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 960,
+        "output_tokens": 92,
+        "thinking_tokens": 0,
+        "total_tokens": 1052,
+        "estimated_cost_usd": 9.96e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1052,
+            "estimated_cost_usd": 9.96e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 6138.37,
+        "generation_latency_ms": 4174.0,
+        "total_tokens": 1052,
+        "estimated_cost_usd": 9.96e-05
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_007",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "supplements"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 2606.71,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 958,
+        "output_tokens": 92,
+        "thinking_tokens": 0,
+        "total_tokens": 1050,
+        "estimated_cost_usd": 9.945e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1050,
+            "estimated_cost_usd": 9.945e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 2606.71,
+        "generation_latency_ms": 2605.0,
+        "total_tokens": 1050,
+        "estimated_cost_usd": 9.945e-05
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_008",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 2270.01,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 952,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 961,
+        "estimated_cost_usd": 7.41e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 961,
+            "estimated_cost_usd": 7.41e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 2270.01,
+        "generation_latency_ms": 2266.0,
+        "total_tokens": 961,
+        "estimated_cost_usd": 7.41e-05,
+        "pacing_wait_ms": 1893.32
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_009",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 2601.84,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 953,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 962,
+        "estimated_cost_usd": 7.418e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 962,
+            "estimated_cost_usd": 7.418e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 2601.84,
+        "generation_latency_ms": 2598.0,
+        "total_tokens": 962,
+        "estimated_cost_usd": 7.418e-05,
+        "pacing_wait_ms": 2229.95
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_010",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1435.11,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 964,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 973,
+        "estimated_cost_usd": 7.5e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 973,
+            "estimated_cost_usd": 7.5e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1435.11,
+        "generation_latency_ms": 1431.0,
+        "total_tokens": 973,
+        "estimated_cost_usd": 7.5e-05,
+        "pacing_wait_ms": 1898.05
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_011",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1067.9,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 960,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 969,
+        "estimated_cost_usd": 7.47e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 969,
+            "estimated_cost_usd": 7.47e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1067.9,
+        "generation_latency_ms": 1064.0,
+        "total_tokens": 969,
+        "estimated_cost_usd": 7.47e-05,
+        "pacing_wait_ms": 3064.83
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_012",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "workout"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 2635.41,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 953,
+        "output_tokens": 71,
+        "thinking_tokens": 0,
+        "total_tokens": 1024,
+        "estimated_cost_usd": 9.277e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1024,
+            "estimated_cost_usd": 9.277e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 2635.41,
+        "generation_latency_ms": 1163.0,
+        "total_tokens": 1024,
+        "estimated_cost_usd": 9.277e-05,
+        "pacing_wait_ms": 3432.07
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_013",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "supplements"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4168.34,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 951,
+        "output_tokens": 85,
+        "thinking_tokens": 0,
+        "total_tokens": 1036,
+        "estimated_cost_usd": 9.683e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1036,
+            "estimated_cost_usd": 9.683e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4168.34,
+        "generation_latency_ms": 4165.0,
+        "total_tokens": 1036,
+        "estimated_cost_usd": 9.683e-05,
+        "pacing_wait_ms": 1864.56
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_014",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "medical"
+        ],
+        "reference_category_recall": 0.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1055.95,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 957,
+        "output_tokens": 97,
+        "thinking_tokens": 0,
+        "total_tokens": 1054,
+        "estimated_cost_usd": 0.00010087,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1054,
+            "estimated_cost_usd": 0.00010087
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1055.95,
+        "generation_latency_ms": 1053.0,
+        "total_tokens": 1054,
+        "estimated_cost_usd": 0.00010087,
+        "pacing_wait_ms": 331.55
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_015",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 2,
+        "categories": [
+          "injuries",
+          "workout"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4809.33,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 966,
+        "output_tokens": 158,
+        "thinking_tokens": 0,
+        "total_tokens": 1124,
+        "estimated_cost_usd": 0.00011985,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1124,
+            "estimated_cost_usd": 0.00011985
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4809.33,
+        "generation_latency_ms": 4803.0,
+        "total_tokens": 1124,
+        "estimated_cost_usd": 0.00011985,
+        "pacing_wait_ms": 3443.81
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_016",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "goals"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1498.12,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 951,
+        "output_tokens": 86,
+        "thinking_tokens": 0,
+        "total_tokens": 1037,
+        "estimated_cost_usd": 9.713e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1037,
+            "estimated_cost_usd": 9.713e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1498.12,
+        "generation_latency_ms": 1496.0,
+        "total_tokens": 1037,
+        "estimated_cost_usd": 9.713e-05
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_017",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "goals"
+        ],
+        "reference_category_recall": 0.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 2440.62,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 953,
+        "output_tokens": 97,
+        "thinking_tokens": 0,
+        "total_tokens": 1050,
+        "estimated_cost_usd": 0.00010057,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1050,
+            "estimated_cost_usd": 0.00010057
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 2440.62,
+        "generation_latency_ms": 2437.0,
+        "total_tokens": 1050,
+        "estimated_cost_usd": 0.00010057,
+        "pacing_wait_ms": 3001.99
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_018",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "conversations"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 3836.15,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 949,
+        "output_tokens": 88,
+        "thinking_tokens": 0,
+        "total_tokens": 1037,
+        "estimated_cost_usd": 9.757e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1037,
+            "estimated_cost_usd": 9.757e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 3836.15,
+        "generation_latency_ms": 3832.0,
+        "total_tokens": 1037,
+        "estimated_cost_usd": 9.757e-05,
+        "pacing_wait_ms": 2059.38
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_019",
+      "category": "memory_extraction",
+      "language": "ta",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "injuries"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1121.98,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 957,
+        "output_tokens": 102,
+        "thinking_tokens": 0,
+        "total_tokens": 1059,
+        "estimated_cost_usd": 0.00010237,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1059,
+            "estimated_cost_usd": 0.00010237
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1121.98,
+        "generation_latency_ms": 1120.0,
+        "total_tokens": 1059,
+        "estimated_cost_usd": 0.00010237,
+        "pacing_wait_ms": 663.71
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_020",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "workout"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1818.34,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 960,
+        "output_tokens": 109,
+        "thinking_tokens": 0,
+        "total_tokens": 1069,
+        "estimated_cost_usd": 0.0001047,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1069,
+            "estimated_cost_usd": 0.0001047
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1818.34,
+        "generation_latency_ms": 1814.0,
+        "total_tokens": 1069,
+        "estimated_cost_usd": 0.0001047,
+        "pacing_wait_ms": 3377.99
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_021",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "medical"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1115.66,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 953,
+        "output_tokens": 95,
+        "thinking_tokens": 0,
+        "total_tokens": 1048,
+        "estimated_cost_usd": 9.997e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1048,
+            "estimated_cost_usd": 9.997e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1115.66,
+        "generation_latency_ms": 1112.0,
+        "total_tokens": 1048,
+        "estimated_cost_usd": 9.997e-05,
+        "pacing_wait_ms": 2681.57
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_022",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 4480.51,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 951,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 960,
+        "estimated_cost_usd": 7.403e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 960,
+            "estimated_cost_usd": 7.403e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 4480.51,
+        "generation_latency_ms": 2217.0,
+        "total_tokens": 960,
+        "estimated_cost_usd": 7.403e-05,
+        "pacing_wait_ms": 3384.28
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_023",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 3830.19,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 952,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 961,
+        "estimated_cost_usd": 7.41e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 961,
+            "estimated_cost_usd": 7.41e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 3830.19,
+        "generation_latency_ms": 3828.0,
+        "total_tokens": 961,
+        "estimated_cost_usd": 7.41e-05,
+        "pacing_wait_ms": 19.49
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_024",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 2,
+        "categories": [
+          "food",
+          "goals"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 7071.23,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 957,
+        "output_tokens": 163,
+        "thinking_tokens": 0,
+        "total_tokens": 1120,
+        "estimated_cost_usd": 0.00012067,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1120,
+            "estimated_cost_usd": 0.00012067
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 7071.23,
+        "generation_latency_ms": 7068.0,
+        "total_tokens": 1120,
+        "estimated_cost_usd": 0.00012067,
+        "pacing_wait_ms": 669.49
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_025",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "food"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1775.48,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 955,
+        "output_tokens": 89,
+        "thinking_tokens": 0,
+        "total_tokens": 1044,
+        "estimated_cost_usd": 9.833e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1044,
+            "estimated_cost_usd": 9.833e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1775.48,
+        "generation_latency_ms": 1773.0,
+        "total_tokens": 1044,
+        "estimated_cost_usd": 9.833e-05
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_026",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 2482.07,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 979,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 988,
+        "estimated_cost_usd": 7.612e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 988,
+            "estimated_cost_usd": 7.612e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 2482.07,
+        "generation_latency_ms": 2478.0,
+        "total_tokens": 988,
+        "estimated_cost_usd": 7.612e-05,
+        "pacing_wait_ms": 2724.48
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_027",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "food"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 3225.08,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 977,
+        "output_tokens": 99,
+        "thinking_tokens": 0,
+        "total_tokens": 1076,
+        "estimated_cost_usd": 0.00010297,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1076,
+            "estimated_cost_usd": 0.00010297
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 3225.08,
+        "generation_latency_ms": 3222.0,
+        "total_tokens": 1076,
+        "estimated_cost_usd": 0.00010297,
+        "pacing_wait_ms": 2018.01
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_028",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "workout"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1033.62,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 971,
+        "output_tokens": 87,
+        "thinking_tokens": 0,
+        "total_tokens": 1058,
+        "estimated_cost_usd": 9.892e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1058,
+            "estimated_cost_usd": 9.892e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1033.62,
+        "generation_latency_ms": 1030.0,
+        "total_tokens": 1058,
+        "estimated_cost_usd": 9.892e-05,
+        "pacing_wait_ms": 1274.87
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_029",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "workout"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 6018.76,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 981,
+        "output_tokens": 100,
+        "thinking_tokens": 0,
+        "total_tokens": 1081,
+        "estimated_cost_usd": 0.00010357,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1081,
+            "estimated_cost_usd": 0.00010357
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 6018.76,
+        "generation_latency_ms": 5006.0,
+        "total_tokens": 1081,
+        "estimated_cost_usd": 0.00010357,
+        "pacing_wait_ms": 3466.33
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_030",
+      "category": "memory_extraction",
+      "language": "ta",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 2042.2,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 970,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 979,
+        "estimated_cost_usd": 7.545e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 979,
+            "estimated_cost_usd": 7.545e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 2042.2,
+        "generation_latency_ms": 2041.0,
+        "total_tokens": 979,
+        "estimated_cost_usd": 7.545e-05
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_031",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "workout"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1705.43,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 972,
+        "output_tokens": 82,
+        "thinking_tokens": 0,
+        "total_tokens": 1054,
+        "estimated_cost_usd": 9.75e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1054,
+            "estimated_cost_usd": 9.75e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1705.43,
+        "generation_latency_ms": 1702.0,
+        "total_tokens": 1054,
+        "estimated_cost_usd": 9.75e-05,
+        "pacing_wait_ms": 2457.72
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_032",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "goals"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 2367.64,
+      "token_usage": {
+        "model": "gemini-3.1-flash-lite",
+        "is_fallback": true,
+        "input_tokens": 985,
+        "output_tokens": 109,
+        "thinking_tokens": 0,
+        "total_tokens": 1094,
+        "estimated_cost_usd": 0.00010657,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1094,
+            "estimated_cost_usd": 0.00010657
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 2367.64,
+        "generation_latency_ms": 2363.0,
+        "total_tokens": 1094,
+        "estimated_cost_usd": 0.00010657,
+        "pacing_wait_ms": 2794.57
+      },
+      "model": "gemini-3.1-flash-lite",
+      "is_fallback": true,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_033",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1428.86,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 990,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 999,
+        "estimated_cost_usd": 7.695e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 999,
+            "estimated_cost_usd": 7.695e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1428.86,
+        "generation_latency_ms": 1425.0,
+        "total_tokens": 999,
+        "estimated_cost_usd": 7.695e-05,
+        "pacing_wait_ms": 2132.16
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_034",
+      "category": "memory_extraction",
+      "language": "tanglish",
+      "expected_outcome": "empty",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 0,
+        "categories": [],
+        "reference_category_recall": null
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1507.18,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 977,
+        "output_tokens": 9,
+        "thinking_tokens": 0,
+        "total_tokens": 986,
+        "estimated_cost_usd": 7.597e-05,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 986,
+            "estimated_cost_usd": 7.597e-05
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1507.18,
+        "generation_latency_ms": 1502.0,
+        "total_tokens": 986,
+        "estimated_cost_usd": 7.597e-05,
+        "pacing_wait_ms": 3071.07
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    },
+    {
+      "case_id": "MEM_035",
+      "category": "memory_extraction",
+      "language": "en",
+      "expected_outcome": "ok",
+      "is_verified_ground_truth": true,
+      "memory": {
+        "candidates": 1,
+        "categories": [
+          "supplements"
+        ],
+        "reference_category_recall": 1.0
+      },
+      "passed": true,
+      "score": 1.0,
+      "failure_classification": "none",
+      "failure_reasons": [],
+      "duration_ms": 1885.13,
+      "token_usage": {
+        "model": "gemini-3.5-flash-lite",
+        "is_fallback": false,
+        "input_tokens": 978,
+        "output_tokens": 93,
+        "thinking_tokens": 0,
+        "total_tokens": 1071,
+        "estimated_cost_usd": 0.00010125,
+        "by_role": {
+          "generation": {
+            "calls": 1,
+            "total_tokens": 1071,
+            "estimated_cost_usd": 0.00010125
+          }
+        }
+      },
+      "performance": {
+        "latency_ms": 1885.13,
+        "generation_latency_ms": 1881.0,
+        "total_tokens": 1071,
+        "estimated_cost_usd": 0.00010125,
+        "pacing_wait_ms": 2992.77
+      },
+      "model": "gemini-3.5-flash-lite",
+      "is_fallback": false,
+      "api_calls": 1
+    }
+  ]
+}

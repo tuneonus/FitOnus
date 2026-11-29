@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 
 from onusfit_ai.features.coach.application.prompts.memory_extraction import (
     build_memory_extraction_prompt,
@@ -17,7 +18,14 @@ from onusfit_ai.shared.llm.ports import LlmServiceError, TextGenerator
 from onusfit_ai.shared.llm.telemetry import log_ai_call
 
 logger = logging.getLogger("onusfit_ai.coach.memory")
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
+_CATEGORY_TAG = re.compile(r"^\s*\[[^\]]*\]\s*:?\s*")
+_NON_WORD = re.compile(r"[\W_]+")
+
+
+def _fact_key(text: str) -> str:
+    """Wording-insensitive key: drop a leading "[CATEGORY]:" tag, case and punctuation."""
+    return _NON_WORD.sub(" ", _CATEGORY_TAG.sub("", text)).casefold().strip()
 
 
 async def extract_coach_memories(
@@ -75,10 +83,14 @@ async def extract_coach_memories(
 
     # 2. Safety and quality hardening
     sanitized_candidates: list[ExtractedMemoryCandidate] = []
+    known_facts = {_fact_key(memory) for memory in request.existing_memories}
     clinical_keywords = ("pain", "injury", "injured", "surgery", "allergic", "allergy", "asthma")
     for cand in candidates:
         text = cand.text.strip()
         if not text or len(text) < 3:
+            continue
+        # A restatement of a known fact is not a new memory; an update (supersedes_quote) is.
+        if not cand.supersedes_quote and _fact_key(text) in known_facts:
             continue
 
         # Force sensitive=True for health/injuries/medical

@@ -1,7 +1,12 @@
 """Tests for AI Coach Memory Extraction service and API endpoint."""
 
+import json
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
+from google.genai import _transformers
+from pydantic import ValidationError
 
 from conftest import FakeLlm, make_token
 from onusfit_ai.features.coach.application.extraction import extract_coach_memories
@@ -154,3 +159,85 @@ def test_memory_extraction_api_endpoint_success(client: TestClient, fake_llm: Fa
 def test_memory_extraction_api_requires_auth(client: TestClient) -> None:
     response = client.post(URL, json=sample_request())
     assert response.status_code == 401
+
+
+# Regression: Phase 09 live run, Gemini 400 INVALID_ARGUMENT on `additionalProperties`.
+VALID_CANDIDATE = {
+    "category": "injuries",
+    "text": "Right shoulder aches during overhead press.",
+    "confidence": 0.9,
+    "sensitive": True,
+    "sourceQuote": "my right shoulder aches",
+}
+
+
+def test_memory_extraction_schema_omits_additional_properties() -> None:
+    schema = GeminiMemoryExtractionOutput.model_json_schema()
+    assert "additionalProperties" not in json.dumps(schema)
+    candidate = schema["$defs"]["ExtractedMemoryCandidate"]
+    assert {"category", "text", "confidence", "sourceQuote"} <= set(candidate["required"])
+
+
+def test_memory_extraction_schema_converts_for_gemini_developer_api() -> None:
+    developer_api_client = SimpleNamespace(vertexai=False)
+    converted = _transformers.t_schema(developer_api_client, GeminiMemoryExtractionOutput)  # type: ignore[arg-type]
+    assert converted is not None
+    assert "additional_properties" not in json.dumps(converted.model_dump(exclude_none=True))
+
+
+def test_memory_extraction_validation_still_rejects_unknown_fields() -> None:
+    assert GeminiMemoryExtractionOutput.model_validate({"candidates": [VALID_CANDIDATE]})
+    with pytest.raises(ValidationError):
+        GeminiMemoryExtractionOutput.model_validate({"candidates": [], "extra": 1})
+    with pytest.raises(ValidationError):
+        GeminiMemoryExtractionOutput.model_validate(
+            {"candidates": [{**VALID_CANDIDATE, "unexpected": "x"}]}
+        )
+    # The Node-facing response contract keeps its strict schema.
+    assert "additionalProperties" in str(ExtractedMemoryCandidate.model_json_schema())
+
+
+# Regression: MEM_030 (live), a restated known fact must not become a new memory.
+def test_prompt_dedups_by_meaning_across_languages() -> None:
+    prompt = build_memory_extraction_prompt(
+        [ChatTurn(role="user", text="any")], existing_memories=["[FOOD]: Does not eat eggs"]
+    )
+    assert "Compare by MEANING, not wording, language, or script" in prompt
+    assert "ONLY if it adds a new detail or changes it" in prompt
+
+
+def _candidate(text: str, supersedes: str | None = None) -> ExtractedMemoryCandidate:
+    return ExtractedMemoryCandidate(
+        category="food",
+        text=text,
+        confidence=0.9,
+        source_quote="quote",
+        supersedes_quote=supersedes,
+    )
+
+
+@pytest.mark.asyncio
+async def test_extraction_drops_restated_known_fact_but_keeps_new_and_updated(
+    fake_llm: FakeLlm,
+) -> None:
+    fake_llm.parsed = GeminiMemoryExtractionOutput(
+        candidates=[
+            _candidate("does not eat eggs."),  # restatement of the tagged memory
+            _candidate("Now eats eggs", supersedes="Does not eat eggs"),  # update
+            _candidate("Does not eat eggs", supersedes="Vegan"),  # update with same wording
+            _candidate("Prefers paneer for protein"),  # genuinely new
+        ]
+    )
+    request = MemoryExtractionRequest(
+        turns=[ChatTurn(role="user", text="any")],
+        existing_memories=["[FOOD]: Does not eat eggs", "Vegan"],
+        model=ModelSelection(primary="gemini-3.5-flash-lite"),
+    )
+
+    response = await extract_coach_memories(request, fake_llm, trace_id="t")  # type: ignore[arg-type]
+
+    assert [c.text for c in response.candidates] == [
+        "Now eats eggs",
+        "Does not eat eggs",
+        "Prefers paneer for protein",
+    ]

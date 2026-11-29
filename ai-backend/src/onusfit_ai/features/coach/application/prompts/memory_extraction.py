@@ -36,6 +36,8 @@ CRITICAL RULES:
 
 6. AVOID DUPLICATES & DETECT CONTRADICTIONS:
    - Check the provided EXISTING MEMORIES. If an extracted fact is already known, do not extract a duplicate.
+   - Compare by MEANING, not wording, language, or script. A fact restated in another language (Tamil, Tanglish, English), with synonyms, or as a reminder of something said before is a duplicate when it adds no new detail and changes nothing: return 0 candidates for it.
+   - Extract a fact that overlaps an existing memory ONLY if it adds a new detail or changes it.
    - If the user explicitly states a change of preference that contradicts an existing memory (e.g., "I started eating eggs now" when an existing memory says "Vegan"), extract the new fact and set `supersedes_quote` to the prior fact/preference.
 
 7. CONFIDENCE:
