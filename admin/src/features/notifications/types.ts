@@ -1,5 +1,6 @@
 // Mirrors backend/src/modules/notifications. Kept as plain types so the dashboard has no runtime dependency on the API.
 
+/** Categories administrators can send. The server-only `subscription` category is never offered here. */
 export const SERVER_CATEGORIES = ['announcements', 'challenges', 'coach_insights', 'goal_updates'] as const;
 export type NotificationCategory = (typeof SERVER_CATEGORIES)[number];
 
@@ -17,6 +18,8 @@ export const NOTIFICATION_DESTINATIONS = [
   'badges',
   'weekly_report',
   'notifications',
+  'subscription',
+  'ai_usage',
 ] as const;
 export type NotificationDestination = (typeof NOTIFICATION_DESTINATIONS)[number];
 

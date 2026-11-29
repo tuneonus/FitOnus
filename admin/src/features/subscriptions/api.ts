@@ -1,6 +1,10 @@
 import { apiClient } from '@/lib/api-client';
 import type {
+  AccessRequestDecision,
+  AccessRequestFilter,
+  AccessRequestPage,
   AiAction,
+  ApproveAccessRequestInput,
   AllowanceAdjustment,
   AllowancePeriod,
   AllowancePolicy,
@@ -20,14 +24,21 @@ import type {
 
 const BASE = '/subscriptions';
 const member = (userId: string) => `${BASE}/members/${encodeURIComponent(userId)}`;
+const accessRequest = (requestId: string) => `${BASE}/access-requests/${encodeURIComponent(requestId)}`;
 
 async function get<T>(path: string): Promise<T> {
   return (await apiClient<T>(path, { method: 'GET' })).data;
 }
 
-async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+async function send<T>(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+  idempotencyKey?: string,
+): Promise<T> {
   const init: RequestInit = { method };
   if (body !== undefined) init.body = JSON.stringify(body);
+  if (idempotencyKey) init.headers = { 'Idempotency-Key': idempotencyKey };
   return (await apiClient<T>(path, init)).data;
 }
 
@@ -76,4 +87,23 @@ export const subscriptionsApi = {
   getFeatureWeights: () => get<FeatureWeight[]>(`${BASE}/feature-weights`),
   setFeatureWeight: (action: AiAction, units: number) =>
     send<FeatureWeight>('PUT', `${BASE}/feature-weights/${action}`, { units }),
+
+  listAccessRequests: (query: { status?: AccessRequestFilter; cursor?: string | null; limit?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query.status) params.set('status', query.status);
+    if (query.cursor) params.set('cursor', query.cursor);
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    const search = params.toString();
+    return get<AccessRequestPage>(`${BASE}/access-requests${search ? `?${search}` : ''}`);
+  },
+  /** `idempotencyKey` is reused when the same decision is retried, so a lost response cannot approve twice. */
+  approveAccessRequest: (requestId: string, input: ApproveAccessRequestInput, idempotencyKey?: string) =>
+    send<AccessRequestDecision>(
+      'POST',
+      `${accessRequest(requestId)}/approve`,
+      compact({ ...input, note: input.note?.trim() }),
+      idempotencyKey,
+    ),
+  rejectAccessRequest: (requestId: string, reason: string, idempotencyKey?: string) =>
+    send<AccessRequestDecision>('POST', `${accessRequest(requestId)}/reject`, { reason: reason.trim() }, idempotencyKey),
 };

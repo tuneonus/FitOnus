@@ -221,3 +221,40 @@ export interface SetPolicyInput {
   unitLimit: number;
   warningThresholds?: number[];
 }
+
+/** Access-request review (M07-A). */
+export type AccessRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export type AccessRequestFilter = AccessRequestStatus | 'all';
+export const ACCESS_REQUEST_FILTERS: readonly AccessRequestFilter[] = ['pending', 'approved', 'rejected', 'cancelled', 'all'];
+export const ACCESS_REQUEST_PAGE_SIZE = 20;
+
+export interface AdminAccessRequest {
+  id: string;
+  userId: string;
+  member: { email: string; displayName: string };
+  status: AccessRequestStatus;
+  requestedPlan: { code: string; name: string };
+  currentPlanCode: string;
+  message: string | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+  subscriptionId: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+  updatedAt: string;
+}
+
+export interface AccessRequestPage {
+  items: AdminAccessRequest[];
+  nextCursor: string | null;
+}
+
+export interface AccessRequestDecision {
+  request: AdminAccessRequest;
+  subscription: null | { id: string; planCode: string; startsAt: string; expiresAt: string };
+}
+
+export interface ApproveAccessRequestInput {
+  validity: Validity;
+  note?: string;
+}

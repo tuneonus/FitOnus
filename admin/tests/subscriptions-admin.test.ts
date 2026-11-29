@@ -33,9 +33,9 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('admin subscriptions: backend availability', () => {
-  const UNAVAILABLE = ['accessRequests', 'editPrices', 'subscriptionAnalytics'];
+  const UNAVAILABLE = ['editPrices', 'subscriptionAnalytics'];
 
-  it('enables the M04-backed capabilities and keeps prices, access requests and analytics disabled with a reason', () => {
+  it('enables the M04/M07-A-backed capabilities and keeps prices and analytics disabled with a reason', () => {
     for (const [name, status] of Object.entries(MONETIZATION_CAPABILITIES)) {
       assert.equal(status.available, !UNAVAILABLE.includes(name), name);
       assert.ok(status.reason.trim().length > 0, `${name} needs a reason`);
@@ -77,9 +77,14 @@ describe('admin subscriptions: API client', () => {
 
   async function capture(call: () => Promise<unknown>) {
     const originalFetch = globalThis.fetch;
-    const seen: Array<{ url: string; method: string; body: unknown }> = [];
+    const seen: Array<{ url: string; method: string; body: unknown; idempotencyKey: string | null }> = [];
     globalThis.fetch = async (url: any, init?: any) => {
-      seen.push({ url: String(url), method: init?.method, body: init?.body ? JSON.parse(init.body) : undefined });
+      seen.push({
+        url: String(url),
+        method: init?.method,
+        body: init?.body ? JSON.parse(init.body) : undefined,
+        idempotencyKey: new Headers(init?.headers).get('Idempotency-Key'),
+      });
       return {
         ok: true,
         status: 200,
@@ -97,7 +102,7 @@ describe('admin subscriptions: API client', () => {
     return { ...seen[0], path: seen[0].url.replace(/^.*\/api\/v1\/admin/, '') };
   }
 
-  it('maps all 16 admin subscription routes', async () => {
+  it('maps all 19 admin subscription routes', async () => {
     const m = `/subscriptions/members/${USER}`;
     const cases: Array<[() => Promise<unknown>, string, string, unknown?]> = [
       [() => subscriptionsApi.lookupMember(' a@b.co '), 'GET', '/subscriptions/members/lookup?email=a%40b.co'],
@@ -141,6 +146,24 @@ describe('admin subscriptions: API client', () => {
       [() => subscriptionsApi.removeAllowancePolicy('plus', 'weekly'), 'DELETE', '/subscriptions/plans/plus/allowances/weekly'],
       [() => subscriptionsApi.getFeatureWeights(), 'GET', '/subscriptions/feature-weights'],
       [() => subscriptionsApi.setFeatureWeight('meal_photo', 4), 'PUT', '/subscriptions/feature-weights/meal_photo', { units: 4 }],
+      [() => subscriptionsApi.listAccessRequests(), 'GET', '/subscriptions/access-requests'],
+      [
+        () => subscriptionsApi.listAccessRequests({ status: 'all', cursor: ADJ, limit: 20 }),
+        'GET',
+        `/subscriptions/access-requests?status=all&cursor=${ADJ}&limit=20`,
+      ],
+      [
+        () => subscriptionsApi.approveAccessRequest(ADJ, { validity: { kind: 'yearly' }, note: ' ' }),
+        'POST',
+        `/subscriptions/access-requests/${ADJ}/approve`,
+        { validity: { kind: 'yearly' } },
+      ],
+      [
+        () => subscriptionsApi.rejectAccessRequest(ADJ, ' Not eligible yet '),
+        'POST',
+        `/subscriptions/access-requests/${ADJ}/reject`,
+        { reason: 'Not eligible yet' },
+      ],
     ];
     for (const [call, method, expectedPath, body] of cases) {
       const req = await capture(call);
@@ -148,6 +171,33 @@ describe('admin subscriptions: API client', () => {
       assert.equal(req.path, expectedPath);
       assert.deepEqual(req.body, body, expectedPath);
     }
+  });
+
+  it('sends the Idempotency-Key header on access-request decisions only when given', async () => {
+    const approve = await capture(() =>
+      subscriptionsApi.approveAccessRequest(ADJ, { validity: { kind: 'monthly' } }, 'key-123456'),
+    );
+    assert.equal(approve.idempotencyKey, 'key-123456');
+    const reject = await capture(() => subscriptionsApi.rejectAccessRequest(ADJ, 'no', 'key-abcdefg'));
+    assert.equal(reject.idempotencyKey, 'key-abcdefg');
+    const plain = await capture(() => subscriptionsApi.rejectAccessRequest(ADJ, 'no'));
+    assert.equal(plain.idempotencyKey, null);
+  });
+});
+
+describe('admin subscriptions: access-request review', () => {
+  const src = read('src/features/subscriptions/components/AccessRequestsTab.tsx');
+
+  it('approves with a validity and declines only with a reason, reusing one key per opened decision', () => {
+    assert.match(src, /approveAccessRequest\(request\.id, \{ validity: builtValidity, note \}, idempotencyKey\)/);
+    assert.match(src, /rejectAccessRequest\(request\.id, note, idempotencyKey\)/);
+    assert.match(src, /if \(!note\.trim\(\)\) return setFormError/);
+    assert.match(src, /<ValidityFields/);
+  });
+
+  it('filters by status, pages with the cursor and offers actions only on pending requests', () => {
+    assert.match(src, /status: filter, cursor: nextCursor/);
+    assert.match(src, /request\.status === 'pending' \?/);
   });
 });
 

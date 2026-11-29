@@ -2,7 +2,7 @@
  * Backend availability of each admin monetization capability.
  *
  * Member subscriptions, allowances, feature weights, per-member AI usage and history use the admin subscription API
- * (backend phase M04, `backend/docs/subscriptions.md`) through `api.ts`. Capabilities without a backend API stay
+ * (backend phase M04, `backend/docs/subscriptions.md`) through `api.ts`; access requests use its M07-A routes. Capabilities without a backend API stay
  * unavailable: their actions render disabled with the reason beside them, and their data renders an explicit
  * "not available yet" state, never placeholder values.
  *
@@ -38,7 +38,7 @@ const pending = (reason: string): CapabilityStatus => ({ available: false, reaso
 
 const M04 = { available: true, reason: 'Provided by the admin subscription API.' } as const satisfies CapabilityStatus;
 const PRICE_API = pending('Price editing needs a backend price API, which is not built yet.');
-const ACCESS_REQUEST_API = pending('Available when the backend access-request API is released.');
+const M07A = { available: true, reason: 'Provided by the admin access-request API.' } as const satisfies CapabilityStatus;
 const ANALYTICS_API = pending('Needs a backend subscription analytics API, which is not built yet.');
 
 export const MONETIZATION_CAPABILITIES: Readonly<Record<MonetizationCapability, CapabilityStatus>> = {
@@ -56,7 +56,7 @@ export const MONETIZATION_CAPABILITIES: Readonly<Record<MonetizationCapability, 
   editAllowancePolicies: M04,
   featureWeights: M04,
   editFeatureWeights: M04,
-  accessRequests: ACCESS_REQUEST_API,
+  accessRequests: M07A,
   subscriptionHistory: M04,
   billingRecords: M04,
   subscriptionAnalytics: ANALYTICS_API,

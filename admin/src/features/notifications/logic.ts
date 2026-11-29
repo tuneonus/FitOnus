@@ -56,6 +56,8 @@ export const DESTINATION_LABELS: Record<NotificationDestination, string> = {
   badges: 'Badges',
   weekly_report: 'Weekly report',
   notifications: 'Notification inbox',
+  subscription: 'Subscription',
+  ai_usage: 'AI usage',
 };
 
 export const GOAL_OPTIONS = [

@@ -33,8 +33,8 @@ export function SubscriptionsView() {
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" />
           <span>
             Changes here apply immediately and are recorded in the audit log. Only complimentary (manual) subscriptions
-            can be changed. Price editing, access requests and subscription analytics need backend APIs that are not
-            built yet, so they stay disabled.
+            can be changed. Price editing and subscription analytics need backend APIs that are not built yet, so they
+            stay disabled.
           </span>
         </div>
 
