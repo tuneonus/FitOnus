@@ -35,15 +35,18 @@ described in [backend/docs/revenuecat-webhook.md](../../backend/docs/revenuecat-
 
 1. **Project and key.** In the FitOnus project, open *Apps & providers → Test Store*. Copy its public API key
    (`test_…`). It is a public SDK key, not a secret key.
-2. **Products** (Test Store → Products). The backend maps these exact identifiers to plans (migration 0040). Another
-   identifier is ignored by the webhook unless a mapping row is added:
+2. **Products** (Test Store → Products). The backend maps these exact identifiers to plans (migrations 0040 and
+   0041). The project's products use the unprefixed identifiers. The `fitonus_*` identifiers from 0040 are also
+   accepted. Another identifier is ignored by the webhook unless a mapping row is added:
 
-   | Product ID | Duration | Price |
-   | --- | --- | --- |
-   | `fitonus_plus_monthly` | 1 month | ₹99 |
-   | `fitonus_plus_yearly` | 1 year | ₹999 |
-   | `fitonus_pro_monthly` | 1 month | ₹199 |
-   | `fitonus_pro_yearly` | 1 year | ₹1,999 |
+   | Product ID | Also accepted | Duration | Price |
+   | --- | --- | --- | --- |
+   | `plus_monthly` | `fitonus_plus_monthly` | 1 month | ₹99 |
+   | `plus_yearly` | `fitonus_plus_yearly` | 1 year | ₹999 |
+   | `pro_monthly` | `fitonus_pro_monthly` | 1 month | ₹199 |
+   | `pro_yearly` | `fitonus_pro_yearly` | 1 year | ₹1,999 |
+
+   The webhook bills at the event's price and currency. A Test Store product priced in USD records USD billing rows.
 
 3. **Entitlements** (Product catalog → Entitlements). The identifiers must match `REVENUECAT_ENTITLEMENTS`:
    `plus` with both Plus products attached, and `pro` with both Pro products attached.

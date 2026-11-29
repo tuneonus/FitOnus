@@ -5,8 +5,9 @@ subscriptions and billing records. The mobile side is described in
 [mobile/docs/revenuecat-test-store.md](../../mobile/docs/revenuecat-test-store.md). Plans, entitlement and allowances
 are described in [subscriptions.md](subscriptions.md).
 
-Migration `0040_add_revenuecat_subscription_sync.sql` is required. It has been applied only to local throwaway
-databases, not to Neon DEV or PROD.
+Migrations `0040_add_revenuecat_subscription_sync.sql` and `0041_map_revenuecat_test_store_product_ids.sql` are
+required. 0040 is applied to Neon DEV only. 0041 has been applied only to local throwaway databases, not to Neon DEV or
+PROD.
 
 ## Configuration
 
@@ -35,15 +36,16 @@ Generate the authorization value with `openssl rand -hex 32` and prefix it with 
 6. Leave all event types selected. Use *Send test event*. The backend answers `200` with
    `{ "outcome": "ignored", "reason": "test_event" }`.
 
-The Test Store product identifiers must match the mapping that migration 0040 seeds in
-`subscription_price_provider_products` (provider `revenuecat`, store `test_store`):
+The Test Store product identifiers must match the mapping in `subscription_price_provider_products` (provider
+`revenuecat`, store `test_store`). Migration 0040 seeded the `fitonus_*` identifiers. The RevenueCat project's Test Store
+products were created without the prefix, so migration 0041 adds those. Both sets map to the same prices:
 
-| Product ID | Plan | Period | Catalogue price |
-| --- | --- | --- | --- |
-| `fitonus_plus_monthly` | Plus | monthly | ₹99 |
-| `fitonus_plus_yearly` | Plus | yearly | ₹999 |
-| `fitonus_pro_monthly` | Pro | monthly | ₹199 |
-| `fitonus_pro_yearly` | Pro | yearly | ₹1,999 |
+| Product ID (0041, in use) | Product ID (0040) | Plan | Period | Catalogue price |
+| --- | --- | --- | --- | --- |
+| `plus_monthly` | `fitonus_plus_monthly` | Plus | monthly | ₹99 |
+| `plus_yearly` | `fitonus_plus_yearly` | Plus | yearly | ₹999 |
+| `pro_monthly` | `fitonus_pro_monthly` | Pro | monthly | ₹199 |
+| `pro_yearly` | `fitonus_pro_yearly` | Pro | yearly | ₹1,999 |
 
 A product that is not in the table is acknowledged and ignored (`unknown_product`) and logged as a warning. Add a
 mapping row to support another product id. Google Play products will need their own rows with store `play_store`.
@@ -134,7 +136,7 @@ grants are swept as before.
 
 ## Verifying in development
 
-1. Apply migration 0040 to the development database only after reviewing it. Do not run `npm run db:migrate` with the
+1. Apply migrations 0040 and 0041 to the development database only after reviewing them. Do not run `npm run db:migrate` with the
    Neon URL in `backend/.env` unless you mean to.
 2. Set the variables above, start the backend and expose it through a tunnel.
 3. Buy Plus in the development build (see the mobile guide). The app polls `GET /subscriptions/me` and should report

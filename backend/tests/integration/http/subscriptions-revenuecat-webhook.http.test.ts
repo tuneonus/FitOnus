@@ -252,6 +252,49 @@ describe('RevenueCat webhook (real container + PostgreSQL)', () => {
       ]);
     });
 
+    it.each([
+      ['plus_monthly', 'plus', 'monthly'],
+      ['plus_yearly', 'plus', 'yearly'],
+      ['pro_monthly', 'pro', 'monthly'],
+      ['pro_yearly', 'pro', 'yearly'],
+    ])('Test Store product %s (migration 0041) activates %s %s', async (productId, plan, billingPeriod) => {
+      const m = await member();
+      const id = `ts-${productId}-${randomUUID()}`;
+      const purchase = event('INITIAL_PURCHASE', m.id, {
+        product_id: productId,
+        entitlement_ids: [plan],
+        transaction_id: id,
+        original_transaction_id: id,
+        ...period(-H, billingPeriod === 'yearly' ? 365 * DAY : 30 * DAY),
+      });
+      expect(await deliver(purchase)).toEqual({ outcome: 'applied', reason: null });
+      const view = await me(m.auth);
+      expect(view.entitlement.plan.code).toBe(plan);
+      expect(view.entitlement.subscription).toMatchObject({ provider: 'revenuecat', status: 'active' });
+      const [row] = await q<{ billing_period: string; store: string }>(
+        `SELECT billing_period, store FROM user_subscriptions WHERE user_id = $1`,
+        [m.id],
+      );
+      expect(row).toEqual({ billing_period: billingPeriod, store: 'test_store' });
+    });
+
+    it('keeps the 0040 Test Store identifiers mapped alongside the 0041 ones', async () => {
+      const rows = await q<{ provider_product_id: string }>(
+        `SELECT provider_product_id FROM subscription_price_provider_products
+          WHERE provider = 'revenuecat' AND store = 'test_store' ORDER BY provider_product_id`,
+      );
+      expect(rows.map((r) => r.provider_product_id)).toEqual([
+        'fitonus_plus_monthly',
+        'fitonus_plus_yearly',
+        'fitonus_pro_monthly',
+        'fitonus_pro_yearly',
+        'plus_monthly',
+        'plus_yearly',
+        'pro_monthly',
+        'pro_yearly',
+      ]);
+    });
+
     it('applies only the newest state when events arrive out of order, but still records late payments', async () => {
       const m = await member();
       const txn = { original_transaction_id: 'ooo-1' };
