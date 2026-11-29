@@ -340,16 +340,20 @@ describe('provider-independent architecture', () => {
     });
   });
 
-  it('never lets an administrator change a provider-managed subscription', async () => {
+  it('never lets an administrator change a store subscription; a grant sits next to it (M08-B)', async () => {
     const userId = await newMember();
     const id = await insertProviderSubscription(userId);
-    const providerManaged = { code: 'INVALID_STATE_TRANSITION', details: { reason: 'provider_managed', provider: 'revenuecat' } };
-    expect(await failure(mod.grant.execute(admin, { userId, planCode: 'plus', validity: { kind: 'monthly' } }))).toEqual(
-      providerManaged,
-    );
-    expect(await failure(mod.extend.execute(admin, { userId, validity: { kind: 'monthly' } }))).toEqual(providerManaged);
-    expect(await failure(mod.changePlan.execute(admin, { userId, planCode: 'plus' }))).toEqual(providerManaged);
-    expect(await failure(mod.revoke.execute(admin, { userId, reason: 'x' }))).toEqual(providerManaged);
+    const noGrant = { code: 'NOT_FOUND', details: undefined };
+    expect(await failure(mod.extend.execute(admin, { userId, validity: { kind: 'monthly' } }))).toEqual(noGrant);
+    expect(await failure(mod.changePlan.execute(admin, { userId, planCode: 'plus' }))).toEqual(noGrant);
+    expect(await failure(mod.revoke.execute(admin, { userId, reason: 'x' }))).toEqual(noGrant);
+
+    // A complimentary grant is allowed alongside; the better plan (the paid Pro) keeps being the entitlement, and
+    // revoking the grant leaves the store subscription untouched.
+    const grant = await mod.grant.execute(admin, { userId, planCode: 'plus', validity: { kind: 'monthly' } });
+    expect(await mod.entitlements.resolve(userId)).toMatchObject({ plan: { code: 'pro' }, subscription: { id } });
+    await mod.revoke.execute(admin, { userId, reason: 'x' });
+    expect(await statusOf(grant.id)).toBe('revoked');
     expect(await statusOf(id)).toBe('active');
   });
 

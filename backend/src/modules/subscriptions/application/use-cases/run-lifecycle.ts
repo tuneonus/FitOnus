@@ -1,5 +1,5 @@
 import type { UnitOfWork } from '../../../../shared/application/unit-of-work.js';
-import { defaultPlanOf } from '../../domain/entitlement.js';
+import { fallbackOnEnd } from '../services/subscription-lifecycle.js';
 import type { AllowancePeriod } from '../../domain/allowance.js';
 import {
   EXPIRY_REMINDER_LEAD_MS,
@@ -84,10 +84,13 @@ export class RunSubscriptionLifecycleUseCase {
       const due = await this.deps.lifecycle.claimExpiringSoon(now, until, EXPIRY_REMINDER_LEAD_MS, batch);
       if (due.length === 0) return 0;
       const plans = await this.deps.repo.listPlans();
-      const defaultPlan = defaultPlanOf(plans);
       let queued = 0;
       for (const subscription of due) {
         if (!(await this.deps.lifecycle.recordExpiryReminder(subscription.id, subscription.expiresAt))) continue;
+        // Recorded even when skipped, so it is not claimed again: another subscription that still covers the member
+        // at this expiry (same or higher tier) means nothing ends for them.
+        const defaultPlan = await fallbackOnEnd(this.deps.repo, plans, subscription, subscription.expiresAt);
+        if (!defaultPlan) continue;
         const plan = plans.find((p) => p.code === subscription.planCode) ?? { name: subscription.planCode };
         await this.deps.notices.enqueue(
           expiringSoonNotice({ userId: subscription.userId, plan, defaultPlan, expiresAt: subscription.expiresAt, now }),

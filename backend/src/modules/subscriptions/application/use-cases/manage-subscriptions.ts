@@ -1,12 +1,11 @@
 import { assertPermission, type Actor } from '../../../../shared/auth/actor.js';
 import type { UnitOfWork } from '../../../../shared/application/unit-of-work.js';
-import { AppError, conflict, notFound } from '../../../../shared/errors/app-error.js';
+import { conflict, notFound } from '../../../../shared/errors/app-error.js';
 import {
   assertSubscribablePlan,
   billingPeriodFor,
   classifyPlanChange,
   endOfValidity,
-  isAdminManaged,
   normaliseNote,
   type Subscription,
   type Validity,
@@ -25,8 +24,9 @@ import { lockLiveSubscription } from '../services/subscription-lifecycle.js';
  *
  * Every operation runs in one transaction that locks the member, records the expiry of an elapsed subscription
  * first, writes the change, appends a subscription event and (for grants, extensions and plan changes) a ₹0
- * complimentary billing record. Provider-managed subscriptions are never changed here: their lifecycle belongs to
- * the provider. When an audit port is wired, the admin_audit_logs row is written in the same transaction.
+ * complimentary billing record. Only the member's complimentary subscription is changed here. A store subscription
+ * the member holds at the same time (migration 0040) belongs to its provider and is left alone; entitlement
+ * resolves to the better of the two. When an audit port is wired, the admin_audit_logs row is written in the same transaction.
  */
 
 interface Dependencies {
@@ -71,13 +71,15 @@ abstract class AdminSubscriptionUseCase {
     if (!(await this.repo.userExists(userId))) throw notFound('USER_NOT_FOUND', 'User not found.');
   }
 
-  /** The member's live, admin-managed subscription; throws when there is none or a provider manages it. */
+  /**
+   * The member's live complimentary subscription; throws when there is none. A store subscription the member may
+   * also hold is never returned, so administrators cannot change it: only its provider does.
+   */
   protected async requireManagedSubscription(userId: string, now: Date): Promise<Subscription> {
     const live = await lockLiveSubscription(this.repo, userId, now);
     if (!live) {
-      throw notFound('NOT_FOUND', 'This member has no active subscription.');
+      throw notFound('NOT_FOUND', 'This member has no active complimentary subscription.');
     }
-    assertAdminManaged(live);
     return live;
   }
 
@@ -87,17 +89,6 @@ abstract class AdminSubscriptionUseCase {
       throw conflict('CONFLICT', 'The subscription changed while this request was running. Please retry.');
     }
     return subscription;
-  }
-}
-
-function assertAdminManaged(subscription: Subscription): void {
-  if (!isAdminManaged(subscription)) {
-    throw new AppError(
-      'conflict',
-      'INVALID_STATE_TRANSITION',
-      `This subscription is managed by ${subscription.provider}; it changes only through that provider.`,
-      { reason: 'provider_managed', provider: subscription.provider },
-    );
   }
 }
 
@@ -123,7 +114,6 @@ export class GrantComplimentarySubscriptionUseCase extends AdminSubscriptionUseC
       const expiresAt = endOfValidity(now, input.validity, now);
       const live = await lockLiveSubscription(this.repo, input.userId, now);
       if (live) {
-        assertAdminManaged(live);
         throw conflict(
           'CONFLICT',
           'This member already has a complimentary subscription. Extend it or change its plan instead.',

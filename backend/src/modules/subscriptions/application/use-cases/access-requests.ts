@@ -312,9 +312,18 @@ export class ApproveAccessRequestUseCase extends AccessRequestUseCase {
           request.requestedPlanCode,
         );
 
-        // Grant when the member has nothing live; otherwise upgrade the complimentary subscription they have. The
-        // M04 use cases join this transaction and write their own event, billing record and audit row.
+        // Grant when the member has no complimentary subscription; otherwise upgrade the one they have. The M04 use
+        // cases join this transaction and write their own event, billing record and audit row. The member's
+        // effective plan (which may come from a store purchase made since the request) must still be below the
+        // target.
         const live = await lockLiveSubscription(this.deps.repo, request.userId, now);
+        const current = await this.deps.entitlements.resolve(request.userId, now);
+        if (current.source === 'subscription' && current.plan.tierRank >= target.tierRank) {
+          throw conflict('CONFLICT', `This member already has ${current.plan.name}. Reject the request instead.`, {
+            reason: 'already_on_plan',
+            planCode: current.plan.code,
+          });
+        }
         let subscription: Subscription;
         if (!live) {
           subscription = await this.deps.grant.execute(
@@ -323,13 +332,6 @@ export class ApproveAccessRequestUseCase extends AccessRequestUseCase {
             meta,
           );
         } else {
-          const livePlan = plans.find((p) => p.code === live.planCode);
-          if (livePlan && livePlan.tierRank >= target.tierRank) {
-            throw conflict('CONFLICT', `This member already has ${livePlan.name}. Reject the request instead.`, {
-              reason: 'already_on_plan',
-              planCode: livePlan.code,
-            });
-          }
           const changed = await this.deps.changePlan.execute(
             actor,
             { userId: request.userId, planCode: target.code, validity: input.validity, reason: note },

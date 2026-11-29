@@ -1,14 +1,15 @@
 # RevenueCat Test Store (M08-A)
 
 Development and testing only. The app can buy Plus and Pro through RevenueCat's Test Store. No real payment is taken,
-and Google Play is not involved. The backend webhook that turns a purchase into a FitOnus subscription is M08-B.
+and Google Play is not involved. The backend webhook that turns a purchase into a FitOnus subscription (M08-B) is
+described in [backend/docs/revenuecat-webhook.md](../../backend/docs/revenuecat-webhook.md).
 
 ## Rules
 
 - **The backend decides access.** After a purchase or restore the app re-reads `GET /subscriptions/me` (5 tries, 2 s
   apart). The plan changes only when the backend reports a `revenuecat` subscription at or above the purchased tier.
-  Until the M08-B webhook exists, every purchase ends with "Purchase received. Your plan will update once FitOnus
-  confirms it." The app never writes a plan from the store's answer.
+  When the webhook is not configured, or is slower than the polling, the purchase ends with "Purchase received. Your
+  plan will update once FitOnus confirms it." The app never writes a plan from the store's answer.
 - **Identity.** RevenueCat's app user ID is the FitOnus `users.id`. The SDK is configured only after sign-in, with that
   ID, never anonymously (`BillingIdentityHost` in `AppShell`). Signing out calls `Purchases.logOut()`. A different
   member signing in calls `Purchases.logIn(newId)`.
@@ -34,7 +35,8 @@ and Google Play is not involved. The backend webhook that turns a purchase into 
 
 1. **Project and key.** In the FitOnus project, open *Apps & providers → Test Store*. Copy its public API key
    (`test_…`). It is a public SDK key, not a secret key.
-2. **Products** (Test Store → Products). Product identifiers are free-form. Suggested values:
+2. **Products** (Test Store → Products). The backend maps these exact identifiers to plans (migration 0040). Another
+   identifier is ignored by the webhook unless a mapping row is added:
 
    | Product ID | Duration | Price |
    | --- | --- | --- |
@@ -52,7 +54,7 @@ and Google Play is not involved. The backend webhook that turns a purchase into 
    `[billing] RevenueCat offering is missing packages: …` when one is absent.
 5. **Restore behavior** (Project settings → General). Choose *Keep with original App User ID*. This setting stops a
    restore from moving a purchase between FitOnus accounts.
-6. **Webhook.** Configured in M08-B, not here.
+6. **Webhook.** See [backend/docs/revenuecat-webhook.md](../../backend/docs/revenuecat-webhook.md#revenuecat-dashboard).
 
 ## Development build
 
@@ -77,7 +79,7 @@ permission.
 | Situation | What the member sees |
 | --- | --- |
 | Purchase succeeds, backend confirms | "You're on Plus now.", then the Subscription screen |
-| Purchase succeeds, backend not updated (always, before M08-B) | "Purchase received. Your plan will update once FitOnus confirms it." |
+| Purchase succeeds, backend not updated yet (webhook missing or slow) | "Purchase received. Your plan will update once FitOnus confirms it." |
 | Member cancels the store sheet | "Purchase cancelled. You haven't been charged." |
 | Payment pending | "Your payment is pending…" |
 | Already subscribed / receipt on another account | Restore hint / "belongs to a different FitOnus account" |
@@ -87,7 +89,7 @@ permission.
 
 ## Not covered
 
-- Server-side entitlement from RevenueCat events (M08-B webhook).
 - Moving between paid tiers on Google Play (Plus → Pro needs `GoogleProductChangeInfo`), Play Console products and
   release builds with RevenueCat.
-- Overlapping complimentary and paid subscriptions. M08-B decides which one takes precedence.
+- Overlapping complimentary and paid subscriptions are resolved by the backend: the higher plan applies, and a grant
+  that is still valid takes over when the purchase ends (see the backend webhook guide).

@@ -63,10 +63,19 @@ import {
   PgSubscriptionLifecycleRepository,
 } from './infrastructure/pg-lifecycle-repositories.js';
 import { adminAccessRequestRoutes, memberAccessRequestRoutes } from './interface/subscriptions-access-requests.js';
+import {
+  ProcessRevenueCatEventUseCase,
+  type RevenueCatWebhookLogger,
+} from './application/use-cases/revenuecat-webhook.js';
+import { PgRevenueCatSyncRepository } from './infrastructure/pg-revenuecat-repository.js';
+import { createRevenueCatWebhookRoutes } from './interface/revenuecat-webhook.routes.js';
 
 export type { Entitlement } from './domain/entitlement.js';
 export type { LifecycleNotice, LifecycleNoticeDestination } from './domain/lifecycle.js';
 export type { LifecycleRunSummary } from './application/use-cases/run-lifecycle.js';
+export type { RevenueCatWebhookResult } from './application/use-cases/revenuecat-webhook.js';
+export type { RevenueCatEvent } from './domain/revenuecat.js';
+export { ProcessRevenueCatEventUseCase };
 export { RunSubscriptionLifecycleUseCase, SubscriptionLifecycleWorker };
 export type { AllowancePeriod, AllowanceWindow } from './domain/allowance.js';
 export { resolveAllowanceWindows, utcPeriodBounds } from './domain/allowance.js';
@@ -139,6 +148,9 @@ export interface SubscriptionsModule {
   memberRoutes?: RouteGroup;
   /** Scheduled lifecycle pass (M07-A); present when a notice port is given. The composition root starts it. */
   lifecycleWorker?: SubscriptionLifecycleWorker;
+  /** RevenueCat webhook (M08-B); present when `revenueCat` is configured. */
+  processRevenueCatEvent?: ProcessRevenueCatEventUseCase;
+  webhookRoutes?: RouteGroup;
 }
 
 /**
@@ -165,6 +177,18 @@ export function createSubscriptionsModule(deps: {
    * Without it no notices are sent and no lifecycle worker is built (the expiry sweep can still be run directly).
    */
   notices?: SubscriptionNoticePort;
+  /**
+   * RevenueCat webhook (M08-B), mounted at `basePath` (e.g. /api/v1/webhooks/revenuecat). Omitted: not mounted.
+   * Store subscriptions it creates sit next to complimentary grants; entitlement resolves to the better one.
+   */
+  revenueCat?: {
+    basePath: string;
+    authorization: string;
+    signingSecret: string | null;
+    environments: readonly string[];
+    stores: readonly string[];
+    logger?: RevenueCatWebhookLogger;
+  };
   lifecycle?: {
     intervalMs: number;
     batchSize?: number;
@@ -225,6 +249,26 @@ export function createSubscriptionsModule(deps: {
       ...(deps.lifecycle.logger ? { logger: deps.lifecycle.logger } : {}),
       ...(deps.lifecycle.onNoticesQueued ? { onNoticesQueued: deps.lifecycle.onNoticesQueued } : {}),
     });
+  }
+
+  if (deps.revenueCat) {
+    const rc = deps.revenueCat;
+    module.processRevenueCatEvent = new ProcessRevenueCatEventUseCase({
+      repo,
+      sync: new PgRevenueCatSyncRepository(deps.db),
+      uow: deps.uow,
+      clock,
+      environments: rc.environments,
+      stores: rc.stores,
+      ...(deps.notices ? { notices: deps.notices } : {}),
+      ...(rc.logger ? { logger: rc.logger } : {}),
+    });
+    module.webhookRoutes = createRevenueCatWebhookRoutes(
+      rc.basePath,
+      { authorization: rc.authorization, signingSecret: rc.signingSecret },
+      module.processRevenueCatEvent,
+      clock,
+    );
   }
 
   const accessRequestDeps = {

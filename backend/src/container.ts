@@ -263,6 +263,10 @@ export function createContainer(
     },
     adminBasePath: `${API_PREFIX}/admin/subscriptions`,
     memberBasePath: `${API_PREFIX}/subscriptions`,
+    // M08-B: RevenueCat webhook, mounted only when REVENUECAT_WEBHOOK_AUTHORIZATION is configured.
+    ...(config.subscriptions.revenueCat
+      ? { revenueCat: { basePath: `${API_PREFIX}/webhooks/revenuecat`, ...config.subscriptions.revenueCat, logger } }
+      : {}),
   });
 
   const appSettings = createAppSettingsModule({
@@ -532,6 +536,7 @@ export function createContainer(
       notifications.adminRoutes,
       ...(subscriptions.adminRoutes ? [subscriptions.adminRoutes] : []),
       ...(subscriptions.memberRoutes ? [subscriptions.memberRoutes] : []),
+      ...(subscriptions.webhookRoutes ? [subscriptions.webhookRoutes] : []),
       notifications.internalRoutes,
       ...(knowledge.adminRoutes ? [knowledge.adminRoutes] : []),
     ],

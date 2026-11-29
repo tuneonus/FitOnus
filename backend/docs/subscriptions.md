@@ -3,17 +3,23 @@
 The `subscriptions` module (`src/modules/subscriptions/`) owns plans, member subscriptions, entitlements and the
 weighted AI allowance. Migration `0037_create_subscriptions_and_ai_allowances.sql` creates its tables;
 `0038_create_subscription_access_requests_and_lifecycle_notices.sql` adds access requests and lifecycle notices.
+`0040_add_revenuecat_subscription_sync.sql` lets complimentary and store subscriptions overlap and adds the
+RevenueCat webhook ledger ([revenuecat-webhook.md](revenuecat-webhook.md)).
 
 - **Entitlement** is always resolved on the server from `user_subscriptions` at read time. A subscription stops
   granting access at `expires_at` even before the expiry sweep (`ExpireElapsedSubscriptionsUseCase`) records it.
-  Members without a live subscription get the default plan (`free`).
+  Members without a live subscription get the default plan (`free`). A member may hold one live complimentary
+  subscription and store subscriptions at the same time; the best plan among those that grant access wins (higher
+  tier, then the store subscription, then the later expiry). See
+  [revenuecat-webhook.md](revenuecat-webhook.md#overlap-with-complimentary-grants).
 - **AI allowance**: each AI request costs its feature's weight in units (seeded: `coach_chat` 1, `voice_meal` 2,
   `meal_photo` 3, `workout_generator` 5). Weekly windows reset Monday 00:00 UTC and monthly windows reset on the 1st at
   00:00 UTC. The quota ledger is `user_ai_usage.allowance_units`. Semantic-cache hits cost 0 units. The per-feature
   daily limits (`AI_QUOTA_EXCEEDED`) still apply. An exhausted weekly or monthly window answers `AI_ALLOWANCE_EXCEEDED`.
 - **No allowance limits are seeded.** A plan without an active policy for a period has no limit for that period.
-- Administrators can change only `manual` (complimentary) subscriptions. Store subscriptions will belong to their
-  provider adapter.
+- Administrators can change only `manual` (complimentary) subscriptions. Store subscriptions change only through
+  their provider (the RevenueCat webhook). Grant, extend, change plan and revoke act on the member's complimentary
+  subscription, and a grant may sit next to a store subscription.
 
 ## Member API
 
@@ -212,8 +218,9 @@ AdminAccessRequest = {
   (`subscription.grant` or `subscription.change_plan`), the `subscription.access_request_approve` audit row, the
   decision and the member's notice commit in one transaction; any failure rolls all of it back. `note` is internal
   (stored as the grant note and the decision note).
-- Approve answers `409 CONFLICT` (`already_on_plan`) when the member already has the requested plan or a higher one,
-  and `409 INVALID_STATE_TRANSITION` (`provider_managed`) when a store manages their subscription. Approving or
+- Approve answers `409 CONFLICT` (`already_on_plan`) when the member's current plan (complimentary or store) is
+  already the requested plan or a higher one. A store subscription on a lower plan stays, and the grant sits next to
+  it. Approving or
   rejecting a decided request answers `409 INVALID_STATE_TRANSITION` (`not_pending`). An unknown id answers `404`.
 - **Reject** records `reason`, writes `subscription.access_request_reject` and notifies the member. The push says
   only that the request was declined; the reason is shown in the app with the request.
@@ -257,10 +264,14 @@ Each step is a transaction over at most 100 rows claimed with `FOR UPDATE SKIP L
 it. Each pass does the following:
 
 1. **Expiry sweep**: records elapsed live subscriptions as `expired` (event `expired`, actor `system`) and queues the
-   "plan has ended" notice. An expiry recorded lazily by an administrator operation sends no notice.
+   "plan has ended" notice. An expiry recorded lazily by an administrator operation sends no notice. An auto-renewing
+   store subscription is swept 24 hours after its period ends, to leave time for the renewal webhook. When another
+   subscription keeps the member on the same or a higher tier, no notice is sent; otherwise the notice names the plan
+   they are now on.
 2. **Expiry reminder**: for `active`, non-renewing subscriptions that end within 3 days and lasted longer than 3 days,
    records `subscription_expiry_reminders (subscription_id, expires_at)` and queues "plan ends soon". An extension
-   changes `expires_at`, so the new expiry gets its own reminder.
+   changes `expires_at`, so the new expiry gets its own reminder. No reminder is sent when another subscription
+   still covers the member at that expiry on the same or a higher tier.
 3. **Usage warnings**: the AI quota records each threshold crossing (default 80/90/100%; a policy may set others) in
    `ai_allowance_warning_deliveries`, once per member, plan, window and threshold (migration 0039), so a plan change
    within a window gets the new plan's own warnings, and returning to an earlier plan does not repeat its warnings.
@@ -308,8 +319,11 @@ or routed on tap until the app adds them.
   - `tests/integration/http/subscriptions-lifecycle.http.test.ts`, which covers access requests (duplicates,
     concurrency, idempotency, cancellation), approve/reject with audit rows and rollback, review permissions and
     paging, and the lifecycle pass (expiry, reminders, usage warnings, inbox delivery)
+  - `tests/integration/http/subscriptions-revenuecat-webhook.http.test.ts`, which covers the RevenueCat webhook (see
+    [revenuecat-webhook.md](revenuecat-webhook.md#tests))
 
 ## Not built yet
 
-- Store/payment provider adapters (RevenueCat)
+- Production store integration (Google Play / App Store products, production webhook, RevenueCat REST
+  reconciliation); M08-B covers the RevenueCat Test Store in development only
 - Mobile inbox and tap routing for the `subscription` category (see the mobile follow-up above)
