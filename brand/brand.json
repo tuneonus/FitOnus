@@ -1,0 +1,15 @@
+{
+  "productName": "FitOnus",
+  "parentBrand": "TuneOnus",
+  "tagline": "Own Your Fitness",
+  "storeTitle": "FitOnus – AI Fitness Coach",
+  "supportEmail": "support@tuneonus.com",
+  "urls": {
+    "website": "https://www.tuneonus.com/apps/onusfit",
+    "support": "https://www.tuneonus.com/onusfit/support",
+    "privacy": "https://www.tuneonus.com/privacy/onusfit",
+    "terms": "https://www.tuneonus.com/onusfit/terms",
+    "deleteAccount": "https://www.tuneonus.com/onusfit/delete-account",
+    "androidStore": "https://play.google.com/store/apps/details?id=com.tuneonus.onusfit"
+  }
+}

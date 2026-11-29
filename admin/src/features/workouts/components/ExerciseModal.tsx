@@ -16,6 +16,7 @@ import {
   isHttpUrl,
 } from '../image-logic';
 import type { Exercise, CreateExerciseInput, UpdateExerciseInput } from '../types';
+import { BRAND } from '@/lib/brand';
 
 interface ExerciseModalProps {
   isOpen: boolean;
@@ -429,7 +430,7 @@ export function ExerciseModal({
       title={isEditing ? 'Edit exercise' : 'Add exercise'}
       description={
         isEditing
-          ? 'Modify verified exercise details in the global FitOnus library.'
+          ? `Modify verified exercise details in the global ${BRAND.productName} library.`
           : 'Add a new verified exercise to the global library with form cues and targets.'
       }
       maxWidth="2xl"

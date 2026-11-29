@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import { images } from '@/shared/constants/images';
+import { BRAND } from '../../constants/brand';
 
 export type LogoProps = {
   size?: number;
@@ -26,7 +27,7 @@ export function Logo({
     <View style={styles.container}>
       <View
         accessibilityRole="image"
-        accessibilityLabel="FitOnus"
+        accessibilityLabel={BRAND.productName}
         style={[
           styles.tile,
           {

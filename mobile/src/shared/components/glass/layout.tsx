@@ -20,6 +20,7 @@ import { GLASS_MAX_LAYOUT_WIDTH } from '@/shared/theme/glass';
 import { useGlassKit } from './glass.styles';
 import { CardSheen, GlassGradient, PhotoFade } from './artwork';
 import { RoundIconButton, GlassPill, type PillTone } from './controls';
+import { BRAND } from '../../constants/brand';
 
 /**
  * How far the centred content column sits in from each screen edge (0 on phones narrower than the 520 pt
@@ -103,7 +104,7 @@ export function BrandMark({ size = 26 }: { size?: number }) {
   const { s, u } = useGlassKit();
   const height = u(size * 0.82);
   return (
-    <View style={s.brandRow} accessible accessibilityRole="image" accessibilityLabel="FitOnus">
+    <View style={s.brandRow} accessible accessibilityRole="image" accessibilityLabel={BRAND.productName}>
       <Image
         source={BRAND_MARK}
         style={{ width: height * BRAND_MARK_RATIO, height }}

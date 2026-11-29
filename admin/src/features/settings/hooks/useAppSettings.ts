@@ -16,10 +16,11 @@ import type {
   AiUsageStats,
   UpdateSettingPayloadItem,
 } from '../types';
+import { BRAND } from '@/lib/brand';
 
 const DEFAULT_MAINTENANCE: MaintenanceSettingValue = {
   enabled: false,
-  message: 'FitOnus is currently undergoing scheduled maintenance. Please check back shortly.',
+  message: `${BRAND.productName} is currently undergoing scheduled maintenance. Please check back shortly.`,
   expectedEndTime: null,
 };
 
@@ -29,19 +30,19 @@ const DEFAULT_MIN_VERSION: MinVersionSettingValue = {
 
 const DEFAULT_FORCE_UPDATE: ForceUpdateSettingValue = {
   enabled: false,
-  updateMessage: 'A critical update is required to continue using FitOnus. Please update from the Google Play Store.',
-  storeUrl: 'https://play.google.com/store/apps/details?id=com.tuneonus.onusfit',
+  updateMessage: `A critical update is required to continue using ${BRAND.productName}. Please update from the Google Play Store.`,
+  storeUrl: BRAND.urls.androidStore,
 };
 
 const DEFAULT_SUPPORT: SupportSettingValue = {
-  email: 'support@fitonus.com',
-  website: 'https://fitonus.com/support',
+  email: BRAND.supportEmail,
+  website: BRAND.urls.support,
   contactInfo: '+1 (800) 555-ONUS',
 };
 
 const DEFAULT_LEGAL: LegalSettingValue = {
-  privacyPolicyUrl: 'https://fitonus.com/privacy',
-  termsOfServiceUrl: 'https://fitonus.com/terms',
+  privacyPolicyUrl: BRAND.urls.privacy,
+  termsOfServiceUrl: BRAND.urls.terms,
 };
 
 const DEFAULT_FEATURES: FeatureFlagsSettingValue = {

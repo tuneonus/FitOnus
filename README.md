@@ -9,5 +9,6 @@ FitOnus contains the mobile application, backend API, admin dashboard, and suppo
 - [Backend API](backend/README.md)
 - [Admin dashboard](admin/README.md)
 - [Design resources](Resources/Figma/README.md)
+- [Brand configuration](brand/README.md): product name, support email and legal links
 
 Maintain shared requirements and operations documentation under `Resources/docs/` and component guides under each component's `docs/` folder. Update existing guides when behavior changes; see the [documentation placement rules](Resources/docs/INDEX.md#maintaining-documentation).

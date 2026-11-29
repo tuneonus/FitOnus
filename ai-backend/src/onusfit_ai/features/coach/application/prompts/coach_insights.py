@@ -6,6 +6,7 @@ To change the wording on purpose, bump PROMPT_VERSION and regenerate the fixture
 """
 
 from onusfit_ai.features.coach.domain.chat import UserFitnessContext
+from onusfit_ai.shared.config.brand import PRODUCT_NAME
 from onusfit_ai.shared.utils.js_compat import js_nullish, js_num
 
 PROMPT_VERSION = "coach_insights_v1_node_parity"
@@ -78,7 +79,7 @@ def build_prompt(context: UserFitnessContext, lang: str | None) -> str:
         else "None"
     )
 
-    return f"""You are FitOnus AI Insights Engine — an elite sports scientist and strength coach.
+    return f"""You are {PRODUCT_NAME} AI Insights Engine — an elite sports scientist and strength coach.
 Generate 2 to 3 concise, highly personalized actionable insights based on the user's REAL fitness data.
 
 {language}

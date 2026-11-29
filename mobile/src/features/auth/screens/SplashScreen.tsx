@@ -27,6 +27,7 @@ import { Logo } from '../../../shared/components/common/Logo';
 import { AuthService } from '../services/auth-service';
 import { useAuthStore } from '../stores/auth-store';
 import { profileApi } from '@/features/profile/api/profile-api';
+import { BRAND } from '../../../shared/constants/brand';
 
 export const SPLASH_BACKGROUND = '#08101E';
 
@@ -156,7 +157,7 @@ export function SplashScreen() {
     <Animated.View
       style={[styles.container, containerStyle]}
       accessibilityRole="progressbar"
-      accessibilityLabel="Loading FitOnus"
+      accessibilityLabel={`Loading ${BRAND.productName}`}
     >
       <View style={styles.content}>
         <Animated.View style={[styles.logoWrap, logoStyle]}>

@@ -4,9 +4,10 @@ import {
   type ServerCategory,
   type ServerCategoryPreferences,
 } from './notification-inbox-api';
+import { BRAND } from '../../../shared/constants/brand';
 
 export const CATEGORY_COPY: Readonly<Record<ServerCategory, { label: string; description: string }>> = {
-  announcements: { label: 'Announcements', description: 'News and updates from the FitOnus team' },
+  announcements: { label: 'Announcements', description: `News and updates from the ${BRAND.productName} team` },
   challenges: { label: 'Challenges', description: 'New challenges and reward updates' },
   coach_insights: { label: 'Coach insights', description: 'Tips and summaries from your AI coach' },
   goal_updates: { label: 'Goal updates', description: 'Progress and milestones on your goals' },

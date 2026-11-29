@@ -1,5 +1,6 @@
 import React from 'react';
 import Image from 'next/image';
+import { BRAND } from '@/lib/brand';
 
 interface BrandMarkProps {
   size?: number;
@@ -15,7 +16,7 @@ export function BrandMark({ size = 32, className = '' }: BrandMarkProps) {
     >
       <Image
         src="/brand/onusfit-mark.png"
-        alt="FitOnus"
+        alt={BRAND.productName}
         width={size}
         height={size}
         priority

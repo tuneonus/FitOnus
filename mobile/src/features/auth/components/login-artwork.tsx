@@ -6,6 +6,7 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ArrowRight } from 'lucide-react-native';
 import { Logo } from '@/shared/components/common/Logo';
 import { useLoginTheme } from '../screens/login.styles';
+import { BRAND } from '../../../shared/constants/brand';
 
 /** Screen-local overlays for the photo, input glass and orange action button. */
 export function LoginGradient({ variant }: { variant: 'photo' | 'glass' | 'button' }) {
@@ -81,7 +82,7 @@ export function LoginHero({ compact = false }: { compact?: boolean }) {
         style={styles.brand}
         accessible
         accessibilityRole="image"
-        accessibilityLabel="FitOnus. Train, eat, track, transform."
+        accessibilityLabel={`${BRAND.productName}. Train, eat, track, transform.`}
       >
         <Logo size={compact ? 36 : width < 360 ? 44 : 52} />
         <Text style={[styles.wordmark, compact && styles.wordmarkSmall]}>

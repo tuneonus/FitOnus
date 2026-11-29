@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { BrandMark } from '@/components/ui/BrandMark';
+import { BRAND } from '@/lib/brand';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -99,7 +100,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             <BrandMark size={32} />
             <div className="leading-tight">
               <span className="block text-[15px] font-semibold tracking-tight text-white">
-                FitOnus
+                {BRAND.productName}
               </span>
               <span className="block text-[11px] font-medium text-ink-400">Admin console</span>
             </div>

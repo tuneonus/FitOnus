@@ -5,6 +5,7 @@ import { UploadCloud, FileText, CheckCircle2, AlertCircle, Loader2, Sparkles, Bo
 import { formatFileSize } from '@/features/media/image-upload';
 import { knowledgeApi } from '../api';
 import type { KnowledgeCategory, DocumentIngestResponse } from '../types';
+import { BRAND } from '@/lib/brand';
 
 interface KnowledgeUploadCardProps {
   onIngestSuccess: (response: DocumentIngestResponse) => void;
@@ -14,7 +15,7 @@ const CATEGORIES: { value: KnowledgeCategory; label: string }[] = [
   { value: 'fitness', label: 'Fitness & Workouts' },
   { value: 'nutrition', label: 'Nutrition & Diet' },
   { value: 'recovery', label: 'Recovery & Sleep' },
-  { value: 'app_guide', label: 'FitOnus App Guide' },
+  { value: 'app_guide', label: `${BRAND.productName} App Guide` },
 ];
 
 export function KnowledgeUploadCard({ onIngestSuccess }: KnowledgeUploadCardProps) {
@@ -27,7 +28,7 @@ export function KnowledgeUploadCard({ onIngestSuccess }: KnowledgeUploadCardProp
   const [category, setCategory] = useState<KnowledgeCategory>('fitness');
   const [slug, setSlug] = useState('');
   const [author, setAuthor] = useState('');
-  const [license, setLicense] = useState('FitOnus Editorial');
+  const [license, setLicense] = useState(`${BRAND.productName} Editorial`);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

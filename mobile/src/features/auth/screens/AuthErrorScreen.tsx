@@ -7,6 +7,7 @@ import {
 } from '../../../app/navigation/NavigationContext';
 import { Button } from '../../../shared/components/ui/Button';
 import { useTheme } from '@/hooks/use-theme';
+import { BRAND } from '../../../shared/constants/brand';
 
 const reasons = {
   locked: {
@@ -18,7 +19,7 @@ const reasons = {
   },
   network: {
     icon: WifiOff,
-    title: 'Couldn’t reach FitOnus',
+    title: `Couldn’t reach ${BRAND.productName}`,
     body: 'Check your internet connection and try again. Your data is safe.',
     primary: 'Try again',
     route: 'login' as const,

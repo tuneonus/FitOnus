@@ -16,6 +16,7 @@ from onusfit_ai.features.coach.domain.chat import (
     KnowledgeContextItem,
     UserFitnessContext,
 )
+from onusfit_ai.shared.config.brand import PRODUCT_NAME
 from onusfit_ai.shared.utils.js_compat import js_nullish, js_num
 
 PROMPT_VERSION = "coach_chat_v1_node_parity"
@@ -86,7 +87,7 @@ def build_system_prompt(context: UserFitnessContext) -> str:
     )
     water_liters = f"{today.water_intake_ml / 1000:.1f}"
 
-    return f"""You are FitOnus AI Coach — an elite, encouraging, science-based fitness coach and sports nutritionist for the FitOnus health app.
+    return f"""You are {PRODUCT_NAME} AI Coach — an elite, encouraging, science-based fitness coach and sports nutritionist for the {PRODUCT_NAME} health app.
 
 USER FITNESS PROFILE:
 - Name: {profile.display_name}
