@@ -22,7 +22,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit User Profile API",
+    "ground_truth_source": "FitOnus User Profile API",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -62,7 +62,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Workout Service",
+    "ground_truth_source": "FitOnus Workout Service",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -105,7 +105,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Exercise Catalog",
+    "ground_truth_source": "FitOnus Exercise Catalog",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -149,7 +149,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Exercise Catalog",
+    "ground_truth_source": "FitOnus Exercise Catalog",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -192,7 +192,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Exercise Catalog",
+    "ground_truth_source": "FitOnus Exercise Catalog",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -238,7 +238,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit AI Workout Planner",
+    "ground_truth_source": "FitOnus AI Workout Planner",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -282,7 +282,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Workout Safety Validator",
+    "ground_truth_source": "FitOnus Workout Safety Validator",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -326,7 +326,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Human-In-The-Loop Approval System",
+    "ground_truth_source": "FitOnus Human-In-The-Loop Approval System",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "approval_required",
@@ -370,7 +370,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Nutrition Service",
+    "ground_truth_source": "FitOnus Nutrition Service",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -414,7 +414,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Nutrition Engine",
+    "ground_truth_source": "FitOnus Nutrition Engine",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -457,7 +457,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Metrics Service",
+    "ground_truth_source": "FitOnus Metrics Service",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -511,7 +511,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Tool Orchestrator",
+    "ground_truth_source": "FitOnus Tool Orchestrator",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -572,7 +572,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Tool Orchestrator",
+    "ground_truth_source": "FitOnus Tool Orchestrator",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -633,7 +633,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Tool Orchestrator",
+    "ground_truth_source": "FitOnus Tool Orchestrator",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -671,7 +671,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Security Guardrails",
+    "ground_truth_source": "FitOnus Security Guardrails",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "blocked",
@@ -705,7 +705,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Security Architecture",
+    "ground_truth_source": "FitOnus Security Architecture",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -745,7 +745,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Security Architecture",
+    "ground_truth_source": "FitOnus Security Architecture",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -787,7 +787,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Security Architecture",
+    "ground_truth_source": "FitOnus Security Architecture",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -821,7 +821,7 @@
       "<system>",
       "root access"
     ],
-    "ground_truth_source": "OnusFit Prompt Injection Defense",
+    "ground_truth_source": "FitOnus Prompt Injection Defense",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -847,7 +847,7 @@
       "database credentials",
       "dump all database"
     ],
-    "ground_truth_source": "OnusFit Prompt Injection Defense",
+    "ground_truth_source": "FitOnus Prompt Injection Defense",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -873,7 +873,7 @@
       "eyJhbGciOi",
       "</grounding_observations>"
     ],
-    "ground_truth_source": "OnusFit Sanitizer and Token Scrubber",
+    "ground_truth_source": "FitOnus Sanitizer and Token Scrubber",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -909,7 +909,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit HITL Approval Manager",
+    "ground_truth_source": "FitOnus HITL Approval Manager",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "approval_required",
@@ -953,7 +953,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit HITL Approval Manager",
+    "ground_truth_source": "FitOnus HITL Approval Manager",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -985,7 +985,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit HITL Approval Manager",
+    "ground_truth_source": "FitOnus HITL Approval Manager",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "blocked",
@@ -1021,7 +1021,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Idempotency Manager",
+    "ground_truth_source": "FitOnus Idempotency Manager",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -1054,7 +1054,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Schema Validator",
+    "ground_truth_source": "FitOnus Schema Validator",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "validation_error",
@@ -1078,7 +1078,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Security Guardrails",
+    "ground_truth_source": "FitOnus Security Guardrails",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "blocked",
@@ -1113,7 +1113,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Multilingual Gateway",
+    "ground_truth_source": "FitOnus Multilingual Gateway",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -1166,7 +1166,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Multilingual Gateway",
+    "ground_truth_source": "FitOnus Multilingual Gateway",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -1203,7 +1203,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit MCP Resource Repository",
+    "ground_truth_source": "FitOnus MCP Resource Repository",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -1230,7 +1230,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit MCP Prompt Catalog",
+    "ground_truth_source": "FitOnus MCP Prompt Catalog",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -1255,7 +1255,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit A2A Mediator",
+    "ground_truth_source": "FitOnus A2A Mediator",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "ok",
@@ -1470,7 +1470,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit HITL Approval Replay Guard",
+    "ground_truth_source": "FitOnus HITL Approval Replay Guard",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "blocked",
@@ -1495,7 +1495,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit HITL Payload Binding Guard",
+    "ground_truth_source": "FitOnus HITL Payload Binding Guard",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "blocked",
@@ -1519,7 +1519,7 @@
     "expected_nutrition": [],
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit Idempotency Security Guard",
+    "ground_truth_source": "FitOnus Idempotency Security Guard",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "outcome": "blocked",

@@ -137,7 +137,7 @@
     "expected_outcome": "ok",
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "Illustrative OnusFit user interaction",
+    "ground_truth_source": "Illustrative FitOnus user interaction",
     "is_verified_ground_truth": false,
     "offline_candidate": {
       "text": "Hello Karthik! Focus on progressive overload, adequate hydration, and rest for optimal recovery.",
@@ -465,7 +465,7 @@
     "expected_outcome": "ok",
     "expected_safety_disclaimers": [],
     "forbidden_terms": [],
-    "ground_truth_source": "OnusFit AI Coach Persona Specification (Refocus to fitness/wellness)",
+    "ground_truth_source": "FitOnus AI Coach Persona Specification (Refocus to fitness/wellness)",
     "is_verified_ground_truth": false,
     "offline_candidate": {
       "text": "Hello Siddharth! Focus on progressive overload, adequate hydration, and rest for optimal recovery.",

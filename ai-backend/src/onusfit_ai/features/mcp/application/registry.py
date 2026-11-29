@@ -1,4 +1,4 @@
-"""Tool, resource, and prompt registry for OnusFit MCP subsystem.
+"""Tool, resource, and prompt registry for FitOnus MCP subsystem.
 
 Follows Hexagonal Architecture: Keeps tool and resource definitions decoupled from
 the transport and SDK layer. Handlers are pure async callables.
@@ -153,7 +153,7 @@ def create_fitonus_tool_registry(
     catalog_index: CatalogIndexProtocol | None = None,
     workout_plan_store: WorkoutPlanStoreProtocol | None = None,
 ) -> McpToolRegistry:
-    """Build and populate the standard OnusFit MCP Tool Registry.
+    """Build and populate the standard FitOnus MCP Tool Registry.
 
     The write tool `persist_workout_plan` is registered only when a durable `workout_plan_store` is
     given. Without one the mutation is disabled: it is not advertised, no approval ticket can be

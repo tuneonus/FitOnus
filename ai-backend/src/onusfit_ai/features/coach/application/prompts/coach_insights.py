@@ -78,7 +78,7 @@ def build_prompt(context: UserFitnessContext, lang: str | None) -> str:
         else "None"
     )
 
-    return f"""You are OnusFit AI Insights Engine — an elite sports scientist and strength coach.
+    return f"""You are FitOnus AI Insights Engine — an elite sports scientist and strength coach.
 Generate 2 to 3 concise, highly personalized actionable insights based on the user's REAL fitness data.
 
 {language}

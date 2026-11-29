@@ -1,4 +1,4 @@
-"""CLI Evaluation Runner for OnusFit AI.
+"""CLI Evaluation Runner for FitOnus AI.
 
 Modes:
 - Default: OFFLINE ONLY (0 API calls, $0 cost, deterministic schema and rule evaluation).
@@ -907,7 +907,7 @@ async def _run_live_from_cli(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="OnusFit AI Evaluation & Benchmark Runner")
+    parser = argparse.ArgumentParser(description="FitOnus AI Evaluation & Benchmark Runner")
     parser.add_argument(
         "--live",
         action="store_true",
@@ -1008,7 +1008,7 @@ def main() -> int:
         return 0
 
     mode = "live" if args.live else "offline"
-    print(f"[OnusFit AI Evaluation] Starting evaluation in {mode.upper()} mode...")
+    print(f"[FitOnus AI Evaluation] Starting evaluation in {mode.upper()} mode...")
     live_meta: dict[str, Any] = {}
 
     if args.live:

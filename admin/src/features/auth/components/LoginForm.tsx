@@ -61,7 +61,7 @@ export function LoginForm() {
         <div className="flex items-center gap-3">
           <BrandMark size={36} />
           <div className="leading-tight">
-            <p className="text-[15px] font-semibold text-white">OnusFit</p>
+            <p className="text-[15px] font-semibold text-white">FitOnus</p>
             <p className="text-xs text-ink-400">Admin console</p>
           </div>
         </div>
@@ -69,7 +69,7 @@ export function LoginForm() {
         <div className="max-w-md">
           <p className="eyebrow text-brand-300">Own your fitness.</p>
           <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-white">
-            Run the OnusFit platform from one place.
+            Run the FitOnus platform from one place.
           </h2>
           <ul className="mt-8 space-y-3">
             {capabilities.map(({ icon: Icon, label }) => (
@@ -95,7 +95,7 @@ export function LoginForm() {
             <div className="mb-6 flex items-center gap-3 lg:hidden">
               <BrandMark size={36} />
               <div className="leading-tight">
-                <p className="text-[15px] font-semibold text-white">OnusFit</p>
+                <p className="text-[15px] font-semibold text-white">FitOnus</p>
                 <p className="text-xs text-ink-400">Admin console</p>
               </div>
             </div>

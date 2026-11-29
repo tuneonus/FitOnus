@@ -429,7 +429,7 @@ export function ExerciseModal({
       title={isEditing ? 'Edit exercise' : 'Add exercise'}
       description={
         isEditing
-          ? 'Modify verified exercise details in the global OnusFit library.'
+          ? 'Modify verified exercise details in the global FitOnus library.'
           : 'Add a new verified exercise to the global library with form cues and targets.'
       }
       maxWidth="2xl"

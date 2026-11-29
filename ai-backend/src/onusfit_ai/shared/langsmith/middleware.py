@@ -49,7 +49,7 @@ class LangSmithTracingMiddleware:
             await self.app(scope, receive, send)
             return
         if runtime is None:
-            # OnusFit tracing is off, but the SDK's own LANGSMITH_TRACING switch may still be set
+            # FitOnus tracing is off, but the SDK's own LANGSMITH_TRACING switch may still be set
             # (production refuses to start with it; development only warns). Without this, LangGraph
             # would trace whole graph states through the SDK's default client, with no redaction.
             with run_context(enabled=False):

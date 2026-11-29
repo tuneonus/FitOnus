@@ -98,7 +98,7 @@ async def list_tools(
     read_only: bool = False,
     claims: ServiceClaims = Depends(require_mcp_scope),
 ) -> list[McpToolDefinition]:
-    """Discover all registered tools in the OnusFit ecosystem."""
+    """Discover all registered tools in the FitOnus ecosystem."""
     orchestrator = _get_orchestrator()
     return orchestrator.discover_tools(filter_read_only=read_only)
 

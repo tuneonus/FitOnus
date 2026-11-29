@@ -52,7 +52,7 @@ export function Header({ title, onOpenSidebar }: HeaderProps) {
             <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
               <li className="hidden sm:block">
                 <Link href="/" className="text-ink-400 transition-colors hover:text-ink-100">
-                  OnusFit
+                  FitOnus
                 </Link>
               </li>
               <li aria-hidden="true" className="hidden text-ink-600 sm:block">

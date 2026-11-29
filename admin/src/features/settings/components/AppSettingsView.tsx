@@ -239,7 +239,7 @@ export function AppSettingsView() {
                     onChange={(e) =>
                       setMaintenanceDraft((prev) => ({ ...prev, message: e.target.value }))
                     }
-                    placeholder="OnusFit is currently undergoing scheduled maintenance..."
+                    placeholder="FitOnus is currently undergoing scheduled maintenance..."
                     className="input"
                   />
                 </div>
@@ -346,7 +346,7 @@ export function AppSettingsView() {
                     onChange={(e) =>
                       setForceUpdateDraft((prev) => ({ ...prev, updateMessage: e.target.value }))
                     }
-                    placeholder="A critical update is required to continue using OnusFit..."
+                    placeholder="A critical update is required to continue using FitOnus..."
                     className="input"
                   />
                 </div>

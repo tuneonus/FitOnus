@@ -6,7 +6,7 @@ interface BrandMarkProps {
   className?: string;
 }
 
-/** Approved OnusFit app mark, shown on a light tile exactly like the mobile app. */
+/** Approved FitOnus app mark, shown on a light tile exactly like the mobile app. */
 export function BrandMark({ size = 32, className = '' }: BrandMarkProps) {
   return (
     <span
@@ -15,7 +15,7 @@ export function BrandMark({ size = 32, className = '' }: BrandMarkProps) {
     >
       <Image
         src="/brand/onusfit-mark.png"
-        alt="OnusFit"
+        alt="FitOnus"
         width={size}
         height={size}
         priority

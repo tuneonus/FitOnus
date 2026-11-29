@@ -96,7 +96,7 @@ def test_unsafe_or_unusable_settings_are_reported_and_leave_tracing_off(
 @pytest.mark.parametrize("name", ["LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING"])
 def test_the_sdk_global_switch_is_refused_even_when_ours_is_off(name: str) -> None:
     problems = langsmith_configuration_problems({name: "true"}, environment="development")
-    assert any("without OnusFit's redaction" in p for p in problems)
+    assert any("without FitOnus's redaction" in p for p in problems)
 
 
 def test_a_local_http_endpoint_is_allowed_outside_production() -> None:

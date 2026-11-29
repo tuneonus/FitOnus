@@ -301,7 +301,7 @@ def create_app() -> FastAPI:
     internal service invoked exclusively by the Node.js backend.
     """
     app = FastAPI(
-        title="OnusFit AI Backend",
+        title="FitOnus AI Backend",
         version=__version__,
         docs_url=None,
         redoc_url=None,

@@ -91,7 +91,7 @@ def test_success_returns_the_public_shape(client: TestClient, insights: FakeLlm)
         20.5,
         None,
     )
-    assert "OnusFit AI Insights Engine" in call["prompt"] and "Name: Karthik" in call["prompt"]
+    assert "FitOnus AI Insights Engine" in call["prompt"] and "Name: Karthik" in call["prompt"]
 
 
 @pytest.mark.parametrize("lang", ["en", "ta", "tanglish", None])

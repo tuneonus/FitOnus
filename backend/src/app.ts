@@ -66,9 +66,9 @@ export function createApp(deps: { config: AppConfig; logger: Logger; container: 
   }
 
   const openApiDocument = buildOpenApiDocument(container.routeGroups, {
-    title: 'OnusFit API',
+    title: 'FitOnus API',
     version: '0.1.0',
-    description: 'OnusFit fitness platform API by TuneOnus.',
+    description: 'FitOnus fitness platform API by TuneOnus.',
   });
   app.get(`${API_PREFIX}/openapi.json`, (_req, res) => {
     res.json(openApiDocument);

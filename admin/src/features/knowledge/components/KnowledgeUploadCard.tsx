@@ -27,7 +27,7 @@ export function KnowledgeUploadCard({ onIngestSuccess }: KnowledgeUploadCardProp
   const [category, setCategory] = useState<KnowledgeCategory>('fitness');
   const [slug, setSlug] = useState('');
   const [author, setAuthor] = useState('');
-  const [license, setLicense] = useState('OnusFit Editorial');
+  const [license, setLicense] = useState('FitOnus Editorial');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

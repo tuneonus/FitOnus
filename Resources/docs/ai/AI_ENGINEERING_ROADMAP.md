@@ -1,4 +1,4 @@
-# OnusFit — AI Engineering Roadmap
+# FitOnus — AI Engineering Roadmap
 
 **Date:** 2026-11-18 · **Status:** Plan only. Nothing here has been implemented.
 **Naming:** the Python app is `ai-backend/` (package `onusfit_ai`); earlier drafts said `ai-service/`.

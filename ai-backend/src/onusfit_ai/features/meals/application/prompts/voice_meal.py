@@ -21,7 +21,7 @@ def build_prompt(transcript: str | None, lang: str | None, meal_type: str | None
     ]
     context_lines = "\n".join(lines)
     context_block = f"CONTEXT:\n{context_lines}\n" if context_lines else ""
-    return f"""You are OnusFit AI Voice Meal Assistant — an expert dietary analyst, multilingual nutritionist, and food recognition AI.
+    return f"""You are FitOnus AI Voice Meal Assistant — an expert dietary analyst, multilingual nutritionist, and food recognition AI.
 
 TASK:
 Analyze the meal described either in the audio or in the transcript text.

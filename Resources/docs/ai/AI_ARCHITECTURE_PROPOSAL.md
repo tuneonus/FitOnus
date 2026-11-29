@@ -1,4 +1,4 @@
-# OnusFit — AI Architecture Proposal
+# FitOnus — AI Architecture Proposal
 
 **Date:** 2026-11-18 · **Status:** Proposal only. The only part that exists is a health-endpoint foundation in `ai-backend/` (see [docs/architecture/PROJECT_STRUCTURE.md](../architecture/PROJECT_STRUCTURE.md)); no AI feature is implemented in Python.
 **Naming decision (2026-11-18):** the Python application lives in **`ai-backend/`** with package **`onusfit_ai`**. Earlier drafts of this document and the roadmap called it `ai-service/`; "AI service" in the prose below means that application. The `graphs/` folder is named **`workflows/`**.
@@ -61,7 +61,7 @@ Admin  ─┘     • auth, users, domain data      │  • /v1/coach/chat  (SS
            public.coach_* , gemini_*           memory_embeddings        eval datasets)
                                                                           
           Optional, only when 2+ API instances exist:  Redis (rate limits, breaker, cache)
-          Optional, late: MCP server exposing read-only OnusFit tools
+          Optional, late: MCP server exposing read-only FitOnus tools
 ```
 
 ### 2.3 Responsibility split
@@ -132,7 +132,7 @@ Each item: **Verdict · Concrete benefit · Concrete risk · When.** "Verdict" i
 - **Also valid:** semantic response caching, but only after evals show it does not degrade answers.
 
 ### 3.8 MCP (Model Context Protocol) — **ADOPT-LATER, small** (Phase 7)
-- **Benefit:** expose a **read-only** OnusFit tool server (`get_workout_history`, `get_nutrition_summary`) so any MCP client (an IDE assistant, Claude Desktop) can query a *test account's* data. It demonstrates the standard tool-protocol story and reuses the same internal tool endpoints and schemas written for the agent.
+- **Benefit:** expose a **read-only** FitOnus tool server (`get_workout_history`, `get_nutrition_summary`) so any MCP client (an IDE assistant, Claude Desktop) can query a *test account's* data. It demonstrates the standard tool-protocol story and reuses the same internal tool endpoints and schemas written for the agent.
 - **Risk:** MCP adds an authentication and multi-tenant exposure surface; a naive server can leak other users' data. For the mobile app itself MCP gives no benefit, because your own tool loop already works.
 - **Scope guardrails:** read-only, one demo user, local transport or authenticated, never wired to production data without per-user OAuth.
 

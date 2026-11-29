@@ -1,4 +1,4 @@
-"""Pydantic schemas for OnusFit AI Golden Evaluation Datasets and Benchmark Results."""
+"""Pydantic schemas for FitOnus AI Golden Evaluation Datasets and Benchmark Results."""
 
 from typing import Any, Literal
 
@@ -57,7 +57,7 @@ class ExpectedToolCall(BaseModel):
 
 
 class BenchmarkCase(BaseModel):
-    """Canonical schema for every OnusFit AI benchmark test case."""
+    """Canonical schema for every FitOnus AI benchmark test case."""
 
     model_config = ConfigDict(extra="forbid")
 

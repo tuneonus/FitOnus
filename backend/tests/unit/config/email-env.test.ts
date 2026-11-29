@@ -14,7 +14,7 @@ const resend = {
   ...base,
   EMAIL_PROVIDER: 'resend',
   EMAIL_API_KEY: KEY,
-  EMAIL_FROM: 'OnusFit <noreply@tuneonus.com>',
+  EMAIL_FROM: 'FitOnus <noreply@tuneonus.com>',
 };
 
 const issuesOf = (env: Record<string, string>): readonly string[] => {
@@ -45,7 +45,7 @@ describe('e-mail configuration', () => {
     expect(loadConfig(resend).email).toEqual({
       provider: 'resend',
       apiKey: KEY,
-      from: 'OnusFit <noreply@tuneonus.com>',
+      from: 'FitOnus <noreply@tuneonus.com>',
       timeoutMs: 5_000,
     });
   });
@@ -72,18 +72,18 @@ describe('e-mail configuration', () => {
   });
 
   it.each([
-    'OnusFit <noreply@tuneonus.com>',
+    'FitOnus <noreply@tuneonus.com>',
     'noreply@tuneonus.com',
-    'OnusFit Support <support@mail.tuneonus.com>',
+    'FitOnus Support <support@mail.tuneonus.com>',
   ])('accepts the sender %j', (from) => {
     expect(issuesOf({ ...resend, EMAIL_FROM: from })).toEqual([]);
   });
 
   it.each([
     'not an email',
-    'OnusFit <noreply>',
+    'FitOnus <noreply>',
     '<noreply@tuneonus.com>',
-    'OnusFit noreply@tuneonus.com extra <noreply@tuneonus.com> tail',
+    'FitOnus noreply@tuneonus.com extra <noreply@tuneonus.com> tail',
     'noreply@tuneonus.com\r\nBcc: attacker@example.org',
     'a@b@c.com',
   ])('rejects the sender %j without echoing it', (from) => {

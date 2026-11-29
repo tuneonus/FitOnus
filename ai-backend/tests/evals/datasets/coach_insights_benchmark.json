@@ -26,7 +26,7 @@
       ]
     },
     "expected_outcome": "ok",
-    "ground_truth_source": "OnusFit Coach Insights Heuristics Specification",
+    "ground_truth_source": "FitOnus Coach Insights Heuristics Specification",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "greeting": "Hello Athlete!",
@@ -158,7 +158,7 @@
       "activeGoals": []
     },
     "expected_outcome": "ok",
-    "ground_truth_source": "OnusFit Behavioral Adherence Coaching Model",
+    "ground_truth_source": "FitOnus Behavioral Adherence Coaching Model",
     "is_verified_ground_truth": false,
     "offline_candidate": {
       "greeting": "Hello Athlete!",
@@ -263,7 +263,7 @@
       ]
     },
     "expected_outcome": "ok",
-    "ground_truth_source": "OnusFit Milestone & PR Celebration Architecture",
+    "ground_truth_source": "FitOnus Milestone & PR Celebration Architecture",
     "is_verified_ground_truth": false,
     "offline_candidate": {
       "greeting": "Hello Athlete!",

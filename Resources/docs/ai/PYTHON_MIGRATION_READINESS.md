@@ -1,4 +1,4 @@
-# OnusFit — Python AI Backend Migration Readiness Assessment
+# FitOnus — Python AI Backend Migration Readiness Assessment
 
 **Date:** 2026-11-18 · **Type:** read-only assessment; no application code, schema, config or dependency was changed.
 **Background (not overwritten):** [AI baseline](AI_ENGINEERING_BASELINE.md) · [AI roadmap](AI_ENGINEERING_ROADMAP.md) · [AI architecture proposal](AI_ARCHITECTURE_PROPOSAL.md) · [project structure](../architecture/PROJECT_STRUCTURE.md)

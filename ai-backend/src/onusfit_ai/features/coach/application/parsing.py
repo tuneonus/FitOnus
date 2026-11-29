@@ -11,7 +11,7 @@ from onusfit_ai.features.coach.domain.chat import CoachChatResult
 from onusfit_ai.shared.utils.js_compat import js_string, strict_json_loads, strip_code_fences
 
 Outcome = Literal["ok", "unstructured"]
-FALLBACK_SOURCE = "OnusFit Coach Engine"
+FALLBACK_SOURCE = "FitOnus Coach Engine"
 MEMORY_SOURCE = "AI Memory"
 
 

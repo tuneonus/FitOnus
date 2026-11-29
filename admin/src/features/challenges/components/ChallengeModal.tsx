@@ -341,7 +341,7 @@ function ChallengeForm({
             className="input"
           />
           <p className="field-hint">
-            OnusFit points awarded to the member upon completion.
+            FitOnus points awarded to the member upon completion.
           </p>
         </div>
       </div>

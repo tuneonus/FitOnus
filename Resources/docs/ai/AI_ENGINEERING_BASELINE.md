@@ -1,4 +1,4 @@
-# OnusFit — AI Engineering Baseline Audit
+# FitOnus — AI Engineering Baseline Audit
 
 **Date:** 2026-11-18 · **Type:** Read-only static audit · **Scope:** `backend/`, `mobile/`, `admin/`, `docs/`, `.github/`
 **Method:** Source files were read directly. Nothing was run, installed, migrated or deployed, and no application code was changed.
@@ -18,7 +18,7 @@
 
 ## 1. Executive summary
 
-OnusFit already has **production-grade AI *plumbing*** that most portfolio projects lack: a single provider chokepoint, atomic per-user daily quotas with refund semantics, per-user burst limiting, hard timeouts with `AbortSignal` cancellation, model fallback with a circuit-breaker cooldown, an error classifier, token and cost telemetry in PostgreSQL, an admin console for key, model and pricing management, and encrypted key storage (AES-256-GCM).
+FitOnus already has **production-grade AI *plumbing*** that most portfolio projects lack: a single provider chokepoint, atomic per-user daily quotas with refund semantics, per-user burst limiting, hard timeouts with `AbortSignal` cancellation, model fallback with a circuit-breaker cooldown, an error classifier, token and cost telemetry in PostgreSQL, an admin console for key, model and pricing management, and encrypted key storage (AES-256-GCM).
 
 It is weak, or missing, on the **AI-engineering core** that interviewers probe: structured outputs, tool calling, retrieval, agents, evaluation, tracing and prompt-injection defense.
 

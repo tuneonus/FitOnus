@@ -28,7 +28,7 @@ def test_prose_falls_back_to_raw_text() -> None:
     result, outcome = parse_coach_output("Just drink water.", has_memories=False)
     assert outcome == "unstructured"
     assert result.text == "Just drink water."
-    assert result.sources == ["OnusFit Coach Engine"]
+    assert result.sources == ["FitOnus Coach Engine"]
     assert result.medical_note is None
 
 

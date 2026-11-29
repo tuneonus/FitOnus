@@ -177,7 +177,7 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
 
     const maintenance = getTypedSetting(map, 'app.maintenance', {
       enabled: false,
-      message: 'OnusFit is currently undergoing scheduled maintenance. Please check back shortly.',
+      message: 'FitOnus is currently undergoing scheduled maintenance. Please check back shortly.',
       expectedEndTime: null,
     });
 
@@ -187,7 +187,7 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
 
     const forceUpdate = getTypedSetting(map, 'app.force_update', {
       enabled: false,
-      updateMessage: 'A new version of OnusFit is required to continue.',
+      updateMessage: 'A new version of FitOnus is required to continue.',
       storeUrl: '',
     });
 

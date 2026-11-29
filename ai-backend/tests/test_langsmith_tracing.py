@@ -692,7 +692,7 @@ def test_unsampled_requests_create_no_runs_even_with_the_sdk_global_switch(
 def test_with_tracing_off_the_sdk_global_switch_still_traces_nothing(
     app_with_sdk: Callable[..., TestClient], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Found in live verification: OnusFit tracing off + LANGSMITH_TRACING=true made LangGraph
+    # Found in live verification: FitOnus tracing off + LANGSMITH_TRACING=true made LangGraph
     # trace graph states through the SDK's default, unredacted client.
     sent: list[str] = []
 

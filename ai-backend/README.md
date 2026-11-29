@@ -1,4 +1,4 @@
-# OnusFit AI backend (`ai-backend/`)
+# FitOnus AI backend (`ai-backend/`)
 
 Internal Python / FastAPI service. The Node.js API calls it to do **AI inference**; mobile and admin
 never talk to it.

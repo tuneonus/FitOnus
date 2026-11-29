@@ -1,4 +1,4 @@
-"""Official Model Context Protocol (MCP) Client implementation for OnusFit.
+"""Official Model Context Protocol (MCP) Client implementation for FitOnus.
 
 Presentation adapter: Implements protocol lifecycle, capability negotiation,
 tool discovery, tool execution, resource reading, and prompt resolution.

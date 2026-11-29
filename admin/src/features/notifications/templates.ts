@@ -65,7 +65,7 @@ export const NOTIFICATION_TEMPLATES: readonly NotificationTemplate[] = [
     id: 'product-update',
     name: 'What’s new',
     description: 'General announcement. Edit it to describe the actual update.',
-    title: 'What’s new in OnusFit',
+    title: 'What’s new in FitOnus',
     body: 'We have made some improvements to help your training. Open the app to take a look.',
     category: 'announcements',
     destination: 'home',

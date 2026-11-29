@@ -59,7 +59,7 @@ describe('parseRedisConfig', () => {
 
   it('validates the key prefix and numeric bounds', () => {
     expect(
-      parseRedisConfig({ REDIS_URL: 'redis://redis:6379', REDIS_KEY_PREFIX: 'OnusFit Prod' }, dev).issues,
+      parseRedisConfig({ REDIS_URL: 'redis://redis:6379', REDIS_KEY_PREFIX: 'FitOnus Prod' }, dev).issues,
     ).toEqual([
       'REDIS_KEY_PREFIX: up to three ":"-separated segments of lowercase letters, digits, "_" or "-"',
     ]);

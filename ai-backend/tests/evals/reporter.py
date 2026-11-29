@@ -1,4 +1,4 @@
-"""Reporting utility for OnusFit AI Evaluations.
+"""Reporting utility for FitOnus AI Evaluations.
 
 Generates:
 1. Machine-readable JSON summary report
@@ -175,7 +175,7 @@ def generate_markdown_report(
     timestamp = report_dict["timestamp"]
 
     md = [
-        "# OnusFit AI Evaluation & Benchmark Report",
+        "# FitOnus AI Evaluation & Benchmark Report",
         "",
         f"- **Execution Mode:** `{mode}`",
         f"- **Timestamp (UTC):** `{timestamp}`",

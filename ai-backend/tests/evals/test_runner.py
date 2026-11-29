@@ -51,7 +51,7 @@ def test_report_generation_offline(tmp_path: Path) -> None:
 
     md_content = generate_markdown_report(json_data, output_path=md_path)
     assert "LIVE BASELINE: NOT MEASURED" in md_content
-    assert "# OnusFit AI Evaluation & Benchmark Report" in md_content
+    assert "# FitOnus AI Evaluation & Benchmark Report" in md_content
     assert md_path.exists()
 
 

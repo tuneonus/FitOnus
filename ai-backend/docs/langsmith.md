@@ -88,7 +88,7 @@ Design choices:
 
 ## Privacy and security
 
-OnusFit sends member health data to the AI: profile, goals, injuries, nutrition, conversation history and
+FitOnus sends member health data to the AI: profile, goals, injuries, nutrition, conversation history and
 memories. Without redaction, LangSmith would receive all of it, because LangGraph traces whole graph states.
 The protections below are all enforced in code and tested.
 
@@ -105,7 +105,7 @@ The protections below are all enforced in code and tested.
    `user_id` would be sent. Only LangSmith and LangGraph bookkeeping (`ls_*`, `langgraph_*`) and the
    request identifiers are kept.
 4. **No member identity.** Traces carry the Node correlation id and AI request id, never the user id.
-   Linking a trace to a member is possible only through OnusFit's own logs and database. Tests check that
+   Linking a trace to a member is possible only through FitOnus's own logs and database. Tests check that
    the user id and the fixture's health details never appear in any byte sent.
 5. **Content capture is development-only.** `AI_LANGSMITH_CAPTURE_CONTENT=true` sends prompts and
    replies after scrubbing API keys, tokens, JWTs, e-mail addresses, phone numbers, UUIDs and IP
@@ -119,7 +119,7 @@ The protections below are all enforced in code and tested.
 7. **The SDK's global switch is refused.** `LANGSMITH_TRACING=true` (or `LANGCHAIN_TRACING_V2`) would
    trace any LangChain run with a default client and no redaction. Production refuses to start with it
    set; development logs a warning. Inside requests, tracing is always explicitly on (with the redacting
-   client) or off. That includes the case where OnusFit tracing itself is disabled: the middleware still
+   client) or off. That includes the case where FitOnus tracing itself is disabled: the middleware still
    switches the SDK off for every request. Live verification found that without this, LangGraph traced
    whole graph states through the default client.
 8. **Data residency.** LangSmith cloud runs in the US by default. Set

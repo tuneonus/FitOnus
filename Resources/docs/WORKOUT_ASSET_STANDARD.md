@@ -1,4 +1,4 @@
-# OnusFit Workout Image Display & Asset Standardization Specification
+# FitOnus Workout Image Display & Asset Standardization Specification
 
 ## 1. Overview & Purpose
 
@@ -59,12 +59,12 @@ All workout infographics must adhere to one consistent design template:
 - **Primary Target Muscles:** Vivid Red (`#E53935` / `#DC2626`).
 - **Secondary / Stabilizer Muscles:** Vibrant Orange (`#FB8C00` / `#EA580C`).
 - **Background Theme:** Compact dark navy-blue background (`#0A1128` / `#0F172A`).
-- **Branding Accents:** OnusFit signature orange (`#FF5722`) and clean white typography.
+- **Branding Accents:** FitOnus signature orange (`#FF5722`) and clean white typography.
 
 ### 4.3 Content Restrictions & Composition
 - **Required Elements:**
   - Clear exercise title at the top header.
-  - OnusFit branding mark in top corner.
+  - FitOnus branding mark in top corner.
   - Demonstration character performing the correct biomechanical movement.
   - Dual anterior/posterior anatomical silhouettes.
   - Bottom horizontal primary and secondary muscle label badges.

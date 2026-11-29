@@ -16,7 +16,7 @@ export function RecentUsersTable({ users }: RecentUsersTableProps) {
   return (
     <Panel
       title="Recent registrations"
-      description="Latest members to join OnusFit"
+      description="Latest members to join FitOnus"
       icon={<Users />}
       flush
       actions={

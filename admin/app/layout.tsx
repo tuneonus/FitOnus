@@ -4,8 +4,8 @@ import { AuthProvider } from '@/features/auth';
 import { ToastProvider } from '@/context/ToastContext';
 
 export const metadata: Metadata = {
-  title: 'OnusFit Admin',
-  description: 'Administrative console for the OnusFit fitness platform.',
+  title: 'FitOnus Admin',
+  description: 'Administrative console for the FitOnus fitness platform.',
 };
 
 export const dynamic = 'force-dynamic';

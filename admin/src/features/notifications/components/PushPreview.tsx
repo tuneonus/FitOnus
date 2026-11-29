@@ -27,7 +27,7 @@ export function PushPreview({ title, body, destination, imageUrl = null }: PushP
           <Bell className="h-4 w-4" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-ink-400">OnusFit · now</p>
+          <p className="text-[11px] text-ink-400">FitOnus · now</p>
           <p className="mt-0.5 break-words text-sm font-semibold text-white">{title || 'Notification title'}</p>
           <p className="mt-0.5 line-clamp-4 whitespace-pre-line break-words text-[13px] leading-snug text-ink-200">
             {body || 'Your message appears here.'}

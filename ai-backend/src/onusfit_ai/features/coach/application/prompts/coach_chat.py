@@ -86,7 +86,7 @@ def build_system_prompt(context: UserFitnessContext) -> str:
     )
     water_liters = f"{today.water_intake_ml / 1000:.1f}"
 
-    return f"""You are OnusFit AI Coach — an elite, encouraging, science-based fitness coach and sports nutritionist for the OnusFit health app.
+    return f"""You are FitOnus AI Coach — an elite, encouraging, science-based fitness coach and sports nutritionist for the FitOnus health app.
 
 USER FITNESS PROFILE:
 - Name: {profile.display_name}

@@ -12,6 +12,6 @@ class KnowledgeDocument(ContractModel):
     title: str
     category: KnowledgeCategory
     content: str
-    author: str = "OnusFit Editorial"
+    author: str = "FitOnus Editorial"
     license: str = "Proprietary / Verified Public Domain"
     version: int = 1

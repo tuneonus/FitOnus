@@ -141,7 +141,7 @@ export class PgKnowledgeRepository implements KnowledgeRepository {
            )
            VALUES (
              $1, $2, $3, $4,
-             COALESCE($5, 'OnusFit Editorial'),
+             COALESCE($5, 'FitOnus Editorial'),
              COALESCE($6, 'Proprietary / Verified Public Domain'),
              $7,
              COALESCE($8, 1),

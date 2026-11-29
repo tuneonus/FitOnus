@@ -1,13 +1,13 @@
 """LangSmith tracing settings, read from environment variables (stdlib only: a pure shared module).
 
 Two families of variables:
-  * OnusFit's own switches, prefixed `AI_LANGSMITH_`: they decide WHETHER and HOW MUCH is traced.
+  * FitOnus's own switches, prefixed `AI_LANGSMITH_`: they decide WHETHER and HOW MUCH is traced.
   * The SDK's standard connection variables (`LANGSMITH_API_KEY`, `LANGSMITH_ENDPOINT`,
     `LANGSMITH_PROJECT`): they say WHERE traces go. We read them here and pass them to the client
     explicitly, so nothing depends on the SDK picking them up on its own.
 
 The SDK's own global switch (`LANGSMITH_TRACING`, or the older `LANGCHAIN_TRACING_V2`) is refused:
-it would trace any LangChain/LangGraph run with a default client that has none of OnusFit's
+it would trace any LangChain/LangGraph run with a default client that has none of FitOnus's
 redaction. Tracing here is started per request by `shared/langsmith/middleware.py` instead.
 
 Problems are reported as messages that name variables and never show values (the API key is a
@@ -94,7 +94,7 @@ def langsmith_configuration_problems(env: Mapping[str, str], *, environment: str
     for name in SDK_GLOBAL_TRACING_ENVS:
         if _flag(env.get(name)) is True:
             problems.append(
-                f"{name} must not be true: the SDK-wide switch traces without OnusFit's redaction; "
+                f"{name} must not be true: the SDK-wide switch traces without FitOnus's redaction; "
                 f"use {ENABLED_ENV} instead"
             )
 
