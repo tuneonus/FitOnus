@@ -89,6 +89,8 @@ export function createWorkoutsModule(deps: {
   logger?: ImageLogger | undefined;
   pythonAi?: PythonAiClient;
   aiTimeoutMs?: number;
+  /** Admin-configured `workout_generator` primary/fallback models, sent with each plan generation. */
+  resolveAiModels?: () => Promise<{ primary: string; fallback: string | null }>;
   aiUsageGate?: AiUsageGate;
   aiPlanner?: IAiWorkoutPlanner;
   aiPlanThreads?: IAiWorkoutPlanThreads;
@@ -149,6 +151,7 @@ export function createWorkoutsModule(deps: {
       ? new PythonWorkoutPlannerService({
           client: deps.pythonAi,
           ...(deps.aiTimeoutMs !== undefined ? { timeoutMs: deps.aiTimeoutMs } : {}),
+          ...(deps.resolveAiModels ? { resolveModels: deps.resolveAiModels } : {}),
         })
       : new DefaultFallbackWorkoutPlanner());
 
@@ -162,6 +165,7 @@ export function createWorkoutsModule(deps: {
       ? new PythonWorkoutPlanThreads({
           client: deps.pythonAi,
           ...(deps.aiTimeoutMs !== undefined ? { timeoutMs: deps.aiTimeoutMs } : {}),
+          ...(deps.resolveAiModels ? { resolveModels: deps.resolveAiModels } : {}),
         })
       : {
           start: unavailableThreads,

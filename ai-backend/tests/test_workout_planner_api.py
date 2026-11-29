@@ -38,6 +38,40 @@ def test_api_generate_workout_plan(client: TestClient, fake_llm: FakeLlm) -> Non
     assert data["trace_id"] == "req-gen-1"
 
 
+_BASE_GEN_PAYLOAD = {
+    "user_id": "11111111-1111-1111-1111-111111111111",
+    "goal": "general_fitness",
+    "experience_level": "intermediate",
+    "available_equipment": ["dumbbells", "bodyweight"],
+    "days_per_week": 3,
+    "session_duration_minutes": 45,
+    "environment": "home",
+    "physical_limitations": [],
+}
+
+
+def test_api_generate_uses_the_models_node_sends(client: TestClient, fake_llm: FakeLlm) -> None:
+    payload = _BASE_GEN_PAYLOAD | {
+        "model": {"primary": "admin-workout-model", "fallback": "admin-fallback-model"}
+    }
+    response = client.post(GEN_URL, json=payload, headers=auth_headers())
+    assert response.status_code == 200
+    assert [(c["primary"], c["fallback"]) for c in fake_llm.calls] == [
+        ("admin-workout-model", "admin-fallback-model")
+    ]
+
+
+def test_api_generate_defaults_to_current_models_with_a_fallback(
+    client: TestClient, fake_llm: FakeLlm
+) -> None:
+    response = client.post(GEN_URL, json=_BASE_GEN_PAYLOAD, headers=auth_headers())
+    assert response.status_code == 200
+    assert [(c["primary"], c["fallback"]) for c in fake_llm.calls] == [
+        ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+    ]
+    assert not any(str(c["primary"]).startswith("gemini-2.") for c in fake_llm.calls)
+
+
 def test_api_adapt_workout_plan(client: TestClient, fake_llm: FakeLlm) -> None:
     # First generate a baseline plan
     gen_payload = {

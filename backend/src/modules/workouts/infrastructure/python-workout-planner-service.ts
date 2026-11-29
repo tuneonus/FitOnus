@@ -102,6 +102,8 @@ const pythonWorkoutPlanResponseSchema = z.object({
 export interface PythonWorkoutPlannerDeps {
   client: PythonAiClient;
   timeoutMs?: number;
+  /** Admin-configured `workout_generator` models; Python applies the fallback itself. Omitted: Python's default. */
+  resolveModels?: () => Promise<{ primary: string; fallback: string | null }>;
 }
 
 export class PythonWorkoutPlannerService implements IAiWorkoutPlanner {
@@ -126,6 +128,7 @@ export class PythonWorkoutPlannerService implements IAiWorkoutPlanner {
       preferred_exercises: input.preferredExercises ?? [],
       excluded_exercises: input.excludedExercises ?? [],
       language: input.language ?? 'en',
+      ...(this.deps.resolveModels ? { model: await this.deps.resolveModels() } : {}),
     };
 
     try {

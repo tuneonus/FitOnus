@@ -125,6 +125,8 @@ function threadError(error: PythonAiError): AppError | null {
 export interface PythonWorkoutPlanThreadsDeps {
   client: PythonAiClient;
   timeoutMs?: number;
+  /** Admin-configured `workout_generator` models; Python applies the fallback itself. Omitted: Python's default. */
+  resolveModels?: () => Promise<{ primary: string; fallback: string | null }>;
 }
 
 export class PythonWorkoutPlanThreads implements IAiWorkoutPlanThreads {
@@ -136,7 +138,8 @@ export class PythonWorkoutPlanThreads implements IAiWorkoutPlanThreads {
     this.timeoutMs = Math.min(deps.timeoutMs ?? 25_000, 28_000);
   }
 
-  start(input: GenerateAiWorkoutPlanInput): Promise<AiPlanThread> {
+  async start(input: GenerateAiWorkoutPlanInput): Promise<AiPlanThread> {
+    const model = this.deps.resolveModels ? await this.deps.resolveModels() : undefined;
     return this.call('start', input.userId, threadSchema, {
       user_id: input.userId,
       goal: input.goal,
@@ -150,6 +153,7 @@ export class PythonWorkoutPlanThreads implements IAiWorkoutPlanThreads {
       preferred_exercises: input.preferredExercises ?? [],
       excluded_exercises: input.excludedExercises ?? [],
       language: input.language ?? 'en',
+      ...(model ? { model } : {}),
     }).then(toThread);
   }
 

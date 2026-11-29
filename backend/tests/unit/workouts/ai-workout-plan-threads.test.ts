@@ -110,6 +110,28 @@ describe('PythonWorkoutPlanThreads', () => {
     });
   });
 
+  it('starts a draft with the admin-configured workout_generator models (and none without a resolver)', async () => {
+    const input = {
+      userId: USER,
+      goal: 'strength',
+      experienceLevel: 'beginner',
+      availableEquipment: ['bodyweight'],
+      daysPerWeek: 2,
+      sessionDurationMinutes: 40,
+    } as Parameters<PythonWorkoutPlanThreads['start']>[0];
+
+    const postJson = vi.fn().mockResolvedValue(okThread);
+    const resolveModels = vi.fn().mockResolvedValue({ primary: 'admin-workout-model', fallback: null });
+    await new PythonWorkoutPlanThreads({ client: { postJson } as unknown as PythonAiClient, resolveModels }).start(
+      input,
+    );
+    expect(postJson.mock.calls[0]![0].body.model).toEqual({ primary: 'admin-workout-model', fallback: null });
+
+    const plainPost = vi.fn().mockResolvedValue(okThread);
+    await new PythonWorkoutPlanThreads({ client: { postJson: plainPost } as unknown as PythonAiClient }).start(input);
+    expect(plainPost.mock.calls[0]![0].body).not.toHaveProperty('model');
+  });
+
   it('refuses a reply that breaks the contract instead of passing it on', async () => {
     const postJson = vi.fn().mockResolvedValue({ ...okThread, status: 'paused' });
     const adapter = new PythonWorkoutPlanThreads({ client: { postJson } as unknown as PythonAiClient });

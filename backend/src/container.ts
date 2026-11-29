@@ -290,12 +290,14 @@ export function createContainer(
     logger,
     pythonAi,
     aiTimeoutMs: aiBackend.timeoutMs,
+    // Called per request, after resolveModelsFor (declared below) is initialised.
+    resolveAiModels: () => resolveModelsFor('workout_generator')(),
     aiUsageGate: appSettings.aiUsageGate,
   });
 
   /** Admin-configured primary/fallback model names for a feature; Python applies the fallback itself. */
   const resolveModelsFor =
-    (feature: 'coach_chat' | 'voice_meal' | 'meal_photo' | 'coach_insights') =>
+    (feature: 'coach_chat' | 'voice_meal' | 'meal_photo' | 'coach_insights' | 'workout_generator') =>
     async (): Promise<{ primary: string; fallback: string | null }> => {
       try {
         const names = await appSettings.runtimeService.resolveModelNames(feature);

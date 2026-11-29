@@ -208,5 +208,27 @@ describe('AI Workout Planner Use Cases', () => {
     expect((result.plan as any).title).toBe('Python Generated Split');
     expect(result.validation.isValid).toBe(true);
     expect(result.traceId).toBe('trace-py-1');
+    // No model resolver: no model is sent, so Python uses its own default.
+    expect(fakePythonClient.postJson.mock.calls[0]![0].body).not.toHaveProperty('model');
+  });
+
+  it('PythonWorkoutPlannerService sends the admin-configured workout_generator models', async () => {
+    const postJson = vi.fn().mockRejectedValue(new Error('stop after the request is built'));
+    const resolveModels = vi.fn().mockResolvedValue({ primary: 'admin-workout-model', fallback: 'admin-fallback' });
+    const service = new PythonWorkoutPlannerService({ client: { postJson } as any, resolveModels });
+
+    await expect(
+      service.generatePlan({
+        userId: 'usr-py-test',
+        goal: 'strength',
+        experienceLevel: 'beginner',
+        availableEquipment: ['bodyweight'],
+        daysPerWeek: 2,
+        sessionDurationMinutes: 40,
+      }),
+    ).rejects.toThrow();
+
+    expect(resolveModels).toHaveBeenCalledTimes(1);
+    expect(postJson.mock.calls[0]![0].body.model).toEqual({ primary: 'admin-workout-model', fallback: 'admin-fallback' });
   });
 });

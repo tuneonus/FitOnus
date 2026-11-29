@@ -24,9 +24,17 @@ from onusfit_ai.features.workout_planner.domain.contracts import (
     WorkoutGoal,
 )
 from onusfit_ai.features.workout_planner.domain.safety import validate_plan_safety
+from onusfit_ai.shared.contracts.common import ModelSelection
 from onusfit_ai.shared.llm.ports import TextGenerator
 
 logger = logging.getLogger("onusfit_ai.workout_planner.generator")
+
+# Used only when a request carries no model selection (callers outside Node). Node always sends the
+# admin console's `workout_generator` models; these match Node's environment defaults
+# (GEMINI_MODEL / GEMINI_FALLBACK_MODEL in backend/src/config/env.ts).
+DEFAULT_WORKOUT_MODEL_SELECTION = ModelSelection(
+    primary="gemini-3.5-flash-lite", fallback="gemini-3.1-flash-lite"
+)
 
 
 class WorkoutPlanGenerator:
@@ -351,11 +359,12 @@ class WorkoutPlanGenerator:
             reviewer_feedback=reviewer_feedback,
         )
 
+        models = request.model or DEFAULT_WORKOUT_MODEL_SELECTION
         try:
             llm_result = await llm.generate_text(
                 prompt=user_prompt,
-                primary_model="gemini-2.5-flash",
-                fallback_model="gemini-2.5-flash-lite",
+                primary_model=models.primary,
+                fallback_model=models.fallback,
                 deadline_s=20.0,
                 schema=WeeklyWorkoutSchedule,
             )

@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from onusfit_ai.shared.contracts.common import ModelSelection
+
 
 class WorkoutGoal(StrEnum):
     """Supported workout training goals."""
@@ -203,6 +205,13 @@ class WorkoutGenerationRequest(BaseModel):
     recent_performance: dict[str, float] = Field(
         default_factory=dict,
         description="Recent performance metrics e.g. {'volume_kg': 12000, 'sessions_completed': 4}",
+    )
+    model: ModelSelection | None = Field(
+        default=None,
+        description=(
+            "Primary/fallback Gemini models chosen by Node from the admin console's workout "
+            "generator setting. Omitted only by callers outside Node (tests, local scripts)."
+        ),
     )
 
 

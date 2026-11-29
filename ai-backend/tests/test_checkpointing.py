@@ -164,7 +164,10 @@ async def test_every_planner_state_type_round_trips_without_a_blocked_type(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     serde = serializer()
-    request = plan_request(physical_limitations=["mild knee pain"])
+    request = plan_request(
+        physical_limitations=["mild knee pain"],
+        model={"primary": "admin-workout-model", "fallback": "admin-fallback-model"},
+    )
     ctx = AssembledWorkoutContext(
         user_id=request.user_id,
         goal=request.goal,
