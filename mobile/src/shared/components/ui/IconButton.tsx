@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, ViewStyle } from 'react-native';
+import { useGlass } from '@/shared/theme/use-glass';
 import { useTheme } from '@/hooks/use-theme';
 
 export type IconButtonProps = {
@@ -26,35 +27,39 @@ export function IconButton({
   label,
 }: IconButtonProps) {
   const { colors } = useTheme();
+  const g = useGlass();
   const a11yLabel = accessibilityLabel || label;
 
-  let bgColor = colors.surface2;
+  // Default: the round frosted glass button used across the glass screens.
+  let bgColor = g.shade(0.75);
   let iconColor = colors.ink;
-  let borderColor = 'transparent';
-  let borderWidth = 0;
+  let borderColor = g.line;
+  let borderWidth = 1;
 
   switch (variant) {
     case 'ghost':
       bgColor = 'transparent';
       iconColor = colors.ink;
+      borderWidth = 0;
       break;
     case 'outline':
-      bgColor = colors.surface;
+      bgColor = g.shade(0.75);
       iconColor = colors.ink;
-      borderColor = colors.line;
-      borderWidth = 1;
+      borderColor = g.line;
       break;
     case 'surface':
-      bgColor = colors.surface2;
+      bgColor = g.field(0.85);
       iconColor = colors.ink;
       break;
     case 'accent':
       bgColor = colors.accent;
       iconColor = colors.accentInk;
+      borderWidth = 0;
       break;
     case 'hero':
       bgColor = 'rgba(244, 244, 238, 0.12)';
       iconColor = colors.heroInk;
+      borderWidth = 0;
       break;
   }
 

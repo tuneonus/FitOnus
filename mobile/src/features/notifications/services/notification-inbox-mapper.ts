@@ -19,6 +19,8 @@ export const REMOTE_DESTINATION_ROUTES: Readonly<Record<string, RouteName>> = {
   badges: 'badges',
   weekly_report: 'weeklyReport',
   notifications: 'notifications',
+  subscription: 'subscription',
+  ai_usage: 'aiUsage',
 };
 
 export function routeForRemoteDestination(key: string | null | undefined): RouteName | null {
@@ -32,6 +34,7 @@ const CATEGORY_KIND: Readonly<Record<ServerCategory, NotificationKind>> = {
   challenges: 'achievement',
   coach_insights: 'workout',
   goal_updates: 'streak',
+  subscription: 'subscription',
 };
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();

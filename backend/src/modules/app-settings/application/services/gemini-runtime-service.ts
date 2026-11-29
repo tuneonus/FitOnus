@@ -1,29 +1,14 @@
-import { GoogleGenAI } from '@google/genai';
 import { decryptSecret } from '../../../../shared/security/encryption.js';
+import { defaultAiMetrics } from '../../../../shared/ai/ai-metrics.js';
 import type { AppSettingsRepository } from '../ports.js';
 import type { GeminiConfigRecord, GeminiFeature, GeminiModelInfo } from '../../domain/gemini-config.js';
 import { AppError } from '../../../../shared/errors/app-error.js';
-import { isAiTimeoutError } from '../../../../shared/ai/ai-timeout.js';
-import { currentAiRequestContext, markAiRequestDispatched } from '../../../../shared/ai/ai-usage.js';
 
 export interface GeminiRuntimeConfig {
   repo: AppSettingsRepository;
   encryptionKey: string;
   fallbackApiKey?: string;
   fallbackModel?: string;
-}
-
-export interface ExecutedGeminiResult {
-  text: string;
-  usage: {
-    inputTokens: number;
-    outputTokens: number;
-    cachedTokens: number;
-    totalTokens: number;
-    estimatedCostUsd: number;
-    durationMs: number;
-    model: string;
-  };
 }
 
 export class GeminiRuntimeService {
@@ -56,15 +41,17 @@ export class GeminiRuntimeService {
   }
 
   /**
-   * Resolves the active decrypted API key and feature-specific model.
+   * Resolves the active decrypted API key and feature-specific primary and fallback models.
    */
   async resolveExecutionTarget(feature: GeminiFeature): Promise<{
     apiKey: string;
     model: string;
+    primaryModel: string;
+    fallbackModel: string;
   }> {
     const config = await this.ensureFreshConfig();
 
-    let apiKey = '';
+    let apiKey: string;
     if (config.encryptedApiKey) {
       try {
         apiKey = decryptSecret(config.encryptedApiKey, this.config.encryptionKey);
@@ -83,18 +70,39 @@ export class GeminiRuntimeService {
       );
     }
 
-    let model = config.defaultModel || this.config.fallbackModel || 'gemini-2.5-flash';
+    const { primaryModel, fallbackModel } = this.selectModels(config, feature);
+    return { apiKey, model: primaryModel, primaryModel, fallbackModel };
+  }
+
+  /**
+   * The configured primary/fallback model names for a feature. Unlike `resolveExecutionTarget` this
+   * needs no API key, so callers that only forward model names (the Python AI backend holds its own
+   * key) still follow the admin console's model settings.
+   */
+  async resolveModelNames(feature: GeminiFeature): Promise<{ primaryModel: string; fallbackModel: string }> {
+    return this.selectModels(await this.ensureFreshConfig(), feature);
+  }
+
+  private selectModels(
+    config: GeminiConfigRecord,
+    feature: GeminiFeature,
+  ): { primaryModel: string; fallbackModel: string } {
+    let primaryModel = config.defaultModel || this.config.fallbackModel || 'gemini-3.5-flash-lite';
     if (feature === 'coach_chat' || feature === 'coach_insights') {
-      model = config.coachModel || model;
+      primaryModel = config.coachModel || primaryModel;
     } else if (feature === 'meal_photo') {
-      model = config.mealPhotoModel || model;
+      primaryModel = config.mealPhotoModel || primaryModel;
     } else if (feature === 'voice_meal') {
-      model = config.voiceMealModel || model;
+      primaryModel = config.voiceMealModel || primaryModel;
     } else if (feature === 'workout_generator') {
-      model = config.workoutGeneratorModel || model;
+      primaryModel = config.workoutGeneratorModel || primaryModel;
     }
 
-    return { apiKey, model };
+    const fallbackModel =
+      config.fallbackModel ||
+      (primaryModel === 'gemini-3.5-flash-lite' ? 'gemini-3.1-flash-lite' : 'gemini-3.5-flash-lite');
+
+    return { primaryModel, fallbackModel };
   }
 
   /**
@@ -103,7 +111,7 @@ export class GeminiRuntimeService {
   calculateCostUsd(model: string, inputTokens: number, outputTokens: number, cachedTokens = 0): number {
     const info = this.cachedModels.get(model);
     const inputRate = info?.inputPricePerMillion ?? 0.075;
-    const outputRate = info?.outputPricePerMillion ?? 0.30;
+    const outputRate = info?.outputPricePerMillion ?? 0.3;
     const cachedRate = info?.cachedInputPricePerMillion ?? 0.01875;
 
     const inputCost = (inputTokens * inputRate) / 1_000_000;
@@ -114,104 +122,50 @@ export class GeminiRuntimeService {
   }
 
   /**
-   * Executes a Gemini API call with automatic usage telemetry and error recording.
+   * Records a call that was served outside this process (the Python AI backend). The provider call
+   * and its timing happened elsewhere; this only writes the usage-ledger row, with cost computed
+   * from the admin-managed pricing table.
    */
-  async executeWithTelemetry(params: {
+  async recordExternalUsage(event: {
     requestId: string;
-    userId?: string;
+    userId: string | null;
     feature: GeminiFeature;
-    execute: (client: GoogleGenAI, model: string) => Promise<any>;
-  }): Promise<ExecutedGeminiResult> {
-    const { apiKey, model } = await this.resolveExecutionTarget(params.feature);
-    const client = new GoogleGenAI({ apiKey });
-    const startTime = Date.now();
-    // Attribute usage to the authenticated user admitted by the AI usage gate (explicit param wins).
-    const userId = params.userId ?? currentAiRequestContext()?.userId ?? null;
-
+    model: string;
+    status?: 'success' | 'failed';
+    isFallback: boolean;
+    inputTokens: number;
+    outputTokens: number;
+    cachedTokens: number;
+    totalTokens: number;
+    durationMs: number;
+    errorCategory?: string | null;
+  }): Promise<void> {
+    await this.ensureFreshConfig().catch(() => undefined); // pricing is optional; defaults apply
+    const estimatedCostUsd = this.calculateCostUsd(
+      event.model,
+      event.inputTokens,
+      event.outputTokens,
+      event.cachedTokens,
+    );
     try {
-      // From here on the provider is called, so a failure no longer refunds the quota unit.
-      markAiRequestDispatched();
-      const response = await params.execute(client, model);
-      const durationMs = Date.now() - startTime;
-
-      const meta = response?.usageMetadata;
-      const inputTokens = meta?.promptTokenCount ?? 0;
-      const outputTokens = meta?.candidatesTokenCount ?? 0;
-      const cachedTokens = meta?.cachedContentTokenCount ?? 0;
-      const totalTokens = meta?.totalTokenCount ?? inputTokens + outputTokens;
-
-      const estimatedCostUsd = this.calculateCostUsd(model, inputTokens, outputTokens, cachedTokens);
-
-      // Asynchronously record telemetry
-      this.config.repo
-        .recordGeminiUsage({
-          requestId: params.requestId,
-          userId,
-          feature: params.feature,
-          model,
-          status: 'success',
-          inputTokens,
-          outputTokens,
-          cachedTokens,
-          totalTokens,
-          estimatedCostUsd,
-          durationMs,
-          errorCategory: null,
-          providerRequestId: null,
-        })
-        .catch(() => {});
-
-      return {
-        text: response?.text?.trim() || '',
-        usage: {
-          inputTokens,
-          outputTokens,
-          cachedTokens,
-          totalTokens,
-          estimatedCostUsd,
-          durationMs,
-          model,
-        },
-      };
-    } catch (err: unknown) {
-      const durationMs = Date.now() - startTime;
-      const errorMsg = err instanceof Error ? err.message : String(err);
-
-      let status: 'failed' | 'rate_limited' | 'timeout' = 'failed';
-      let errorCategory = 'PROVIDER_ERROR';
-
-      if (isAiTimeoutError(err)) {
-        status = 'timeout';
-        errorCategory = 'TIMEOUT';
-      } else if (errorMsg.includes('429') || errorMsg.includes('RESOURCE_EXHAUSTED')) {
-        status = 'rate_limited';
-        errorCategory = 'RATE_LIMITED';
-      } else if (errorMsg.includes('timed out') || errorMsg.includes('timeout')) {
-        status = 'timeout';
-        errorCategory = 'TIMEOUT';
-      } else if (errorMsg.includes('404') || errorMsg.includes('NOT_FOUND')) {
-        errorCategory = 'MODEL_NOT_FOUND';
-      }
-
-      this.config.repo
-        .recordGeminiUsage({
-          requestId: params.requestId,
-          userId,
-          feature: params.feature,
-          model,
-          status,
-          inputTokens: 0,
-          outputTokens: 0,
-          cachedTokens: 0,
-          totalTokens: 0,
-          estimatedCostUsd: 0,
-          durationMs,
-          errorCategory,
-          providerRequestId: null,
-        })
-        .catch(() => {});
-
-      throw err;
+      defaultAiMetrics.recordCostUsd(event.feature, event.model, estimatedCostUsd);
+    } catch {
+      // Fail-open observability
     }
+    await this.config.repo.recordGeminiUsage({
+      requestId: event.requestId,
+      userId: event.userId,
+      feature: event.feature,
+      model: event.model,
+      status: event.status ?? 'success',
+      inputTokens: event.inputTokens,
+      outputTokens: event.outputTokens,
+      cachedTokens: event.cachedTokens,
+      totalTokens: event.totalTokens,
+      estimatedCostUsd,
+      durationMs: event.durationMs,
+      errorCategory: event.errorCategory ?? (event.isFallback ? 'FALLBACK_SUCCESS' : null),
+      providerRequestId: null,
+    });
   }
 }

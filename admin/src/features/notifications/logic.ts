@@ -18,6 +18,21 @@ export const BODY_MAX = 500;
 export const MAX_AUDIENCE_USERS = 1000;
 /** Matches the backend: more than this many hand-picked users counts as a bulk send. */
 export const BULK_USER_THRESHOLD = 25;
+// The image rules are shared with every other feature that lets an admin attach a picture (see features/media).
+// Re-exported here so the notification screens and their tests keep one import path.
+export {
+  IMAGE_ACCEPT,
+  IMAGE_ACCEPTED_TYPES,
+  IMAGE_FORMATS_LABEL,
+  IMAGE_MAX_BYTES,
+  canPreviewInBrowser,
+  describeImageUploadFailure,
+  formatFileSize,
+  resolveImageType,
+  uploadImageFile as uploadComposerImage,
+  validateImageFile,
+  type ImageUploadOutcome,
+} from '../media/image-upload';
 export const MIN_SCHEDULE_LEAD_MS = 30_000;
 export const MAX_SCHEDULE_HORIZON_MS = 90 * 24 * 60 * 60 * 1000;
 
@@ -41,6 +56,8 @@ export const DESTINATION_LABELS: Record<NotificationDestination, string> = {
   badges: 'Badges',
   weekly_report: 'Weekly report',
   notifications: 'Notification inbox',
+  subscription: 'Subscription',
+  ai_usage: 'AI usage',
 };
 
 export const GOAL_OPTIONS = [
@@ -146,11 +163,20 @@ export function audienceSummary(audience: Audience): string {
   return `Segment (${parts.join('; ') || 'no filters'})`;
 }
 
+/** An uploaded image attached to the composer. Only `key` is ever sent to the API; `url` is for showing it. */
+export interface ComposerImage {
+  key: string;
+  /** Public URL, or null when the server could not derive one (media domain not configured). */
+  url: string | null;
+}
+
 export interface ComposerState {
   title: string;
   body: string;
   category: NotificationCategory;
   destination: NotificationDestination | '';
+  /** Optional. Null = a text-only notification. */
+  image: ComposerImage | null;
   audienceType: AudienceType;
   userIds: string[];
   goals: string[];
@@ -164,6 +190,7 @@ export const emptyComposer = (): ComposerState => ({
   body: '',
   category: 'announcements',
   destination: '',
+  image: null,
   audienceType: 'users',
   userIds: [],
   goals: [],
@@ -178,6 +205,7 @@ export function composerFromCampaign(campaign: NotificationCampaign): ComposerSt
     body: campaign.body,
     category: campaign.category,
     destination: campaign.destination ?? '',
+    image: campaign.imageKey ? { key: campaign.imageKey, url: campaign.imageUrl } : null,
     audienceType: audience.type,
     userIds: [...audience.userIds],
     goals: audience.filter.primaryGoal ?? [],
@@ -204,6 +232,7 @@ export function toContent(state: ComposerState): NotificationContent {
     body: state.body.trim(),
     category: state.category,
     destination: state.destination || null,
+    imageKey: state.image?.key ?? null,
     audience: {
       type: state.audienceType,
       userIds: state.audienceType === 'users' ? state.userIds : [],
@@ -214,6 +243,19 @@ export function toContent(state: ComposerState): NotificationContent {
 
 export type ComposerErrors = Partial<Record<'title' | 'body' | 'audience' | 'schedule', string>>;
 
+/**
+ * C0/C1 control characters have no place in a push notification (line feeds are allowed in the message only).
+ * Same rule as the backend request schema; pasted text is the usual way a tab or other control code sneaks in.
+ */
+export function hasControlCharacters(value: string, allowNewline: boolean): boolean {
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (allowNewline && code === 10) continue;
+    if (code < 32 || (code >= 127 && code <= 159)) return true;
+  }
+  return false;
+}
+
 /** Client-side mirror of the backend rules, for instant feedback. The backend still enforces all of them. */
 export function validateComposer(state: ComposerState): ComposerErrors {
   const errors: ComposerErrors = {};
@@ -221,8 +263,10 @@ export function validateComposer(state: ComposerState): ComposerErrors {
   const body = state.body.trim();
   if (!title) errors.title = 'Enter a title.';
   else if (title.length > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX} characters.`;
+  else if (hasControlCharacters(title, false)) errors.title = 'Remove the control characters from the title.';
   if (!body) errors.body = 'Enter a message.';
   else if (body.length > BODY_MAX) errors.body = `Keep the message under ${BODY_MAX} characters.`;
+  else if (hasControlCharacters(body, true)) errors.body = 'Remove the control characters from the message.';
 
   if (state.audienceType === 'users') {
     if (state.userIds.length === 0) errors.audience = 'Select at least one user.';
@@ -253,6 +297,135 @@ export function isoToLocalInput(iso: string): string {
   const date = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Runs at most one task at a time; a second call while one is running is refused instead of queued.
+ *
+ * Why not just a `busy` state flag: React applies state on the next render, so two clicks (or a held Enter key)
+ * that arrive before it can both read "not busy" and both send. This flag flips synchronously. The backend's
+ * Idempotency-Key is the second line of defence; this keeps the duplicate from being sent at all.
+ */
+export function createSingleFlight() {
+  let active = false;
+  return {
+    async run<T>(task: () => Promise<T>): Promise<{ ran: true; value: T } | { ran: false }> {
+      if (active) return { ran: false };
+      active = true;
+      try {
+        return { ran: true, value: await task() };
+      } finally {
+        // Released on failure too, so the admin can retry after an error.
+        active = false;
+      }
+    },
+  };
+}
+
+export interface ConfirmationInput {
+  title: string;
+  eligibleUsers: number;
+  pushableDevices: number;
+  scheduled: boolean;
+}
+
+/**
+ * Text for the "are you sure" dialog. It says what will be sent, not what will arrive: FCM accepting a message
+ * does not prove the phone showed it, so the dialog never promises delivery.
+ */
+export function confirmationSummary({ title, eligibleUsers, pushableDevices, scheduled }: ConfirmationInput): string {
+  const users = `${eligibleUsers.toLocaleString()} user${eligibleUsers === 1 ? '' : 's'}`;
+  const where =
+    pushableDevices > 0
+      ? ` on up to ${pushableDevices.toLocaleString()} device${pushableDevices === 1 ? '' : 's'}`
+      : ' in their in-app inbox only (no push devices)';
+  return scheduled
+    ? `“${title}” will be sent to ${users}${where} at the scheduled time. You can cancel it until it starts sending. Delivery to a phone is not guaranteed.`
+    : `“${title}” will be sent to ${users}${where}. It cannot be recalled once sent, and delivery to a phone is not guaranteed.`;
+}
+
+export interface SendFailure {
+  message: string;
+  /**
+   * True when the server may have queued the notification even though the answer never arrived (dropped
+   * connection, timeout, server error). The screen then refreshes the list so the admin can see for themselves.
+   */
+  outcomeUnknown: boolean;
+}
+
+/**
+ * Turns a failed send/schedule call into an honest message. The generic API messages ("Request timed out",
+ * "Something went wrong") are fine for a read but misleading for a send, where the request may have succeeded.
+ * Matches on the backend's stable error codes, never on message text.
+ */
+export function describeSendFailure(error: unknown): SendFailure {
+  const { code, status, message } =
+    typeof error === 'object' && error !== null
+      ? (error as { code?: unknown; status?: unknown; message?: unknown })
+      : ({} as { code?: unknown; status?: unknown; message?: unknown });
+  const text = typeof message === 'string' && message ? message : 'Failed to send the notification.';
+
+  switch (code) {
+    case 'NETWORK_ERROR':
+    case 'TIMEOUT':
+      return {
+        outcomeUnknown: true,
+        message:
+          'The connection dropped before the server answered, so it is not known whether this was sent. ' +
+          'Check the notification list before trying again. Retrying without changes will not send it twice.',
+      };
+    case 'IDEMPOTENCY_REQUEST_IN_PROGRESS':
+      return {
+        outcomeUnknown: true,
+        message:
+          'The previous attempt is still being processed. Wait a moment and check the notification list before sending again.',
+      };
+    case 'IDEMPOTENCY_KEY_REUSED':
+      return {
+        outcomeUnknown: true,
+        message:
+          'This notification was already submitted with different settings. Check the notification list before sending again.',
+      };
+    case 'PUSH_NOT_CONFIGURED':
+      return {
+        outcomeUnknown: false,
+        message: 'Push delivery is not configured on this server, so nothing was sent. You can still save this as a draft.',
+      };
+    case 'BULK_CONFIRMATION_REQUIRED':
+      return {
+        outcomeUnknown: false,
+        message: 'This audience needs bulk confirmation. Nothing was sent. Go back, review the audience and send again.',
+      };
+    case 'NO_ELIGIBLE_RECIPIENTS':
+      return {
+        outcomeUnknown: false,
+        message: 'No active users match this audience and their notification preferences. Nothing was sent.',
+      };
+    // The image is checked before anything is queued, so for all three nothing was sent.
+    case 'IMAGE_NOT_FOUND':
+      return {
+        outcomeUnknown: false,
+        message: 'The image for this notification could not be found, so nothing was sent. Remove it or upload it again.',
+      };
+    case 'IMAGE_STORAGE_NOT_CONFIGURED':
+      return {
+        outcomeUnknown: false,
+        message: 'Image uploads are not set up on this server, so nothing was sent. Remove the image to send text only.',
+      };
+    case 'IMAGE_STORAGE_UNAVAILABLE':
+      return {
+        outcomeUnknown: false,
+        message: 'The image could not be checked right now, so nothing was sent. Try again in a moment.',
+      };
+    default:
+      if (typeof status === 'number' && status >= 500) {
+        return {
+          outcomeUnknown: true,
+          message: 'Something went wrong on the server. Check the notification list before trying again.',
+        };
+      }
+      return { outcomeUnknown: false, message: text };
+  }
 }
 
 export interface DeliveryBreakdown {

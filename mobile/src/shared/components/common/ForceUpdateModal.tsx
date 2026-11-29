@@ -57,7 +57,7 @@ export function ForceUpdateModal() {
 
           <Text style={[styles.message, { color: colors.muted }]}>
             {config.forceUpdate.updateMessage ||
-              'A critical update is required to continue using OnusFit. Please update from the Google Play Store.'}
+              'A critical update is required to continue using FitOnus. Please update from the Google Play Store.'}
           </Text>
 
           <View style={[styles.versionBox, { backgroundColor: colors.surface, borderColor: colors.line }]}>

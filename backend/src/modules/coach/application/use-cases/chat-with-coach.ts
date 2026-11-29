@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { AiUsageGate } from '../../../../shared/ai/ai-usage.js';
+import { currentAiRequestContext, markAiResponseFromCache, type AiUsageGate } from '../../../../shared/ai/ai-usage.js';
 import { AppError, isAppError } from '../../../../shared/errors/app-error.js';
+import type { Logger } from '../../../../shared/logging/logger.js';
+import type { KnowledgeService } from '../../../knowledge/index.js';
+import { CoachContextAssembler, type AssembledCoachContext } from '../services/context-assembler.js';
+import type { CoachSemanticCache } from '../services/coach-semantic-cache.js';
 import type {
   ConversationRepository,
   GeminiService,
+  MemoryExtractionJobQueue,
   MemoryRepository,
   UserContextRepository,
 } from '../ports.js';
@@ -16,6 +21,7 @@ export interface ChatWithCoachInput {
   history?: ChatMessageTurn[];
   conversationId?: string | null;
   clientMessageId?: string | null;
+  maxHistoryTokens?: number;
 }
 
 export type ChatWithCoachOutput = CoachResponse & {
@@ -23,13 +29,32 @@ export type ChatWithCoachOutput = CoachResponse & {
 };
 
 export class ChatWithCoachUseCase {
+  private readonly contextAssembler: CoachContextAssembler;
+
   constructor(
     private readonly userContextRepo: UserContextRepository,
     private readonly geminiService: GeminiService,
     private readonly aiUsageGate: AiUsageGate,
     private readonly conversationRepo?: ConversationRepository,
     private readonly memoryRepo?: MemoryRepository,
-  ) {}
+    private readonly knowledgeService?: KnowledgeService,
+    private readonly logger?: Pick<Logger, 'info' | 'warn'>,
+    private readonly jobQueue?: MemoryExtractionJobQueue,
+    private readonly onJobEnqueued?: () => void,
+    contextAssembler?: CoachContextAssembler,
+    /** Optional semantic response cache (Phase 03). Absent or disabled: every request calls the model. */
+    private readonly semanticCache?: CoachSemanticCache,
+  ) {
+    this.contextAssembler =
+      contextAssembler ??
+      new CoachContextAssembler({
+        userContextRepo: this.userContextRepo,
+        conversationRepo: this.conversationRepo,
+        memoryRepo: this.memoryRepo,
+        knowledgeService: this.knowledgeService,
+        logger: this.logger,
+      });
+  }
 
   async execute(input: ChatWithCoachInput): Promise<ChatWithCoachOutput> {
     if (!input.userId || !input.userId.trim()) {
@@ -55,9 +80,6 @@ export class ChatWithCoachUseCase {
     trimmedMessage: string,
     input: ChatWithCoachInput,
   ): Promise<ChatWithCoachOutput> {
-    const timezone = input.timezone || 'UTC';
-    const context = await this.userContextRepo.getUserFitnessContext(userId, timezone);
-
     // 1. Resolve or create persistent conversation if repository configured
     let conversationId = input.conversationId?.trim();
     if (this.conversationRepo) {
@@ -88,40 +110,43 @@ export class ChatWithCoachUseCase {
       );
     }
 
-    // 3. Resolve conversation history if not supplied by client
-    let history = input.history ?? [];
-    if (history.length === 0 && this.conversationRepo && conversationId) {
-      const pastMessages = await this.conversationRepo.getMessages(userId, conversationId, 8);
-      history = pastMessages
-        .filter((m) => m.id !== userMsgId && m.text)
-        .map((m) => ({
-          role: m.role as 'user' | 'assistant',
-          text: m.text,
-        }));
+    // 3. Assemble and budget unified context via Centralized Context Assembler
+    const tryCache = this.semanticCache?.shouldAttempt('coach_chat', userId, trimmedMessage) ?? false;
+    const assembled = await this.contextAssembler.assemble({
+      userId,
+      message: trimmedMessage,
+      timezone: input.timezone,
+      conversationId,
+      clientMessageId: userMsgId,
+      clientHistory: input.history,
+      maxHistoryTokens: input.maxHistoryTokens,
+      ...(tryCache ? { captureQueryEmbedding: true } : {}),
+    });
+
+    // 4. Semantic cache (inside the usage gate, after the same context assembly a model call would get). A hit
+    // answers from an earlier generation for an equivalent question with identical context; anything else falls
+    // through to the model unchanged.
+    const cacheLookup =
+      tryCache && this.semanticCache
+        ? await this.semanticCache.lookup({
+            feature: 'coach_chat',
+            userId,
+            message: trimmedMessage,
+            timezone: input.timezone,
+            assembled,
+          })
+        : null;
+    const gateContext = currentAiRequestContext();
+    if (gateContext) gateContext.providerUsage = undefined; // so the usage read below is this generation's
+    // A cache hit keeps its request charge but costs no subscription allowance units.
+    if (cacheLookup?.kind === 'hit') markAiResponseFromCache();
+    const response =
+      cacheLookup?.kind === 'hit' ? cacheLookup.response : await this.generate(trimmedMessage, assembled);
+    if (cacheLookup?.kind === 'miss' && this.semanticCache) {
+      await this.semanticCache.storeAnswer(cacheLookup.ticket, response, gateContext?.providerUsage ?? null);
     }
 
-    // 4. Retrieve user-approved fitness memories if enabled
-    const memories = this.memoryRepo
-      ? await this.memoryRepo.getActiveMemoriesForContext(userId)
-      : [];
-
-    // 5. Generate coach response using Gemini
-    const effectiveHistory = input.history ?? (history && history.length > 0 ? history : undefined);
-    const response =
-      memories.length > 0
-        ? await this.geminiService.generateCoachResponse(
-            trimmedMessage,
-            context,
-            effectiveHistory,
-            memories,
-          )
-        : await this.geminiService.generateCoachResponse(
-            trimmedMessage,
-            context,
-            effectiveHistory,
-          );
-
-    // 6. Persist assistant response to conversation history
+    // 5. Persist assistant response to conversation history
     if (this.conversationRepo && conversationId) {
       const assistantMsgId = newMessageId();
       await this.conversationRepo.addMessage(userId, conversationId, {
@@ -136,10 +161,47 @@ export class ChatWithCoachUseCase {
       });
     }
 
+    // 6. Enqueue background memory extraction durably in PostgreSQL (idempotent, does not block response)
+    if (this.jobQueue && this.memoryRepo && conversationId) {
+      this.jobQueue
+        .enqueue(userId, conversationId, userMsgId)
+        .then(() => {
+          this.onJobEnqueued?.();
+        })
+        .catch((err) => {
+          this.logger?.warn?.(
+            `[CoachChat] Failed to enqueue memory extraction: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        });
+    }
+
     return {
       ...response,
       ...(conversationId ? { conversationId } : {}),
     };
+  }
+
+  /** Generates a reply with the model (exact arity per branch, for backward compatibility with the port). */
+  private generate(trimmedMessage: string, assembled: AssembledCoachContext): Promise<CoachResponse> {
+    const effectiveHistory = assembled.history.length > 0 ? assembled.history : undefined;
+    if (assembled.knowledge.length > 0) {
+      return this.geminiService.generateCoachResponse(
+        trimmedMessage,
+        assembled.context,
+        effectiveHistory,
+        assembled.memories.length > 0 ? assembled.memories : undefined,
+        assembled.knowledge,
+      );
+    }
+    if (assembled.memories.length > 0) {
+      return this.geminiService.generateCoachResponse(
+        trimmedMessage,
+        assembled.context,
+        effectiveHistory,
+        assembled.memories,
+      );
+    }
+    return this.geminiService.generateCoachResponse(trimmedMessage, assembled.context, effectiveHistory);
   }
 
   /**

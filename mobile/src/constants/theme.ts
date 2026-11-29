@@ -2,7 +2,7 @@ import { colorTokens, darkColorTokens } from '@/shared/theme/tokens';
 
 export const Colors = {
   light: {
-    // OnusFit brand: logo blue as the main accent, logo orange as the highlight
+    // FitOnus glass: amber as the main accent, orange as the highlight
     accent: colorTokens.primary,
     accentInk: colorTokens.primaryInk,
     accentStrong: colorTokens.primaryStrong,
@@ -22,8 +22,8 @@ export const Colors = {
     move: colorTokens.move,
     sky: colorTokens.steps,
     // Tinted accent surface and hairline separators for lists and dividers
-    accentSoft: '#E2E8F4',
-    lineSoft: '#E8ECF2',
+    accentSoft: '#FFF1DC',
+    lineSoft: '#E6EBF3',
     // Brand orange highlight (streaks, AI Coach, accents on dark hero surfaces)
     highlight: colorTokens.highlight,
     highlightInk: colorTokens.highlightInk,
@@ -31,7 +31,7 @@ export const Colors = {
 
     // Compatible aliases
     primary: colorTokens.primary,
-    primaryLight: '#E2E8F4',
+    primaryLight: '#FFF1DC',
     primaryDark: colorTokens.primaryStrong,
     secondary: colorTokens.text,
     secondaryLight: colorTokens.surfaceAlt,
@@ -80,7 +80,7 @@ export const Colors = {
     poor: colorTokens.error,
   },
   dark: {
-    // OnusFit brand: logo blue as the main accent, logo orange as the highlight
+    // FitOnus glass: amber as the main accent, orange as the highlight
     accent: darkColorTokens.primary,
     accentInk: darkColorTokens.primaryInk,
     accentStrong: darkColorTokens.primaryStrong,
@@ -100,15 +100,15 @@ export const Colors = {
     move: darkColorTokens.move,
     sky: darkColorTokens.steps,
     // Tinted accent surface and hairline separators for lists and dividers
-    accentSoft: '#242A34',
-    lineSoft: '#202734',
+    accentSoft: '#2B271E',
+    lineSoft: '#1A2333',
     highlight: darkColorTokens.highlight,
     highlightInk: darkColorTokens.highlightInk,
     highlightSoft: 'rgba(255, 120, 1, 0.16)',
 
     // Compatible aliases
     primary: darkColorTokens.primaryStrong,
-    primaryLight: '#242A34',
+    primaryLight: '#2B271E',
     primaryDark: '#E1E6EE',
     secondary: darkColorTokens.heroInk,
     secondaryLight: darkColorTokens.surfaceAlt,

@@ -16,6 +16,9 @@ import { ChevronLeft } from 'lucide-react-native';
 import { useNavigation } from '../../../app/navigation/NavigationContext';
 import { useTheme } from '@/hooks/use-theme';
 import { premium } from '@/shared/theme/premium';
+import { useGlass } from '@/shared/theme/use-glass';
+import { BrandMark } from '@/shared/components/glass/layout';
+import { useGlassKit } from '@/shared/components/glass/glass.styles';
 
 export type ScreenProps = {
   title?: string;
@@ -55,10 +58,12 @@ export function Screen({
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
+  const g = useGlass();
+  const kit = useGlassKit();
   const { canGoBack, goBack, isTabRoot, route } = useNavigation();
 
   const isHero = tone === 'hero';
-  const isTabScreen = ['home', 'activity', 'coach', 'progress', 'profile'].includes(route?.name);
+  const isTabScreen = ['home', 'activity', 'workouts', 'coach', 'progress', 'profile'].includes(route?.name);
   const hasBottomNav = isTabRoot || isTabScreen;
   const backVisible = showBack ?? (canGoBack && !isTabRoot && !isTabScreen);
 
@@ -132,88 +137,60 @@ export function Screen({
     </>
   );
 
-  // Tab roots present a large, left-aligned page title; pushed screens use a compact bar.
-  const pageTitle = largeTitle ?? (!backVisible && !headerLeft && title ? title : undefined);
-  const barTitle = pageTitle === title ? undefined : title;
-  const inlineActions = !largeTitle && pageTitle && !backVisible ? headerRight : undefined;
-  const showBar = Boolean(barTitle || backVisible || headerLeft || (headerRight && !inlineActions));
+  // Glass header (the approved Training layout): back button and FitOnus brand row with the screen's actions,
+  // then the large title, eyebrow and subtitle. FeatureScreen draws its own title inside the content.
+  const pageTitle = largeTitle ?? title;
+  const showTopRow = Boolean(backVisible || headerLeft || headerRight || pageTitle);
 
   return (
     <View style={[styles.root, { backgroundColor: bgColor }]}>
       <StatusBar barStyle={isHero || isDark ? 'light-content' : 'dark-content'} />
 
-      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 12) }]}>
-        {showBar && (
-          <View style={styles.topBar}>
-            <View style={styles.headerSide}>
-              {backVisible ? (
-                <Pressable
-                  onPress={handleBack}
-                  accessibilityRole="button"
-                  accessibilityLabel="Go back"
-                  style={({ pressed }) => [
-                    styles.backButton,
-                    {
-                      backgroundColor: isHero ? 'rgba(244, 244, 238, 0.1)' : colors.surface,
-                      borderColor: isHero ? 'transparent' : colors.line,
-                      opacity: pressed ? 0.7 : 1,
-                      transform: [{ scale: pressed ? 0.95 : 1 }],
-                    },
-                  ]}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <ChevronLeft size={22} color={textColor} strokeWidth={2.2} />
-                </Pressable>
-              ) : (
-                headerLeft
-              )}
-            </View>
-
-            <View style={styles.headerCenter}>
-              {barTitle ? (
-                <Text
-                  accessibilityRole="header"
-                  style={[styles.title, { color: textColor }]}
-                  numberOfLines={1}
-                >
-                  {barTitle}
-                </Text>
-              ) : null}
-              {barTitle && subtitle && !largeTitle ? (
-                <Text style={[styles.barSubtitle, { color: mutedTextColor }]} numberOfLines={1}>
-                  {subtitle}
-                </Text>
-              ) : null}
-            </View>
-
-            <View style={[styles.headerSide, styles.headerSideRight]}>
-              {inlineActions ? null : headerRight}
-            </View>
-          </View>
-        )}
-
-        {pageTitle ? (
-          <View style={[styles.largeTitleSection, !showBar && styles.largeTitleSectionTop]}>
-            <View style={styles.largeTitleRow}>
-              <View style={styles.largeTitleText}>
-                {eyebrow ? (
-                  <Text style={[styles.eyebrow, { color: mutedTextColor }]}>{eyebrow}</Text>
-                ) : null}
-                <Text
-                  accessibilityRole="header"
-                  style={[styles.largeTitle, { color: textColor }]}
-                  numberOfLines={2}
-                >
-                  {pageTitle}
-                </Text>
-              </View>
-              {inlineActions ? <View style={styles.inlineActions}>{inlineActions}</View> : null}
-            </View>
-            {subtitle ? (
-              <Text style={[styles.subtitle, { color: mutedTextColor }]}>{subtitle}</Text>
-            ) : null}
+      <View
+        style={[
+          styles.headerContainer,
+          { paddingTop: insets.top + kit.u(2), paddingLeft: kit.u(18), paddingRight: kit.u(16) },
+        ]}
+      >
+        {showTopRow ? (
+          <View style={kit.s.topRow}>
+            {backVisible ? (
+              <Pressable
+                onPress={handleBack}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                style={({ pressed }) => [
+                  kit.s.round,
+                  isHero && { backgroundColor: 'rgba(244, 244, 238, 0.1)', borderColor: 'transparent' },
+                  pressed && { opacity: 0.7, transform: [{ scale: 0.95 }] },
+                ]}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <ChevronLeft size={kit.u(17)} color={textColor} strokeWidth={2.2} />
+              </Pressable>
+            ) : (
+              headerLeft
+            )}
+            {isHero ? null : <BrandMark />}
+            {headerRight ? <View style={kit.s.actions}>{headerRight}</View> : null}
           </View>
         ) : null}
+
+        {pageTitle ? (
+          <View style={[styles.titleBlock, { paddingTop: kit.u(6), paddingBottom: kit.u(12) }]}>
+            {eyebrow ? (
+              <Text style={[styles.eyebrow, { color: isHero ? mutedTextColor : g.amberText }]}>{eyebrow}</Text>
+            ) : null}
+            <Text accessibilityRole="header" style={[kit.s.title, { color: textColor }]} numberOfLines={2}>
+              {pageTitle}
+            </Text>
+            {subtitle ? (
+              <Text style={[kit.s.subtitle, { color: mutedTextColor }]}>{subtitle}</Text>
+            ) : null}
+          </View>
+        ) : (
+          <View style={{ height: kit.u(8) }} />
+        )}
       </View>
 
       {keyboardAvoiding || Boolean(footer) ? (
@@ -239,89 +216,33 @@ const styles = StyleSheet.create({
   },
   headerContainer: {
     zIndex: 10,
+    width: '100%',
+    maxWidth: premium.layout.maxWidth + premium.layout.gutter * 2 + 8,
+    alignSelf: 'center',
   },
-  topBar: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-  },
-  headerSide: {
-    minWidth: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerSideRight: {
-    justifyContent: 'flex-end',
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    ...premium.type.cardTitle,
-    textAlign: 'center',
-  },
-  barSubtitle: {
-    ...premium.type.caption,
-    textAlign: 'center',
-  },
-  largeTitleSection: {
-    paddingHorizontal: premium.layout.gutter,
-    paddingTop: 4,
-    paddingBottom: 16,
-  },
-  largeTitleSectionTop: {
-    paddingTop: 12,
-  },
-  largeTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 12,
-  },
-  largeTitleText: {
-    flex: 1,
-  },
-  inlineActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingBottom: 2,
-  },
+  titleBlock: {},
   eyebrow: {
     ...premium.type.eyebrow,
     textTransform: 'uppercase',
     marginBottom: 4,
   },
-  largeTitle: {
-    ...premium.type.screenTitle,
-  },
-  subtitle: {
-    ...premium.type.bodySm,
-    marginTop: 4,
-  },
   scroll: {
     flex: 1,
   },
   scrollContent: {
+    width: '100%',
+    maxWidth: premium.layout.maxWidth + premium.layout.gutter * 2,
+    alignSelf: 'center',
     paddingHorizontal: premium.layout.gutter,
-    paddingTop: 8,
+    paddingTop: 4,
   },
   fixedContent: {
     flex: 1,
+    width: '100%',
+    maxWidth: premium.layout.maxWidth + premium.layout.gutter * 2,
+    alignSelf: 'center',
     paddingHorizontal: premium.layout.gutter,
-    paddingTop: 8,
+    paddingTop: 4,
   },
   footerContainer: {
     borderTopWidth: StyleSheet.hairlineWidth,

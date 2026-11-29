@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { idempotencyHeadersSchema } from '../../../shared/http/schemas.js';
+import { uploadedPublicImageSchema } from '../../../shared/images/public-image-schema.js';
 import { EXERCISE_DIFFICULTIES } from '../domain/exercise.js';
+import { EXTERNAL_URL_MAX_LENGTH, isExerciseImageKey, isHttpUrl } from '../domain/exercise-image.js';
+import { isWorkoutCoverKey } from '../domain/workout-cover.js';
 import { PR_RECORD_TYPES } from '../domain/personal-record.js';
 import { CALORIE_SOURCES } from '../domain/workout-session.js';
 
@@ -19,7 +22,10 @@ export const exerciseViewSchema = z.object({
   category: z.string(),
   difficulty: z.enum(EXERCISE_DIFFICULTIES),
   isCompound: z.boolean(),
+  // The picture to show: the uploaded image when there is one, otherwise the external URL (unchanged for the app).
   imageUrl: z.string().nullable(),
+  imageKey: z.string().nullable(),
+  externalImageUrl: z.string().nullable(),
   videoUrl: z.string().nullable(),
   isSystem: z.boolean(),
   createdAt: z.string().datetime(),
@@ -52,6 +58,9 @@ export const workoutPlanSummarySchema = z.object({
   isTemplate: z.boolean(),
   isAiGenerated: z.boolean(),
   tags: z.array(z.string()),
+  // Additive: the public URL of a system template's cover image (null for everything else), and its key.
+  coverImageUrl: z.string().nullable(),
+  coverImageKey: z.string().nullable(),
   exercisesCount: z.number().int().nonnegative(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -239,6 +248,39 @@ export const listPersonalRecordsRequest = {
 
 // --- Admin Request Schemas ---
 
+/**
+ * An external address typed by an admin: an absolute http or https URL and nothing else. `javascript:`, `data:`,
+ * `file:`, `ftp:` and relative or protocol-relative addresses are refused (they would be shown in the app and in the
+ * admin console). https is preferred (a release Android build will not load cleartext http images), but http is still
+ * accepted so addresses saved before this rule stay valid.
+ */
+const externalUrlSchema = z
+  .string()
+  .trim()
+  .max(EXTERNAL_URL_MAX_LENGTH, `Must be at most ${EXTERNAL_URL_MAX_LENGTH} characters.`)
+  .refine(isHttpUrl, 'Must be an http or https URL.');
+
+/**
+ * The key the exercise image upload endpoint returned, never a URL: there is no field through which an external
+ * address can enter as an uploaded image (an `imageKey` that is not exactly `onusfit/exercises/<32 hex>.webp` is
+ * refused, as are keys of other features).
+ */
+const exerciseImageKeySchema = z
+  .string()
+  .refine(isExerciseImageKey, 'Must be an image key returned by the exercise image upload endpoint');
+
+export const uploadedExerciseImageSchema = uploadedPublicImageSchema;
+
+/**
+ * The key the template cover upload endpoint returned, never a URL: there is no field through which an external
+ * address can enter as a cover (a `coverImageKey` that is not exactly `onusfit/workouts/<32 hex>.webp` is refused).
+ */
+const workoutCoverKeySchema = z
+  .string()
+  .refine(isWorkoutCoverKey, 'Must be an image key returned by the workout template cover upload endpoint');
+
+export const uploadedWorkoutCoverSchema = uploadedPublicImageSchema;
+
 export const createExerciseAdminRequest = {
   body: z.object({
     name: z.string().trim().min(1).max(120),
@@ -252,8 +294,9 @@ export const createExerciseAdminRequest = {
     category: z.string().trim().min(1).max(50),
     difficulty: z.enum(EXERCISE_DIFFICULTIES),
     isCompound: z.boolean().default(false),
-    imageUrl: z.string().url().nullable().optional(),
-    videoUrl: z.string().url().nullable().optional(),
+    imageUrl: externalUrlSchema.nullable().optional(),
+    imageKey: exerciseImageKeySchema.nullable().optional(),
+    videoUrl: externalUrlSchema.nullable().optional(),
   }),
 };
 
@@ -271,8 +314,9 @@ export const updateExerciseAdminRequest = {
     category: z.string().trim().min(1).max(50).optional(),
     difficulty: z.enum(EXERCISE_DIFFICULTIES).optional(),
     isCompound: z.boolean().optional(),
-    imageUrl: z.string().url().nullable().optional(),
-    videoUrl: z.string().url().nullable().optional(),
+    imageUrl: externalUrlSchema.nullable().optional(),
+    imageKey: exerciseImageKeySchema.nullable().optional(),
+    videoUrl: externalUrlSchema.nullable().optional(),
   }),
 };
 
@@ -296,6 +340,7 @@ export const createAdminTemplateRequest = {
     estimatedDurationMinutes: z.number().int().positive().default(45),
     difficulty: z.enum(EXERCISE_DIFFICULTIES).default('intermediate'),
     tags: z.array(z.string().trim()).default([]),
+    coverImageKey: workoutCoverKeySchema.nullable().optional(),
     exercises: z.array(planExerciseInputSchema).min(1),
   }),
 };
@@ -309,6 +354,8 @@ export const updateAdminTemplateRequest = {
     estimatedDurationMinutes: z.number().int().positive().optional(),
     difficulty: z.enum(EXERCISE_DIFFICULTIES).optional(),
     tags: z.array(z.string().trim()).optional(),
+    // Omitted = unchanged; null = remove the cover.
+    coverImageKey: workoutCoverKeySchema.nullable().optional(),
     exercises: z.array(planExerciseInputSchema).min(1).optional(),
   }),
 };
@@ -326,4 +373,110 @@ export const workoutStatsSchema = z.object({
   totalVolumeLiftedKg: z.number().nonnegative(),
   totalVolumeKg: z.number().nonnegative().optional(),
   activeLiftersCount: z.number().int().nonnegative(),
+});
+
+// --- AI Workout Planner Schemas ---
+
+export const generateAiWorkoutPlanRequest = {
+  body: z.object({
+    goal: z.string().trim().default('general_fitness'),
+    experienceLevel: z.enum(['beginner', 'intermediate', 'advanced']).default('intermediate'),
+    availableEquipment: z.array(z.string().trim()).default(['dumbbells', 'bench']),
+    daysPerWeek: z.number().int().min(1).max(7).default(3),
+    sessionDurationMinutes: z.number().int().min(15).max(120).default(45),
+    environment: z.enum(['home', 'gym', 'bodyweight']).default('gym'),
+    physicalLimitations: z.array(z.string().trim()).default([]),
+    targetMuscles: z.array(z.string().trim()).default([]),
+    preferredExercises: z.array(z.string().trim()).default([]),
+    excludedExercises: z.array(z.string().trim()).default([]),
+    language: z.string().default('en'),
+  }),
+};
+
+export const adaptAiWorkoutPlanRequest = {
+  body: z.object({
+    currentPlan: z.record(z.string(), z.unknown()),
+    missedSessions: z.array(z.string().trim()).default([]),
+    reducedDurationMinutes: z.number().int().min(15).max(120).optional(),
+    newEquipment: z.array(z.string().trim()).optional(),
+    difficultyFeedback: z.enum(['too_easy', 'just_right', 'too_hard']).optional(),
+    userFeedback: z.string().trim().max(1000).optional(),
+    recoveryScore: z.number().min(0).max(100).optional(),
+    language: z.string().default('en'),
+  }),
+};
+
+export const aiPlanValidationSchema = z.object({
+  isValid: z.boolean(),
+  errors: z.array(z.string()),
+  warnings: z.array(z.string()),
+  safetyScore: z.number(),
+  repaired: z.boolean(),
+  medicalRedFlags: z.array(z.string()),
+});
+
+export const aiWorkoutPlanResponseSchema = z.object({
+  plan: z.record(z.string(), z.unknown()),
+  validation: aiPlanValidationSchema,
+  traceId: z.string(),
+});
+
+// --- Durable, human-reviewed AI plan drafts (AI Engineering Phase 05) ---
+
+const aiPlanThreadParams = z.object({ threadId: z.string().uuid() });
+const aiPlanDecision = z.enum(['approve', 'reject', 'revise']);
+
+/** Same body as the one-shot preview: a draft starts from the same member preferences. */
+export const startAiPlanThreadRequest = generateAiWorkoutPlanRequest;
+
+export const listAiPlanThreadsRequest = {
+  query: z.object({ limit: z.coerce.number().int().min(1).max(50).default(20) }),
+};
+
+export const getAiPlanThreadRequest = { params: aiPlanThreadParams };
+
+export const reviewAiPlanThreadRequest = {
+  params: aiPlanThreadParams,
+  body: z
+    .object({
+      /** The `version` the member was shown; a stale one is refused with 409 VERSION_CONFLICT. */
+      expectedVersion: z.number().int().positive(),
+      decision: aiPlanDecision,
+      /** Required for `revise` (what to change); ignored otherwise. */
+      feedback: z.string().trim().min(1).max(500).optional(),
+    })
+    .refine((body) => body.decision !== 'revise' || body.feedback !== undefined, {
+      message: 'feedback is required when asking for a revision',
+      path: ['feedback'],
+    }),
+};
+
+export const recoverAiPlanThreadRequest = {
+  params: aiPlanThreadParams,
+  body: z.object({ expectedVersion: z.number().int().positive().optional() }),
+};
+
+export const deleteAiPlanThreadRequest = {
+  params: aiPlanThreadParams,
+  query: z.object({ expectedVersion: z.coerce.number().int().positive().optional() }),
+};
+
+export const aiPlanThreadSummarySchema = z.object({
+  threadId: z.string().uuid(),
+  status: z.enum(['running', 'awaiting_review', 'approved', 'rejected', 'failed']),
+  version: z.number().int().positive(),
+  revisionCount: z.number().int().nonnegative(),
+  errorCode: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  expiresAt: z.string(),
+});
+
+export const aiPlanThreadSchema = aiPlanThreadSummarySchema.extend({
+  maxRevisions: z.number().int().nonnegative(),
+  allowedDecisions: z.array(aiPlanDecision),
+  lastDecision: aiPlanDecision.nullable(),
+  plan: z.record(z.string(), z.unknown()).nullable(),
+  validation: aiPlanValidationSchema.nullable(),
+  traceId: z.string(),
 });

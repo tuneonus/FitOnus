@@ -4,6 +4,7 @@ import { useNavigation } from '../../../app/navigation/NavigationContext';
 import { useSettingsStore } from '../../../shared/stores/settingsStore';
 import { logger } from '../../../utils/logger';
 import { useAuthStore } from '../../auth/stores/auth-store';
+import { refreshEntitlement } from '../../subscription/hooks/entitlement-refresh';
 import { ensureNotificationChannels } from '../services/notification-channels';
 import { describePushState } from '../services/notification-coordinator';
 import {
@@ -77,6 +78,8 @@ export function NotificationBridge(): null {
       api: inboxApi,
       syncInbox: () => useNotificationsStore.getState().syncInbox(),
       markReadLocally: (id) => useNotificationsStore.getState().markRead(id),
+      // An approval, expiry or allowance notice changes the plan or usage the app has cached.
+      onSubscriptionNotice: () => void refreshEntitlement(),
     });
     const signedIn = () => useAuthStore.getState().isAuthenticated;
 

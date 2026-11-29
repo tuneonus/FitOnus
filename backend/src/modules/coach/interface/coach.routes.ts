@@ -1,6 +1,8 @@
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
+import { AUDIO_BODY_LIMIT } from '../../../shared/ai/body-limits.js';
 import { defineRoute, type RouteGroup } from '../../../shared/http/route.js';
+import { idempotencyHeadersSchema } from '../../../shared/http/schemas.js';
 import type { CoachController } from './coach.controller.js';
 import {
   chatRequestSchema,
@@ -16,7 +18,10 @@ import {
   memoryItemSchema,
   memoryListResponseSchema,
   renameConversationSchema,
+  setMessageFeedbackSchema,
   setMemorySettingsSchema,
+  transcribeAudioSchema,
+  transcribeResponseSchema,
   updateMemoryRequestSchema,
 } from './coach.schemas.js';
 
@@ -35,7 +40,8 @@ export function createCoachRoutes(
         method: 'post',
         path: '/chat',
         summary: 'Send message to personal AI fitness coach',
-        description: 'Receives user inquiry, retrieves personal fitness context, and generates grounded guidance.',
+        description:
+          'Receives user inquiry, retrieves personal fitness context, and generates grounded guidance.',
         tags: ['Coach'],
         access: { kind: 'authenticated' },
         middleware: authMiddleware,
@@ -47,6 +53,30 @@ export function createCoachRoutes(
           schema: coachResponseSchema,
         },
         handler: (req) => controller.chat(req),
+      }),
+
+      // 1b. Coach Chat Streaming (SSE)
+      defineRoute({
+        method: 'post',
+        path: '/chat/stream',
+        summary: 'Stream response from personal AI fitness coach via SSE',
+        description:
+          'Streams typed SSE progress events and incremental response deltas when AI_COACH_STREAMING_ENABLED is active.',
+        tags: ['Coach'],
+        access: { kind: 'authenticated' },
+        middleware: authMiddleware,
+        streaming: true,
+        request: {
+          headers: idempotencyHeadersSchema,
+          body: chatRequestSchema,
+        },
+        response: {
+          status: 200,
+          description: 'SSE stream of AI coach status, text deltas, and completion metadata',
+          message: 'Coach stream completed',
+          schema: z.object({ streamed: z.boolean() }),
+        },
+        handler: (req, res) => controller.streamChat(req, res),
       }),
 
       // 2. Coach Insights
@@ -159,6 +189,50 @@ export function createCoachRoutes(
           schema: z.object({ success: z.boolean() }),
         },
         handler: (req) => controller.deleteConversation(req),
+      }),
+
+      // 7b. Set Message Feedback
+      defineRoute({
+        method: 'patch',
+        path: '/messages/:id/feedback',
+        summary: 'Set feedback for a coach message',
+        description: 'Records user feedback (like, dislike, none) for an assistant message.',
+        tags: ['Coach'],
+        access: { kind: 'authenticated' },
+        request: {
+          params: z.object({ id: z.string() }),
+          body: setMessageFeedbackSchema,
+        },
+        response: {
+          status: 200,
+          description: 'Feedback updated successfully',
+          message: 'Feedback updated successfully',
+          schema: z.object({ success: z.boolean() }),
+        },
+        handler: (req) => controller.setMessageFeedback(req),
+      }),
+
+      // 7c. Transcribe Spoken Audio
+      defineRoute({
+        method: 'post',
+        path: '/transcribe',
+        summary: 'Transcribe spoken audio to text',
+        description: 'Transcribes recorded speech in English, Tamil, or Tanglish into text.',
+        tags: ['Coach'],
+        access: { kind: 'authenticated' },
+        middleware: authMiddleware,
+        // Recorded speech travels as base64 inside the JSON: at most 15 MiB of text (MAX_AUDIO_BASE64_CHARS).
+        bodyLimit: AUDIO_BODY_LIMIT,
+        request: {
+          body: transcribeAudioSchema,
+        },
+        response: {
+          status: 200,
+          description: 'Audio transcribed successfully',
+          message: 'Audio transcribed successfully',
+          schema: transcribeResponseSchema,
+        },
+        handler: (req) => controller.transcribeAudio(req),
       }),
 
       // 8. List Memories & Suggestions

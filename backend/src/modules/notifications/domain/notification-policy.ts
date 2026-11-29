@@ -3,8 +3,19 @@
  * and how delivery attempts are retried. No I/O, so every rule is unit-testable.
  */
 
+/** Categories an administrator can send campaigns in. */
+export const ADMIN_CATEGORIES = ['announcements', 'challenges', 'coach_insights', 'goal_updates'] as const;
+export type AdminCategory = (typeof ADMIN_CATEGORIES)[number];
+
+/**
+ * Categories only the server sends, to named members: subscription lifecycle notices (Monetization M07). Delivered
+ * through the same campaign pipeline as origin 'system' campaigns, which the administrator console does not list.
+ */
+export const SYSTEM_CATEGORIES = ['subscription'] as const;
+export type SystemCategory = (typeof SYSTEM_CATEGORIES)[number];
+
 /** Categories a server can send. Users can switch each one off. */
-export const SERVER_CATEGORIES = ['announcements', 'challenges', 'coach_insights', 'goal_updates'] as const;
+export const SERVER_CATEGORIES = [...ADMIN_CATEGORIES, ...SYSTEM_CATEGORIES] as const;
 export type ServerCategory = (typeof SERVER_CATEGORIES)[number];
 
 /**
@@ -37,6 +48,8 @@ export const NOTIFICATION_DESTINATIONS = [
   'badges',
   'weekly_report',
   'notifications',
+  'subscription',
+  'ai_usage',
 ] as const;
 export type NotificationDestination = (typeof NOTIFICATION_DESTINATIONS)[number];
 

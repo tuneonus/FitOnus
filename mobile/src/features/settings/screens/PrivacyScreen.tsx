@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { Download, Eye } from 'lucide-react-native';
+import { Download, Eye, ExternalLink } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
 import { Screen } from '@/shared/components/ui/Screen';
 import { Toggle } from '@/shared/components/ui/Toggle';
@@ -10,6 +10,8 @@ import { showToast } from '@/shared/stores/toastStore';
 import { useTheme } from '@/hooks/use-theme';
 import { useSettingsStore } from '@/shared/stores/settingsStore';
 import { useUpdateSettings } from '@/features/profile/hooks/use-settings';
+import { openUrl } from '@/shared/utils/openUrl';
+import { LEGAL_URLS } from '@/shared/constants/legalUrls';
 
 const aiAccess = [
   'Today’s health data and trends',
@@ -23,21 +25,12 @@ export function PrivacyScreen() {
   const { navigate } = useNavigation();
 
   const privacyAnalytics = useSettingsStore((s) => s.privacyAnalytics);
-  const privacyPhotoRetention = useSettingsStore((s) => s.privacyPhotoRetention);
   const privacyCoachSharing = useSettingsStore((s) => s.privacyCoachSharing);
   const setPrivacy = useSettingsStore((s) => s.setPrivacy);
   const updateSettings = useUpdateSettings();
 
-  const handleToggle = async (
-    key: 'privacyAnalytics' | 'privacyPhotoRetention' | 'privacyCoachSharing',
-    nextVal: boolean,
-  ) => {
-    const prevVal =
-      key === 'privacyAnalytics'
-        ? privacyAnalytics
-        : key === 'privacyPhotoRetention'
-        ? privacyPhotoRetention
-        : privacyCoachSharing;
+  const handleToggle = async (key: 'privacyAnalytics' | 'privacyCoachSharing', nextVal: boolean) => {
+    const prevVal = key === 'privacyAnalytics' ? privacyAnalytics : privacyCoachSharing;
 
     setPrivacy({ [key]: nextVal });
 
@@ -49,18 +42,16 @@ export function PrivacyScreen() {
     }
   };
 
+  // There is deliberately no "Keep meal photos" switch here. Meal photos are never stored: a photo is sent to the AI
+  // analysis and discarded, whatever this setting says, so a switch that implies otherwise would be misleading. The
+  // stored preference (`privacyPhotoRetention`, default on) and its server column are kept untouched, so nothing is
+  // lost if photo retention is ever built (it would need a private bucket first; see backend/docs/media.md).
   const rows: {
-    key: 'privacyPhotoRetention' | 'privacyAnalytics' | 'privacyCoachSharing';
+    key: 'privacyAnalytics' | 'privacyCoachSharing';
     title: string;
     sub: string;
     checked: boolean;
   }[] = [
-    {
-      key: 'privacyPhotoRetention',
-      title: 'Keep meal photos',
-      sub: 'Otherwise deleted right after analysis',
-      checked: privacyPhotoRetention,
-    },
     {
       key: 'privacyAnalytics',
       title: 'App usage analytics',
@@ -123,13 +114,19 @@ export function PrivacyScreen() {
           <ListGroup>
             <ListRow
               title="Health permissions"
-              subtitle="Choose which data types OnusFit can read"
+              subtitle="Choose which data types FitOnus can read"
               onPress={() => navigate('healthIntegration')}
             />
             <ListRow
               title="AI memory"
               subtitle="View, edit or delete what the coach remembers"
               onPress={() => navigate('aiMemory')}
+            />
+            <ListRow
+              icon={ExternalLink}
+              title="Full Privacy Policy"
+              subtitle="View the complete policy on tuneonus.com"
+              onPress={() => void openUrl(LEGAL_URLS.privacy)}
             />
           </ListGroup>
 

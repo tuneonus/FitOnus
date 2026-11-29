@@ -10,6 +10,8 @@ import type {
   CreateTemplateInput,
   UpdateTemplateInput,
   WorkoutStats,
+  UploadedExerciseImage,
+  UploadedTemplateCover,
 } from './types';
 
 export const workoutsApi = {
@@ -53,6 +55,21 @@ export const workoutsApi = {
     return res.data;
   },
 
+  /**
+   * Uploads one picture for an exercise. The body is the raw file with a Content-Type (not JSON or multipart), which is
+   * what the endpoint expects; the type defaults to the file's own and the form passes the resolved one because a
+   * browser reports no type at all for a HEIC photo. The backend converts and stores it and answers with a key to save
+   * on the exercise: uploading attaches nothing by itself. Storage credentials never come near the browser.
+   */
+  async uploadExerciseImage(file: Blob, contentType: string = file.type): Promise<UploadedExerciseImage> {
+    const res = await apiClient<UploadedExerciseImage>('/workouts/exercises/images', {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': contentType },
+    });
+    return res.data;
+  },
+
   async deleteExercise(id: string): Promise<void> {
     await apiClient(`/workouts/exercises/${id}`, {
       method: 'DELETE',
@@ -76,6 +93,20 @@ export const workoutsApi = {
       templates: res.data,
       meta: res.meta,
     };
+  },
+
+  /**
+   * Uploads one cover picture for a workout template. Same contract as `uploadExerciseImage`: the body is the raw file
+   * with a Content-Type (not JSON or multipart), the backend converts and stores it and answers with a key to save as
+   * the template's `coverImageKey`. Uploading attaches nothing by itself.
+   */
+  async uploadTemplateCover(file: Blob, contentType: string = file.type): Promise<UploadedTemplateCover> {
+    const res = await apiClient<UploadedTemplateCover>('/workouts/templates/images', {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': contentType },
+    });
+    return res.data;
   },
 
   async createTemplate(data: CreateTemplateInput): Promise<WorkoutTemplate> {

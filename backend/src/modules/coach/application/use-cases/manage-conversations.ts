@@ -1,9 +1,6 @@
 import { AppError } from '../../../../shared/errors/app-error.js';
 import type { ConversationRepository } from '../ports.js';
-import type {
-  ConversationDetail,
-  ConversationSummary,
-} from '../../domain/coach-history.types.js';
+import type { ConversationDetail, ConversationSummary } from '../../domain/coach-history.types.js';
 
 export class ManageConversationsUseCase {
   constructor(private readonly conversationRepo: ConversationRepository) {}
@@ -78,5 +75,14 @@ export class ManageConversationsUseCase {
       throw new AppError('not_found', 'NOT_FOUND', 'Conversation not found.');
     }
   }
-}
 
+  async setFeedback(userId: string, messageId: string, feedback: 'like' | 'dislike' | 'none'): Promise<void> {
+    if (!userId?.trim()) {
+      throw new AppError('unauthorized', 'UNAUTHENTICATED', 'Authentication is required.');
+    }
+    if (!messageId?.trim()) {
+      throw new AppError('validation', 'VALIDATION_FAILED', 'Message ID is required.');
+    }
+    await this.conversationRepo.setMessageFeedback(userId, messageId, feedback);
+  }
+}

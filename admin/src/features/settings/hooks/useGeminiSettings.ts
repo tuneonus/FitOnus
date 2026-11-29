@@ -28,7 +28,7 @@ export function useGeminiSettings() {
   // Telemetry Events Table
   const [events, setEvents] = useState<GeminiUsageEventItem[]>([]);
   const [eventsTotal, setEventsTotal] = useState(0);
-  const [eventsLimit, setEventsLimit] = useState(15);
+  const [eventsLimit] = useState(15);
   const [eventsOffset, setEventsOffset] = useState(0);
   const [eventsFeatureFilter, setEventsFeatureFilter] = useState('');
 
@@ -45,11 +45,12 @@ export function useGeminiSettings() {
 
   // Model Draft Selection
   const [modelDraft, setModelDraft] = useState({
-    defaultModel: 'gemini-2.5-flash',
-    coachModel: 'gemini-2.5-flash',
-    mealPhotoModel: 'gemini-2.5-flash',
-    voiceMealModel: 'gemini-2.5-flash',
-    workoutGeneratorModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3.5-flash-lite',
+    fallbackModel: 'gemini-3.1-flash-lite',
+    coachModel: 'gemini-3.5-flash-lite',
+    mealPhotoModel: 'gemini-3.5-flash-lite',
+    voiceMealModel: 'gemini-3.5-flash-lite',
+    workoutGeneratorModel: 'gemini-3.5-flash-lite',
   });
 
   // Modal State for Key Update
@@ -74,28 +75,36 @@ export function useGeminiSettings() {
 
       setConfig(cfg);
 
-      const normalizedModels = (mdls || []).map((m: any) => ({
+      const normalizedModels: GeminiModelInfo[] = (mdls || []).map((m: GeminiModelInfo) => ({
         ...m,
-        id: m.model || m.id,
-        model: m.model || m.id,
+        id: m.model || m.id || '',
+        model: m.model || m.id || '',
       }));
       setModels(normalizedModels);
 
+      const monthlyCost = summary?.estimatedMonthlyCostUsd ?? summary?.estimatedCostUsd ?? 0;
+      const monthlyReqs = summary?.monthlyRequests ?? summary?.monthRequests ?? 0;
+      const inTokens = summary?.inputTokens ?? summary?.promptTokens ?? 0;
+      const outTokens = summary?.outputTokens ?? summary?.completionTokens ?? 0;
+
       const normalizedSummary: GeminiUsageSummaryResponse = {
         todayRequests: summary?.todayRequests ?? 0,
-        monthlyRequests: summary?.monthlyRequests ?? (summary as any)?.monthRequests ?? 0,
-        monthRequests: summary?.monthlyRequests ?? (summary as any)?.monthRequests ?? 0,
+        monthlyRequests: monthlyReqs,
+        monthRequests: monthlyReqs,
         totalTokens: summary?.totalTokens ?? 0,
-        inputTokens: summary?.inputTokens ?? (summary as any)?.promptTokens ?? 0,
-        outputTokens: summary?.outputTokens ?? (summary as any)?.completionTokens ?? 0,
-        promptTokens: summary?.inputTokens ?? (summary as any)?.promptTokens ?? 0,
-        completionTokens: summary?.outputTokens ?? (summary as any)?.completionTokens ?? 0,
+        inputTokens: inTokens,
+        outputTokens: outTokens,
+        promptTokens: inTokens,
+        completionTokens: outTokens,
         cachedTokens: summary?.cachedTokens ?? 0,
-        estimatedMonthlyCostUsd: summary?.estimatedMonthlyCostUsd ?? (summary as any)?.estimatedCostUsd ?? 0,
-        estimatedCostUsd: summary?.estimatedMonthlyCostUsd ?? (summary as any)?.estimatedCostUsd ?? 0,
-        estimatedCostInr: (summary as any)?.estimatedCostInr ?? ((summary?.estimatedMonthlyCostUsd ?? (summary as any)?.estimatedCostUsd ?? 0) * 86.5),
+        estimatedMonthlyCostUsd: monthlyCost,
+        estimatedCostUsd: monthlyCost,
+        estimatedCostInr: summary?.estimatedCostInr ?? monthlyCost * 86.5,
         failedRequests: summary?.failedRequests ?? 0,
         avgDurationMs: summary?.avgDurationMs ?? 0,
+        fallbackCount: summary?.fallbackCount ?? 0,
+        rateLimitedCount: summary?.rateLimitedCount ?? 0,
+        cooldownStatus: summary?.cooldownStatus ?? [],
       };
       setUsageSummary(normalizedSummary);
       setFeatureBreakdown(feat || []);
@@ -107,11 +116,12 @@ export function useGeminiSettings() {
       setEventsTotal(evts?.total ?? eventList.length);
 
       setModelDraft({
-        defaultModel: cfg.defaultModel || 'gemini-2.5-flash',
-        coachModel: cfg.featureModels?.aiCoach || cfg.coachModel || cfg.defaultModel || 'gemini-2.5-flash',
-        mealPhotoModel: cfg.featureModels?.mealPhotoScanner || cfg.mealPhotoModel || cfg.defaultModel || 'gemini-2.5-flash',
-        voiceMealModel: cfg.featureModels?.voiceMealEntry || cfg.voiceMealModel || cfg.defaultModel || 'gemini-2.5-flash',
-        workoutGeneratorModel: cfg.featureModels?.workoutGenerator || cfg.workoutGeneratorModel || cfg.defaultModel || 'gemini-2.5-flash',
+        defaultModel: cfg.defaultModel || 'gemini-3.5-flash-lite',
+        fallbackModel: cfg.fallbackModel || 'gemini-3.1-flash-lite',
+        coachModel: cfg.featureModels?.aiCoach || cfg.coachModel || cfg.defaultModel || 'gemini-3.5-flash-lite',
+        mealPhotoModel: cfg.featureModels?.mealPhotoScanner || cfg.mealPhotoModel || cfg.defaultModel || 'gemini-3.5-flash-lite',
+        voiceMealModel: cfg.featureModels?.voiceMealEntry || cfg.voiceMealModel || cfg.defaultModel || 'gemini-3.5-flash-lite',
+        workoutGeneratorModel: cfg.featureModels?.workoutGenerator || cfg.workoutGeneratorModel || cfg.defaultModel || 'gemini-3.5-flash-lite',
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to load Gemini AI configuration';
@@ -122,7 +132,14 @@ export function useGeminiSettings() {
   }, [toast, eventsLimit, eventsOffset, eventsFeatureFilter]);
 
   useEffect(() => {
-    fetchAll();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) return fetchAll();
+      return undefined;
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchAll]);
 
   // Fetch only telemetry events when pagination or filter changes
@@ -139,8 +156,7 @@ export function useGeminiSettings() {
       setEventsTotal(res?.total ?? eventList.length);
       setEventsOffset(offset);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to query telemetry events';
-      toast.error(message);
+      toast.fromError(err, 'Failed to query telemetry events');
     } finally {
       setIsRefreshingEvents(false);
     }
@@ -156,6 +172,7 @@ export function useGeminiSettings() {
 
     return (
       modelDraft.defaultModel !== config.defaultModel ||
+      modelDraft.fallbackModel !== (config.fallbackModel || 'gemini-3.1-flash-lite') ||
       modelDraft.coachModel !== currentCoach ||
       modelDraft.mealPhotoModel !== currentMeal ||
       modelDraft.voiceMealModel !== currentVoice ||
@@ -170,30 +187,27 @@ export function useGeminiSettings() {
     try {
       const updated = await geminiAdminApi.updateConfiguration({
         defaultModel: modelDraft.defaultModel,
+        fallbackModel: modelDraft.fallbackModel,
         featureModels: {
           aiCoach: modelDraft.coachModel,
           mealPhotoScanner: modelDraft.mealPhotoModel,
           voiceMealEntry: modelDraft.voiceMealModel,
           workoutGenerator: modelDraft.workoutGeneratorModel,
         },
-        coachModel: modelDraft.coachModel,
-        mealPhotoModel: modelDraft.mealPhotoModel,
-        voiceMealModel: modelDraft.voiceMealModel,
-        workoutGeneratorModel: modelDraft.workoutGeneratorModel,
         expectedVersion: config.version,
       });
       setConfig(updated);
       setModelDraft({
-        defaultModel: updated.defaultModel || 'gemini-2.5-flash',
-        coachModel: updated.featureModels?.aiCoach || updated.coachModel || updated.defaultModel || 'gemini-2.5-flash',
-        mealPhotoModel: updated.featureModels?.mealPhotoScanner || updated.mealPhotoModel || updated.defaultModel || 'gemini-2.5-flash',
-        voiceMealModel: updated.featureModels?.voiceMealEntry || updated.voiceMealModel || updated.defaultModel || 'gemini-2.5-flash',
-        workoutGeneratorModel: updated.featureModels?.workoutGenerator || updated.workoutGeneratorModel || updated.defaultModel || 'gemini-2.5-flash',
+        defaultModel: updated.defaultModel || 'gemini-3.5-flash-lite',
+        fallbackModel: updated.fallbackModel || 'gemini-3.1-flash-lite',
+        coachModel: updated.featureModels?.aiCoach || updated.coachModel || updated.defaultModel || 'gemini-3.5-flash-lite',
+        mealPhotoModel: updated.featureModels?.mealPhotoScanner || updated.mealPhotoModel || updated.defaultModel || 'gemini-3.5-flash-lite',
+        voiceMealModel: updated.featureModels?.voiceMealEntry || updated.voiceMealModel || updated.defaultModel || 'gemini-3.5-flash-lite',
+        workoutGeneratorModel: updated.featureModels?.workoutGenerator || updated.workoutGeneratorModel || updated.defaultModel || 'gemini-3.5-flash-lite',
       });
       toast.success('Gemini model configurations updated successfully.');
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to update Gemini models';
-      toast.error(message);
+      toast.fromError(err, 'Failed to update Gemini models');
     } finally {
       setIsSaving(false);
     }
@@ -204,23 +218,34 @@ export function useGeminiSettings() {
     setIsTestingActiveKey(true);
     setActiveTestResult(null);
     try {
-      const res = await geminiAdminApi.testConnection();
-      setActiveTestResult(res);
-      if (res.success) {
-        toast.success(`Gemini API connection verified (${res.latencyMs}ms)`);
+      const res = await geminiAdminApi.testConnection({ model: modelDraft.defaultModel });
+      const normalizedResult: TestGeminiConnectionResponse = {
+        ...res,
+        model: res.model || res.modelUsed || modelDraft.defaultModel,
+        message:
+          res.message ||
+          res.error ||
+          (res.success ? 'Gemini API connection verified' : 'Gemini API connection test failed'),
+        latencyMs: res.latencyMs ?? 0,
+        testedAt: new Date().toISOString(),
+      };
+      setActiveTestResult(normalizedResult);
+      if (normalizedResult.success) {
+        toast.success(`Gemini API connection verified (${normalizedResult.latencyMs}ms)`);
       } else {
-        toast.error(`Gemini API test failed: ${res.message}`);
+        toast.warning(`Gemini API test failed: ${normalizedResult.message}`);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Connection test request failed';
       setActiveTestResult({
         success: false,
         latencyMs: 0,
-        model: 'unknown',
+        model: modelDraft.defaultModel,
+        keySource: 'unavailable',
         message: msg,
         testedAt: new Date().toISOString(),
       });
-      toast.error(msg);
+      toast.fromError(err, 'Connection test request failed');
     } finally {
       setIsTestingActiveKey(false);
     }
@@ -236,12 +261,25 @@ export function useGeminiSettings() {
     setCandidateKeyTestResult(null);
     setCandidateKeyError(null);
     try {
-      const res = await geminiAdminApi.testConnection({ apiKey: candidateKey.trim() });
-      setCandidateKeyTestResult(res);
-      if (res.success) {
-        toast.success(`Candidate API key verified (${res.latencyMs}ms)`);
+      const res = await geminiAdminApi.testConnection({
+        apiKey: candidateKey.trim(),
+        model: modelDraft.defaultModel,
+      });
+      const normalizedResult: TestGeminiConnectionResponse = {
+        ...res,
+        model: res.model || res.modelUsed || modelDraft.defaultModel,
+        message:
+          res.message ||
+          res.error ||
+          (res.success ? 'Candidate API key verified' : 'Candidate API key validation failed'),
+        latencyMs: res.latencyMs ?? 0,
+        testedAt: new Date().toISOString(),
+      };
+      setCandidateKeyTestResult(normalizedResult);
+      if (normalizedResult.success) {
+        toast.success(`Candidate API key verified (${normalizedResult.latencyMs}ms)`);
       } else {
-        setCandidateKeyError(res.message);
+        setCandidateKeyError(normalizedResult.message);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Candidate key validation failed';
@@ -273,7 +311,7 @@ export function useGeminiSettings() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update Gemini API key';
       setCandidateKeyError(msg);
-      toast.error(msg);
+      // Inline error banner in modal handles this; do not show duplicate toast
     } finally {
       setIsSaving(false);
     }
@@ -291,8 +329,7 @@ export function useGeminiSettings() {
       setConfig(updated);
       toast.success(`Rolled back to previous API key (${updated.keyMask})`);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to rollback API key';
-      toast.error(msg);
+      toast.fromError(err, 'Failed to rollback API key');
     } finally {
       setIsRollingBack(false);
     }

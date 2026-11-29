@@ -8,7 +8,8 @@ export type NotificationKind =
   | 'achievement'
   | 'sleep'
   | 'report'
-  | 'walking';
+  | 'walking'
+  | 'subscription';
 
 export type AppNotification = {
   id: string;

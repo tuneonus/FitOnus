@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
-import { ArrowUp, Mic } from 'lucide-react-native';
-import { useTheme } from '@/hooks/use-theme';
+import { View, TextInput, Pressable } from 'react-native';
+import { ArrowUp, Mic, Sparkles, Square } from 'lucide-react-native';
+import { PillGradient } from '@/shared/components/glass';
+import { useCoachStyles } from '../screens/coach.styles';
 
 type ComposerProps = {
   onSend: (text: string) => void;
   onVoice: () => void;
   disabled?: boolean;
+  streaming?: boolean;
+  onStop?: () => void;
 };
 
-export function Composer({ onSend, onVoice, disabled }: ComposerProps) {
-  const { colors } = useTheme();
+export function Composer({ onSend, onVoice, disabled, streaming, onStop }: ComposerProps) {
+  const { s, u, g: p } = useCoachStyles();
   const [value, setValue] = useState('');
 
   const submit = () => {
@@ -18,97 +21,53 @@ export function Composer({ onSend, onVoice, disabled }: ComposerProps) {
     onSend(value);
     setValue('');
   };
-
   const canSend = value.trim().length > 0 && !disabled;
+  const stopping = Boolean(streaming && onStop);
 
   return (
-    <View style={styles.container}>
-      <View
-        style={[
-          styles.inputContainer,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.line,
-          },
-        ]}
-      >
+    <View style={s.composer}>
+      <View style={s.inputPill}>
+        <Sparkles size={u(16)} color={p.amber} />
         <TextInput
           value={value}
           onChangeText={setValue}
-          placeholder="Ask about sleep, meals, training…"
-          placeholderTextColor={colors.muted}
-          style={[styles.input, { color: colors.ink }]}
+          placeholder="Ask about sleep, meals, training or progress..."
+          placeholderTextColor={p.muted}
+          style={s.input}
           returnKeyType="send"
           onSubmitEditing={submit}
+          multiline={false}
         />
-
-        <TouchableOpacity
-          activeOpacity={0.7}
+        <Pressable
           onPress={onVoice}
           accessibilityRole="button"
           accessibilityLabel="Voice coach"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          style={styles.voiceButton}
+          hitSlop={6}
+          style={({ pressed }) => [s.mic, pressed && s.pressed]}
         >
-          <Mic size={19} color={colors.ink} />
-        </TouchableOpacity>
+          <Mic size={u(17)} color={p.ink} />
+        </Pressable>
       </View>
 
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={submit}
-        disabled={!canSend}
+      <Pressable
+        onPress={stopping ? onStop : submit}
+        disabled={!stopping && !canSend}
         accessibilityRole="button"
-        accessibilityLabel="Send message"
-        style={[
-          styles.sendButton,
-          {
-            backgroundColor: colors.accent,
-            opacity: canSend ? 1 : 0.35,
-          },
+        accessibilityLabel={stopping ? 'Stop generating' : 'Send message'}
+        accessibilityState={{ disabled: !stopping && !canSend }}
+        style={({ pressed }) => [
+          s.send,
+          { opacity: stopping || canSend ? 1 : 0.45 },
+          pressed && s.pressed,
         ]}
       >
-        <ArrowUp size={21} strokeWidth={2.4} color={colors.accentInk} />
-      </TouchableOpacity>
+        <PillGradient from={p.amberLight} to={p.orangeDeep} />
+        {stopping ? (
+          <Square size={u(15)} strokeWidth={2.4} fill={p.onAccent} color={p.onAccent} />
+        ) : (
+          <ArrowUp size={u(20)} strokeWidth={2.6} color={p.onAccent} />
+        )}
+      </Pressable>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
-  },
-  inputContainer: {
-    flex: 1,
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 26,
-    borderWidth: 1,
-    paddingLeft: 16,
-    paddingRight: 6,
-  },
-  input: {
-    flex: 1,
-    height: 50,
-    fontSize: 15,
-  },
-  voiceButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
-

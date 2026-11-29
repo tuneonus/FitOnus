@@ -14,7 +14,12 @@ export interface Exercise {
   tips: string[];
   commonMistakes?: string[];
   videoUrl: string | null;
+  /** The picture to show: the uploaded image when there is one, otherwise the external address. */
   imageUrl: string | null;
+  /** Key of the uploaded image, or null. Absent from a backend that predates uploads. */
+  imageKey?: string | null;
+  /** The external address an admin typed (http or https), or null. Absent from a backend that predates uploads. */
+  externalImageUrl?: string | null;
   isSystem: boolean;
   isCustom?: boolean;
   userId?: string | null;
@@ -47,7 +52,10 @@ export interface CreateExerciseInput {
   tips?: string[];
   commonMistakes?: string[];
   videoUrl?: string | null;
+  /** External address (http or https). */
   imageUrl?: string | null;
+  /** Key returned by the exercise image upload; null = no uploaded image. */
+  imageKey?: string | null;
 }
 
 export interface UpdateExerciseInput {
@@ -64,8 +72,28 @@ export interface UpdateExerciseInput {
   tips?: string[];
   commonMistakes?: string[];
   videoUrl?: string | null;
+  /** External address (http or https). */
   imageUrl?: string | null;
+  /** Key returned by the exercise image upload; null removes the uploaded image. Omitted = unchanged. */
+  imageKey?: string | null;
 }
+
+/** What the exercise image upload endpoint returns for an accepted image. */
+export interface UploadedExerciseImage {
+  imageKey: string;
+  /** Public URL of the stored image. */
+  imageUrl: string;
+  /** Whatever was uploaded, the stored image is an optimized WebP with no metadata. */
+  contentType: 'image/webp';
+  sizeBytes: number;
+  width: number;
+  height: number;
+  /** What was uploaded, before conversion. */
+  source: { format: 'jpeg' | 'png' | 'webp' | 'heic'; bytes: number; width: number; height: number };
+}
+
+/** What the template cover upload endpoint returns: the same shape as an exercise image upload. */
+export type UploadedTemplateCover = UploadedExerciseImage;
 
 export interface WorkoutTemplateExercise {
   id: string;
@@ -91,6 +119,10 @@ export interface WorkoutTemplate {
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   estimatedDurationMinutes: number | null;
   tags: string[];
+  /** Public URL of the template's cover image, or null. Absent from a backend that predates covers. */
+  coverImageUrl?: string | null;
+  /** Key of the cover image, or null. Absent from a backend that predates covers. */
+  coverImageKey?: string | null;
   exerciseCount: number;
   exercises: WorkoutTemplateExercise[];
   createdAt: string;
@@ -118,6 +150,8 @@ export interface CreateTemplateInput {
   difficulty?: 'beginner' | 'intermediate' | 'advanced';
   estimatedDurationMinutes?: number | null;
   tags?: string[];
+  /** Key returned by the template cover upload; null = no cover. */
+  coverImageKey?: string | null;
   exercises: TemplateExerciseInput[];
 }
 
@@ -127,6 +161,8 @@ export interface UpdateTemplateInput {
   difficulty?: 'beginner' | 'intermediate' | 'advanced';
   estimatedDurationMinutes?: number | null;
   tags?: string[];
+  /** Key returned by the template cover upload; null removes the cover. Omitted = unchanged. */
+  coverImageKey?: string | null;
   exercises?: TemplateExerciseInput[];
 }
 

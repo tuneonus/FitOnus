@@ -2,6 +2,7 @@ import { premium } from '@/shared/theme/premium';
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ViewStyle } from 'react-native';
 import { Minus, Plus } from 'lucide-react-native';
+import { useGlass } from '@/shared/theme/use-glass';
 import { useTheme } from '@/hooks/use-theme';
 
 export type StepperProps = {
@@ -32,6 +33,7 @@ export function Stepper({
   style,
 }: StepperProps) {
   const { colors } = useTheme();
+  const g = useGlass();
 
   const isLarge = size === 'lg';
   const buttonSize =
@@ -58,7 +60,9 @@ export function Stepper({
             width: buttonSize,
             height: buttonSize,
             borderRadius: buttonSize / 2,
-            backgroundColor: colors.surface2,
+            backgroundColor: g.field(0.85),
+            borderWidth: 1,
+            borderColor: g.line,
             opacity: value <= min ? 0.35 : 1,
           },
         ]}
@@ -110,7 +114,9 @@ export function Stepper({
             width: buttonSize,
             height: buttonSize,
             borderRadius: buttonSize / 2,
-            backgroundColor: colors.surface2,
+            backgroundColor: g.field(0.85),
+            borderWidth: 1,
+            borderColor: g.line,
             opacity: value >= max ? 0.35 : 1,
           },
         ]}

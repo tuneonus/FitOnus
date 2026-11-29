@@ -1,6 +1,7 @@
 import pg from 'pg';
 import type { DatabaseConfig } from '../config/env.js';
 import type { Logger } from '../shared/logging/logger.js';
+import { defaultDbMetrics } from './db-metrics.js';
 import { setupDnsFallback } from './dns-fallback.js';
 
 export type Pool = pg.Pool;
@@ -19,6 +20,13 @@ export function createPool(config: DatabaseConfig, logger?: Logger): pg.Pool {
     ssl: config.ssl === 'disable' ? false : { rejectUnauthorized: config.ssl === 'verify-full' },
   });
   // Idle clients can error when the server restarts; without a listener this crashes the process.
-  pool.on('error', (error) => logger?.error({ err: error }, 'Idle PostgreSQL client error'));
+  pool.on('error', (error) => {
+    try {
+      defaultDbMetrics.recordPoolError();
+    } catch {
+      // Fail-open observability
+    }
+    logger?.error({ err: error }, 'Idle PostgreSQL client error');
+  });
   return pool;
 }

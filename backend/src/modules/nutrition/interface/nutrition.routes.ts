@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  AUDIO_BODY_LIMIT,
+  MEAL_PHOTO_BODY_LIMIT,
+  MULTIMODAL_MEAL_BODY_LIMIT,
+} from '../../../shared/ai/body-limits.js';
 import { defineRoute, type RouteGroup } from '../../../shared/http/route.js';
 import type { NutritionMemberController } from './nutrition.controller.js';
 import {
@@ -6,6 +11,10 @@ import {
   createCustomFoodRequest,
   dailyNutritionViewSchema,
   deleteFavoriteResultSchema,
+  deleteMealRequest,
+  deleteMealResultSchema,
+  deleteWaterRequest,
+  deleteWaterResultSchema,
   favoriteResultSchema,
   foodViewSchema,
   getDailyNutritionRequest,
@@ -20,18 +29,16 @@ import {
   mealViewSchema,
   nutritionAnalyticsViewSchema,
   removeFavoriteRequest,
+  restoreMealRequest,
   searchFoodsRequest,
+  setWaterTargetRequest,
   updateMealRequest,
   waterIntakeViewSchema,
+  waterTargetViewSchema,
 } from './nutrition.schemas.js';
-import {
-  analyzeMealPhotoRequest,
-  mealPhotoResponseSchema,
-} from './meal-photo.schemas.js';
-import {
-  parseVoiceMealRequest,
-  voiceMealResponseSchema,
-} from './voice-meal.schemas.js';
+import { analyzeMealPhotoRequest, mealPhotoResponseSchema } from './meal-photo.schemas.js';
+import { analyzeMultimodalMealRequest, multimodalMealResponseSchema } from './multimodal-meal.schemas.js';
+import { parseVoiceMealRequest, voiceMealResponseSchema } from './voice-meal.schemas.js';
 
 const tags = ['Nutrition'];
 
@@ -214,6 +221,49 @@ export function createNutritionMemberRoutes(
         handler: controller.getMeal,
       }),
 
+      // 9a. Delete Meal (soft delete, idempotent)
+      defineRoute({
+        method: 'delete',
+        path: '/meals/:id',
+        summary: 'Delete a meal entry (idempotent, undoable)',
+        description:
+          'Marks the meal deleted; it disappears from daily summaries, history, analytics and streaks. ' +
+          'Its id and item snapshots are kept so POST /meals/:id/restore can bring it back exactly. ' +
+          'Deleting an already-deleted meal succeeds and is flagged with Idempotent-Replayed.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: deleteMealRequest,
+        response: {
+          status: 200,
+          description: 'Meal deleted',
+          message: 'Meal deleted successfully',
+          schema: deleteMealResultSchema,
+        },
+        errorStatuses: [403, 404],
+        handler: controller.deleteMeal,
+      }),
+
+      // 9b. Restore Meal (undo of delete, idempotent)
+      defineRoute({
+        method: 'post',
+        path: '/meals/:id/restore',
+        summary: 'Restore a deleted meal entry (idempotent)',
+        description:
+          'Undoes DELETE /meals/:id: the same meal returns with the same id and the item snapshots it had. ' +
+          'Restoring a meal that is not deleted returns it unchanged, flagged with Idempotent-Replayed.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: restoreMealRequest,
+        response: {
+          status: 200,
+          description: 'Restored meal',
+          message: 'Meal restored successfully',
+          schema: mealViewSchema,
+        },
+        errorStatuses: [403, 404],
+        handler: controller.restoreMeal,
+      }),
+
       // 10. Log Water Intake
       defineRoute({
         method: 'post',
@@ -231,6 +281,47 @@ export function createNutritionMemberRoutes(
         },
         errorStatuses: [400, 409],
         handler: controller.logWater,
+      }),
+
+      // 10a. Delete a water entry
+      defineRoute({
+        method: 'delete',
+        path: '/water/:id',
+        summary: 'Delete one water entry',
+        description:
+          'Removes a single hydration entry. The undo is POST /water with the same id (idempotent per id).',
+        tags,
+        access: { kind: 'authenticated' },
+        request: deleteWaterRequest,
+        response: {
+          status: 200,
+          description: 'Water entry deleted',
+          message: 'Water entry deleted successfully',
+          schema: deleteWaterResultSchema,
+        },
+        errorStatuses: [403, 404],
+        handler: controller.deleteWater,
+      }),
+
+      // 10b. Set or clear the daily water target
+      defineRoute({
+        method: 'put',
+        path: '/water-target',
+        summary: 'Set or clear the daily water target',
+        description:
+          "Saves the member's own daily water target in ml (500-8000). null clears it, so the 35 ml/kg estimate from " +
+          'their weight applies again. Replies with the target now in effect.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: setWaterTargetRequest,
+        response: {
+          status: 200,
+          description: 'The water target now in effect',
+          message: 'Water target saved successfully',
+          schema: waterTargetViewSchema,
+        },
+        errorStatuses: [400],
+        handler: controller.setWaterTarget,
       }),
 
       // 11. Nutrition Analytics
@@ -317,6 +408,10 @@ export function createNutritionMemberRoutes(
           'Detects foods on plate, estimates portion weights, calories, and macronutrients with AI estimate flagging.',
         tags,
         access: { kind: 'authenticated' },
+        // The photo travels as base64 inside the JSON: at most 10 MiB of base64 text (AnalyzeMealPhotoUseCase), plus a
+        // small envelope (mime type, meal type, notes of at most 250 characters). 11 MiB covers the largest valid
+        // request with margin and nothing more; every other route keeps the small global limit.
+        bodyLimit: MEAL_PHOTO_BODY_LIMIT,
         request: analyzeMealPhotoRequest,
         response: {
           status: 200,
@@ -336,6 +431,9 @@ export function createNutritionMemberRoutes(
           'Transcribes audio or processes text, detecting food items, portion quantities, and macronutrients in English, Tamil, and Tanglish.',
         tags,
         access: { kind: 'authenticated' },
+        // Spoken audio travels as base64 inside the JSON: at most 15 MiB of base64 text (MAX_AUDIO_BASE64_CHARS) plus a
+        // small envelope. Text-only requests are tiny and simply use none of it.
+        bodyLimit: AUDIO_BODY_LIMIT,
         request: parseVoiceMealRequest,
         response: {
           status: 200,
@@ -344,6 +442,26 @@ export function createNutritionMemberRoutes(
           schema: voiceMealResponseSchema,
         },
         handler: controller.parseVoiceMeal,
+      }),
+
+      // 17. Analyze Multimodal Meal (photo + voice + text)
+      defineRoute({
+        method: 'post',
+        path: '/multimodal/analyze',
+        summary: 'Analyze combined food photo, voice audio, and text context using Gemini multimodal AI',
+        description:
+          'Fuses image, voice audio, and text inputs across English, Tamil, and Tanglish with safety validation and non-medical uncertainty reporting.',
+        tags,
+        access: { kind: 'authenticated' },
+        bodyLimit: MULTIMODAL_MEAL_BODY_LIMIT,
+        request: analyzeMultimodalMealRequest,
+        response: {
+          status: 200,
+          description: 'Multimodal meal analysis result',
+          message: 'Multimodal meal analyzed successfully',
+          schema: multimodalMealResponseSchema,
+        },
+        handler: controller.analyzeMultimodalMeal,
       }),
     ],
   };

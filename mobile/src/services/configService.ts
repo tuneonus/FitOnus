@@ -58,7 +58,7 @@ export interface PublicAppConfig {
 export const DEFAULT_PUBLIC_APP_CONFIG: PublicAppConfig = {
   maintenance: {
     enabled: false,
-    message: 'OnusFit is currently undergoing scheduled maintenance. Please check back shortly.',
+    message: 'FitOnus is currently undergoing scheduled maintenance. Please check back shortly.',
     expectedEndTime: null,
   },
   minVersion: {
@@ -66,17 +66,17 @@ export const DEFAULT_PUBLIC_APP_CONFIG: PublicAppConfig = {
   },
   forceUpdate: {
     enabled: false,
-    updateMessage: 'A critical update is required to continue using OnusFit. Please update from the Google Play Store.',
+    updateMessage: 'A critical update is required to continue using FitOnus. Please update from the Google Play Store.',
     storeUrl: 'https://play.google.com/store/apps/details?id=com.tuneonus.onusfit',
   },
   support: {
-    email: 'support@fitonus.com',
-    website: 'https://fitonus.com/support',
+    email: 'support@tuneonus.com',
+    website: 'https://www.tuneonus.com/onusfit/support',
     contactInfo: '+1 (800) 555-ONUS',
   },
   legal: {
-    privacyPolicyUrl: 'https://fitonus.com/privacy',
-    termsOfServiceUrl: 'https://fitonus.com/terms',
+    privacyPolicyUrl: 'https://www.tuneonus.com/privacy/onusfit',
+    termsOfServiceUrl: 'https://www.tuneonus.com/onusfit/terms',
   },
   features: {
     aiCoach: true,

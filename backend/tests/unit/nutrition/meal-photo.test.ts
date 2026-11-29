@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AnalyzeMealPhotoUseCase } from '../../../src/modules/nutrition/application/use-cases/analyze-meal-photo.js';
-import type { GeminiMealPhotoService } from '../../../src/modules/nutrition/infrastructure/gemini-meal-photo-service.js';
+import type { MealPhotoAnalyzer } from '../../../src/modules/nutrition/application/ports.js';
 import type { MealPhotoAnalysisResult } from '../../../src/modules/nutrition/domain/meal-photo.types.js';
 import { allowAllAiUsageGate } from '../../helpers/ai-usage-gate.js';
 
 describe('AnalyzeMealPhotoUseCase', () => {
-  let mockService: GeminiMealPhotoService;
+  let mockService: MealPhotoAnalyzer;
   let useCase: AnalyzeMealPhotoUseCase;
 
   const samplePhotoResult: MealPhotoAnalysisResult = {
@@ -57,7 +57,7 @@ describe('AnalyzeMealPhotoUseCase', () => {
   beforeEach(() => {
     mockService = {
       analyzePhoto: vi.fn().mockResolvedValue(samplePhotoResult),
-    } as unknown as GeminiMealPhotoService;
+    } as unknown as MealPhotoAnalyzer;
     useCase = new AnalyzeMealPhotoUseCase(mockService, allowAllAiUsageGate());
   });
 
@@ -145,5 +145,26 @@ describe('AnalyzeMealPhotoUseCase', () => {
     expect(result.isFood).toBe(false);
     expect(result.items).toHaveLength(0);
     expect(result.unclearReason).toContain('no recognizable food items');
+  });
+
+  it('rejects disguised non-image payloads before calling Gemini or charging quota', async () => {
+    const svgBase64 = Buffer.from('<svg onload=alert(1)></svg>').toString('base64');
+    await expect(
+      useCase.execute({
+        userId: 'user-123',
+        imageBase64: svgBase64,
+        mimeType: 'image/jpeg',
+      }),
+    ).rejects.toThrow('unsupported or unsafe content');
+
+    await expect(
+      useCase.execute({
+        userId: 'user-123',
+        imageBase64: '!!!!',
+        mimeType: 'image/png',
+      }),
+    ).rejects.toThrow('empty or unreadable');
+
+    expect(mockService.analyzePhoto).not.toHaveBeenCalled();
   });
 });

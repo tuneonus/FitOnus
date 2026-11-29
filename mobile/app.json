@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "OnusFit",
+    "name": "FitOnus",
     "slug": "onusfit",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -59,6 +59,12 @@
       "expo-status-bar",
       "expo-secure-store",
       "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FitOnus uses the photos you choose for your profile picture and progress photos. They are stored privately and only you can see them."
+        }
+      ],
       "expo-camera",
       "expo-audio",
       [

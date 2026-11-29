@@ -14,6 +14,8 @@ import {
   Bell,
   Sliders,
   X,
+  BookOpen,
+  Crown,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 import { BrandMark } from '@/components/ui/BrandMark';
@@ -32,10 +34,12 @@ export const NAVIGATION_GROUPS = [
     label: 'Management',
     items: [
       { name: 'Users', href: '/users', icon: Users },
+      { name: 'Subscriptions', href: '/subscriptions', icon: Crown },
       { name: 'Workouts', href: '/workouts', icon: Dumbbell },
       { name: 'Nutrition', href: '/nutrition', icon: Utensils },
       { name: 'Challenges', href: '/challenges', icon: Trophy },
       { name: 'Notifications', href: '/notifications', icon: Bell },
+      { name: 'Knowledge Base', href: '/knowledge', icon: BookOpen },
     ],
   },
   {

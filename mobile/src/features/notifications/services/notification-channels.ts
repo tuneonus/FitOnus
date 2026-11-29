@@ -30,8 +30,10 @@ const BRAND_COLOR = '#208AEF';
  *
  * SOUND: in expo-notifications SDK 58 a channel's `sound` is the file name of a bundled raw resource, so
  * `'default'` is looked up as a file called "default", is not found, and logs "Custom sound 'default' not found
- * in native app". The system notification sound is what you get by OMITTING the key; `sound: null` means silent.
- * No custom sound files are shipped (`sounds: []` in app.json), so loud channels simply leave `sound` out.
+ * in native app". The system notification sound is what you get by OMITTING the key. Never pass `sound: null`
+ * either: on Android it crashes the native layer (see the System channel below and the guard test in
+ * `tests/notifications-foundation-native.test.ts`); a quiet channel gets its silence from a LOW importance.
+ * No custom sound files are shipped (`sounds: []` in app.json), so every channel simply leaves `sound` out.
  *
  * The three legacy channels mirror the names/sounds the existing service
  * already uses, but with importance values expressed in Expo's numbering.
@@ -55,7 +57,9 @@ export const CHANNEL_DEFINITIONS: Readonly<Record<string, AndroidChannelConfig>>
   [NOTIFICATION_CHANNELS.SYSTEM]: {
     name: 'System Notifications',
     importance: EXPO_ANDROID_IMPORTANCE.LOW,
-    sound: null,
+    // sound intentionally omitted — passing sound: null to setNotificationChannelAsync causes a
+    // NullPointerException in the Android native layer (ExpoNotificationsChannelSerializer.toBundle()
+    // calls getClass() on a null AudioAttributes object when sound is explicitly null).
   },
   [PUSH_CHANNELS.GOAL]: {
     name: 'Goal Reminders',

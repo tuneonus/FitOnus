@@ -23,12 +23,30 @@ import { StatusBanner } from '@/shared/components/ui/StatusBanner';
 import { showToast } from '@/shared/stores/toastStore';
 import { VoiceWaveform } from '../../voice-coach/components/VoiceWaveform';
 import { useVoiceStore } from '../../voice-coach/store/voiceStore';
-import { useNutritionStore } from '../store/nutritionStore';
+import { scaleFood, useNutritionStore } from '../store/nutritionStore';
 import { mealLabels, mealOrder } from '../constants/meals';
 import { useTheme } from '@/hooks/use-theme';
+import { normalizeMobileApiError } from '@/services/error-normalizer';
 import type { FoodItem, MealType } from '../types/nutrition';
 import { VoiceMealApi } from '../../ai-coach/services/voice-meal-api';
-import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
+import {
+  useAudioRecorder,
+  useAudioRecorderState,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+} from 'expo-audio';
+import {
+  formatRecordingClock,
+  hasReachedRecordingLimit,
+  isAudioPayloadWithinLimit,
+  judgeRecording,
+  VOICE_AUDIO_TOO_LARGE_MESSAGE,
+  VOICE_LIMIT_NOTICE,
+  VOICE_MAX_SECONDS,
+  VOICE_TEXT_TOO_LONG_MESSAGE,
+  VOICE_TOO_SHORT_MESSAGE,
+  VOICE_TRANSCRIPT_MAX_LENGTH,
+} from '../utils/voice-recording-limit';
 import { File } from 'expo-file-system';
 
 type Phase = 'idle' | 'listening' | 'processing' | 'review' | 'error';
@@ -42,18 +60,23 @@ export function VoiceMealEntryScreen() {
 
   const { micPermission, setMicPermission } = useVoiceStore();
   const logMeal = useNutritionStore((s) => s.logMeal);
-  const removeEntry = useNutritionStore((s) => s.removeEntry);
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [transcript, setTranscript] = useState('');
+  const [detectedLanguage, setDetectedLanguage] = useState<string | null>(null);
   const [manualText, setManualText] = useState('');
-  const [items, setItems] = useState<FoodItem[]>([]);
+  const [baseItems, setBaseItems] = useState<FoodItem[]>([]);
+  const [itemFactors, setItemFactors] = useState<Record<string, number>>({});
   const [meal, setMeal] = useState<MealType>(mealParam ?? 'lunch');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [unclearReason, setUnclearReason] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const inFlightRef = useRef(false);
+
+  const items = baseItems.map((base) => scaleFood(base, itemFactors[base.id] ?? 1));
 
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder, 250);
   const isRecordingRef = useRef(false);
 
   useEffect(() => {
@@ -64,6 +87,15 @@ export function VoiceMealEntryScreen() {
       }
     };
   }, [recorder]);
+
+  // Stops at the limit by itself. The latest handler is kept in a ref so the effect only reacts to the clock.
+  const stopRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    if (phase === 'listening' && hasReachedRecordingLimit(recorderState.durationMillis)) {
+      showToast({ message: VOICE_LIMIT_NOTICE });
+      void stopRef.current();
+    }
+  }, [phase, recorderState.durationMillis]);
 
   const handleStartListening = async () => {
     try {
@@ -77,7 +109,8 @@ export function VoiceMealEntryScreen() {
       setMicPermission('granted');
 
       await recorder.prepareToRecordAsync();
-      recorder.record();
+      // The native recorder also stops at the limit, in case the app is busy when the timer below would fire.
+      recorder.record({ forDuration: VOICE_MAX_SECONDS });
       isRecordingRef.current = true;
       setPhase('listening');
       setTranscript('');
@@ -88,12 +121,38 @@ export function VoiceMealEntryScreen() {
     }
   };
 
+  const applyParseResult = (
+    result: Awaited<ReturnType<typeof VoiceMealApi.parseVoiceMeal>>,
+    fallbackTranscript: string,
+  ) => {
+    setTranscript(result.transcript || fallbackTranscript);
+    setDetectedLanguage(result.detectedLanguage || null);
+    setBaseItems(result.items);
+    setItemFactors({});
+    setUnclearReason(
+      result.unclearReason ||
+        (result.confidence === 'low'
+          ? 'Nutrition and portions are estimated from unclear speech. Review or edit below.'
+          : null),
+    );
+    setPhase('review');
+  };
+
   const handleStopListening = async () => {
-    if (!isRecordingRef.current) return;
+    if (!isRecordingRef.current || inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       isRecordingRef.current = false;
-      setPhase('processing');
+      const durationMs = recorder.getStatus().durationMillis;
       await recorder.stop();
+
+      // An accidental tap records almost nothing: say so instead of paying for an AI call that cannot hear a meal.
+      if (judgeRecording(durationMs) === 'too_short') {
+        setPhase('error');
+        setErrorMessage(VOICE_TOO_SHORT_MESSAGE);
+        return;
+      }
+      setPhase('processing');
 
       const uri = recorder.uri;
       if (!uri) {
@@ -101,6 +160,11 @@ export function VoiceMealEntryScreen() {
       }
 
       const audioBase64 = await new File(uri).base64();
+      if (!isAudioPayloadWithinLimit(audioBase64)) {
+        setPhase('error');
+        setErrorMessage(VOICE_AUDIO_TOO_LARGE_MESSAGE);
+        return;
+      }
 
       const result = await VoiceMealApi.parseVoiceMeal({
         audio: audioBase64,
@@ -116,22 +180,34 @@ export function VoiceMealEntryScreen() {
         return;
       }
 
-      setTranscript(result.transcript || 'Spoken meal entry');
-      setItems(result.items);
-      setUnclearReason(result.unclearReason || null);
-      setPhase('review');
+      applyParseResult(result, 'Spoken meal entry');
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : 'Failed to analyze voice input. Please try again.';
+      const normalized = normalizeMobileApiError(
+        err,
+        'Failed to analyze voice input. Please try again.',
+      );
       setPhase('error');
-      setErrorMessage(msg);
+      setErrorMessage(normalized.userMessage);
+    } finally {
+      inFlightRef.current = false;
     }
   };
 
-  const handleParseManualText = async () => {
-    const text = manualText.trim();
-    if (!text) return;
+  // Keep the ref pointing at this render's handler (written in an effect, not during render).
+  useEffect(() => {
+    stopRef.current = handleStopListening;
+  });
 
+  const handleParseTextInput = async (rawText: string) => {
+    const text = rawText.trim();
+    if (!text || inFlightRef.current) return;
+    if (text.length > VOICE_TRANSCRIPT_MAX_LENGTH) {
+      setPhase('error');
+      setErrorMessage(VOICE_TEXT_TOO_LONG_MESSAGE);
+      return;
+    }
+
+    inFlightRef.current = true;
     try {
       setErrorMessage(null);
       setUnclearReason(null);
@@ -151,16 +227,17 @@ export function VoiceMealEntryScreen() {
         return;
       }
 
-      setTranscript(result.transcript || text);
-      setItems(result.items);
-      setUnclearReason(result.unclearReason || null);
-      setPhase('review');
+      applyParseResult(result, text);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to parse text description.';
+      const normalized = normalizeMobileApiError(err, 'Failed to parse text description.');
       setPhase('error');
-      setErrorMessage(msg);
+      setErrorMessage(normalized.userMessage);
+    } finally {
+      inFlightRef.current = false;
     }
   };
+
+  const handleParseManualText = async () => handleParseTextInput(manualText);
 
   const total = items.reduce(
     (a, i) => ({ kcal: a.kcal + i.kcal, protein: a.protein + i.protein }),
@@ -239,7 +316,7 @@ export function VoiceMealEntryScreen() {
                 onPress={handleParseManualText}
                 accessibilityLabel="Parse text"
               >
-                <Send size={18} color={colors.ink} />
+                <Send size={18} color={colors.accentInk} />
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -250,8 +327,36 @@ export function VoiceMealEntryScreen() {
             style={styles.reviewContainer}
             showsVerticalScrollIndicator={false}
           >
-            <Text style={[styles.reviewLabel, { color: colors.muted }]}>You said</Text>
-            <Text style={[styles.reviewPhrase, { color: colors.ink }]}>“{transcript}”</Text>
+            <Text style={[styles.reviewLabel, { color: colors.muted }]}>
+              You said{detectedLanguage ? ` · ${detectedLanguage.toUpperCase()}` : ''}
+            </Text>
+            <View style={styles.editTranscriptBox}>
+              <TextInput
+                style={[
+                  styles.transcriptInput,
+                  { color: colors.ink, borderColor: colors.line, backgroundColor: colors.surface },
+                ]}
+                value={transcript}
+                onChangeText={setTranscript}
+                multiline
+                accessibilityLabel="Recognized meal transcript"
+              />
+              {transcript.trim().length > 0 && (
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    void handleParseTextInput(transcript);
+                  }}
+                  style={[styles.reparseBtn, { backgroundColor: colors.surface2 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Re-parse corrected meal text"
+                >
+                  <Text style={[styles.reparseBtnText, { color: colors.ink }]}>
+                    Re-parse edit
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
 
             {unclearReason && (
               <StatusBanner
@@ -299,11 +404,38 @@ export function VoiceMealEntryScreen() {
                         Portion unclear — check amount
                       </Text>
                     )}
+                    <View style={styles.voiceFactorRow}>
+                      {[0.5, 1, 1.5, 2].map((f) => {
+                        const active = (itemFactors[i.id] ?? 1) === f;
+                        return (
+                          <TouchableOpacity
+                            key={f}
+                            activeOpacity={0.7}
+                            onPress={() =>
+                              setItemFactors((prev) => ({ ...prev, [i.id]: f }))
+                            }
+                            style={[
+                              styles.voiceFactorChip,
+                              { backgroundColor: active ? colors.ink : colors.surface2 },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.voiceFactorText,
+                                { color: active ? colors.bg : colors.ink },
+                              ]}
+                            >
+                              {f}×
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                   </View>
                   <Text style={[styles.itemKcal, { color: colors.ink }]}>{i.kcal}</Text>
                   <TouchableOpacity
                     activeOpacity={0.7}
-                    onPress={() => setItems(items.filter((x) => x.id !== i.id))}
+                    onPress={() => setBaseItems(baseItems.filter((x) => x.id !== i.id))}
                     style={styles.itemDeleteBtn}
                     accessibilityLabel={`Remove ${i.name}`}
                   >
@@ -334,7 +466,10 @@ export function VoiceMealEntryScreen() {
               )}
               {phase === 'listening' &&
                 (transcript || (
-                  <Text style={{ color: colors.muted }}>Recording… Tap stop when you’re done.</Text>
+                  <Text style={{ color: colors.muted }}>
+                    Recording… {formatRecordingClock(recorderState.durationMillis)} /{' '}
+                    {formatRecordingClock(VOICE_MAX_SECONDS * 1000)}. Tap stop when you’re done.
+                  </Text>
                 ))}
               {phase === 'idle' ? (
                 <View style={{ width: '100%', gap: 12, marginTop: 24 }}>
@@ -410,7 +545,7 @@ export function VoiceMealEntryScreen() {
                     onPress={handleParseManualText}
                     accessibilityLabel="Parse text"
                   >
-                    <Send size={18} color={colors.ink} />
+                    <Send size={18} color={colors.accentInk} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -464,9 +599,9 @@ export function VoiceMealEntryScreen() {
                   accessibilityLabel={phase === 'listening' ? 'Stop listening' : 'Start listening'}
                 >
                   {phase === 'listening' ? (
-                    <View style={[styles.stopSquare, { backgroundColor: colors.ink }]} />
+                    <View style={[styles.stopSquare, { backgroundColor: colors.accentInk }]} />
                   ) : (
-                    <Mic size={30} color={colors.ink} />
+                    <Mic size={30} color={colors.accentInk} />
                   )}
                 </TouchableOpacity>
               </View>
@@ -481,7 +616,7 @@ export function VoiceMealEntryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: premium.layout.gutter,
     justifyContent: 'space-between',
   },
   header: {
@@ -576,6 +711,40 @@ const styles = StyleSheet.create({
   },
   reviewLabel: {
     ...premium.type.caption,
+  },
+  editTranscriptBox: {
+    marginTop: 6,
+    gap: 8,
+  },
+  transcriptInput: {
+    ...premium.type.body,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  reparseBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  reparseBtnText: {
+    ...premium.type.caption,
+  },
+  voiceFactorRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 6,
+  },
+  voiceFactorChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  voiceFactorText: {
+    ...premium.type.caption,
+    fontVariant: ['tabular-nums'],
   },
   reviewPhrase: {
     ...premium.type.label,

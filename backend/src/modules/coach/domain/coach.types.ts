@@ -50,14 +50,16 @@ export interface UserFitnessContext {
   latestWeightKg: number | null;
 }
 
-export type BlockType =
-  | 'metrics'
-  | 'workout'
-  | 'nutrition'
-  | 'chart'
-  | 'comparison'
-  | 'action'
-  | 'link';
+export interface KnowledgeContextPayloadItem {
+  documentSlug: string;
+  documentTitle: string;
+  category: string;
+  chunkIndex: number;
+  content: string;
+  citation: string;
+}
+
+export type BlockType = 'metrics' | 'workout' | 'nutrition' | 'chart' | 'comparison' | 'action' | 'link';
 
 export interface MetricItem {
   label: string;
@@ -108,7 +110,19 @@ export interface ActionSummaryItem {
 }
 
 export type ActionPayload =
-  | { kind: 'logMeal'; meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'; items: Array<{ id: string; name: string; serving: string; kcal: number; protein: number; carbs: number; fat: number }> }
+  | {
+      kind: 'logMeal';
+      meal: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+      items: Array<{
+        id: string;
+        name: string;
+        serving: string;
+        kcal: number;
+        protein: number;
+        carbs: number;
+        fat: number;
+      }>;
+    }
   | { kind: 'logWorkout'; exercise: string; sets: Array<{ weight: number; reps: number }> }
   | { kind: 'updateWeight'; value: number }
   | { kind: 'createPlan' }
@@ -148,6 +162,14 @@ export type Block =
     }
   | { type: 'link'; label: string; description: string; route: string; params?: Record<string, string> };
 
+export interface GroundedCitation {
+  documentSlug: string;
+  documentTitle: string;
+  category?: string | undefined;
+  chunkIndex?: number | undefined;
+  citation?: string | undefined;
+}
+
 export interface CoachResponse {
   text: string;
   blocks?: Block[];
@@ -156,6 +178,7 @@ export interface CoachResponse {
   toolCalls?: string[];
   medicalNote?: boolean;
   memoryUsed?: string;
+  citations?: GroundedCitation[];
 }
 
 export interface ChatMessageTurn {
@@ -188,5 +211,3 @@ export interface CoachInsightsResponse {
   generatedAt: string;
   hasSufficientData: boolean;
 }
-
-

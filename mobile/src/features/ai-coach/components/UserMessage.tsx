@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
+import { GlassGradient } from '@/shared/components/glass/artwork';
 
 export function UserMessage({ text }: { text: string }) {
   const { colors } = useTheme();
@@ -11,11 +12,19 @@ export function UserMessage({ text }: { text: string }) {
         style={[
           styles.bubble,
           {
-            backgroundColor: colors.ink,
+            backgroundColor: colors.accent,
           },
         ]}
       >
-        <Text style={[styles.bubbleText, { color: colors.bg }]}>{text}</Text>
+        {/* Glass chat: the user's own messages sit on the amber gradient. */}
+        <GlassGradient
+          direction="diagonal"
+          stops={[
+            [0, '#FFC02E', 1],
+            [1, '#FF9414', 1],
+          ]}
+        />
+        <Text style={[styles.bubbleText, { color: colors.accentInk }]}>{text}</Text>
       </View>
     </View>
   );
@@ -31,6 +40,7 @@ const styles = StyleSheet.create({
     maxWidth: '82%',
     borderRadius: 20,
     borderBottomRightRadius: 6,
+    overflow: 'hidden',
     paddingHorizontal: 16,
     paddingVertical: 10,
   },

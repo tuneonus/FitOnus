@@ -6,10 +6,11 @@ import {
 } from './notification-inbox-api';
 
 export const CATEGORY_COPY: Readonly<Record<ServerCategory, { label: string; description: string }>> = {
-  announcements: { label: 'Announcements', description: 'News and updates from the OnusFit team' },
+  announcements: { label: 'Announcements', description: 'News and updates from the FitOnus team' },
   challenges: { label: 'Challenges', description: 'New challenges and reward updates' },
   coach_insights: { label: 'Coach insights', description: 'Tips and summaries from your AI coach' },
   goal_updates: { label: 'Goal updates', description: 'Progress and milestones on your goals' },
+  subscription: { label: 'Plan and AI usage', description: 'Plan reminders, request decisions and AI allowance alerts' },
 };
 
 export const ALL_ENABLED: ServerCategoryPreferences = Object.fromEntries(

@@ -1,0 +1,30 @@
+# Keep the build context small and secret-free.
+# Dockerfile inputs only: requirements.txt, pyproject.toml, README.md, src/.
+.git
+.github
+.claude
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+*.egg-info
+dist
+build
+htmlcov
+.coverage
+tests
+docs
+*.md
+!README.md
+uv.lock
+.env
+.env.*
+*.log
+.vscode
+.idea
+Dockerfile
+.dockerignore

@@ -1,5 +1,5 @@
 /**
- * Types for the OnusFit notification foundation (permissions, channels, push
+ * Types for the FitOnus notification foundation (permissions, channels, push
  * tokens, listeners, local reminders).
  *
  * Pure types only. Nothing in this file may import a native module, so every

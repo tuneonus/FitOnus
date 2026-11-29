@@ -1,20 +1,20 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Text, Pressable, Keyboard, type TextInputInstance } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { useNavigation } from '../../../app/navigation/NavigationContext';
-import { Screen } from '../../../shared/components/ui/Screen';
 import { Button } from '../../../shared/components/ui/Button';
-import { TextField } from '../../../shared/components/ui/TextField';
 import { StatusBanner } from '../../../shared/components/ui/StatusBanner';
-import { PasswordField } from '../components/PasswordField';
-import { AuthHeader, AuthSwitchPrompt } from '../components/AuthHeader';
+import { LoginField } from '../components/LoginField';
+import { LoginLayout } from '../components/LoginLayout';
+import { LoginArrow, LoginGradient } from '../components/login-artwork';
 import { PasswordStrength } from '../components/PasswordStrength';
 import { authService } from '../services/authService';
 import { isValidEmail, passwordStrength } from '../utils/validation';
-import { useTheme } from '@/hooks/use-theme';
+import { useLoginTheme } from './login.styles';
 
+/** Account creation on the same glass canvas as Login; the signup flow and its rules are unchanged. */
 export function SignupScreen() {
-  const { colors } = useTheme();
+  const { styles, palette: loginPalette } = useLoginTheme();
   const { navigate, reset } = useNavigation();
 
   const [name, setName] = useState('');
@@ -24,6 +24,10 @@ export function SignupScreen() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const nameRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const strength = passwordStrength(password);
   const errors = {
@@ -55,136 +59,134 @@ export function SignupScreen() {
   };
 
   return (
-    <Screen showBack={true} keyboardAvoiding={true}>
-      <View style={styles.content}>
-        <AuthHeader
-          title="Create your account"
-          subtitle="Own your fitness. Your data stays yours — you choose what the coach can see."
+    <LoginLayout
+      compact
+      title="Create your"
+      accent="account"
+      subtitle="Own your fitness. Your data stays yours."
+    >
+      {authError ? (
+        <StatusBanner
+          tone="error"
+          title="Couldn’t create account"
+          body={authError}
+          style={styles.banner}
+        />
+      ) : null}
+
+      <View style={[styles.fields, styles.fieldsCompact]}>
+        <LoginField
+          ref={nameRef}
+          kind="name"
+          label="First name"
+          placeholder="Enter your name"
+          autoCapitalize="words"
+          autoComplete="name-given"
+          textContentType="givenName"
+          editable={!loading}
+          value={name}
+          onChangeText={setName}
+          error={submitted ? errors.name : undefined}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => emailRef.current?.focus()}
         />
 
-        {authError ? (
-          <StatusBanner
-            tone="error"
-            title="Couldn’t create account"
-            body={authError}
-            style={{ marginTop: 16 }}
-          />
-        ) : null}
+        <LoginField
+          ref={emailRef}
+          kind="email"
+          label="Email"
+          placeholder="name@example.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          editable={!loading}
+          value={email}
+          onChangeText={setEmail}
+          error={submitted ? errors.email : undefined}
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => passwordRef.current?.focus()}
+        />
 
-        <View style={styles.inputsSection}>
-          <TextField
-            label="First name"
-            value={name}
-            onChangeText={setName}
-            error={submitted ? errors.name : undefined}
-          />
-
-          <TextField
-            label="Email"
-            keyboardType="email-address"
+        <View>
+          <LoginField
+            ref={passwordRef}
+            kind="password"
+            label="Password"
+            placeholder="Create a password"
             autoCapitalize="none"
-            value={email}
-            onChangeText={setEmail}
-            error={submitted ? errors.email : undefined}
+            autoCorrect={false}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            editable={!loading}
+            value={password}
+            onChangeText={setPassword}
+            error={submitted ? errors.password : undefined}
+            returnKeyType="done"
+            onSubmitEditing={() => Keyboard.dismiss()}
           />
-
-          <View>
-            <PasswordField
-              label="Password"
-              value={password}
-              onChange={setPassword}
-              error={submitted ? errors.password : undefined}
-            />
-            <PasswordStrength password={password} />
-          </View>
+          <PasswordStrength password={password} />
         </View>
+      </View>
 
-        {/* Terms checkbox */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: agreed }}
-          onPress={() => setAgreed(!agreed)}
-          style={[styles.termsRow, { backgroundColor: colors.surface2 }]}
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: agreed }}
+        onPress={() => setAgreed(!agreed)}
+        style={({ pressed }) => [
+          styles.consent,
+          pressed && styles.pressed,
+        ]}
+      >
+        <View
+          style={[
+            styles.checkbox,
+            submitted && errors.terms ? styles.checkboxInvalid : null,
+            agreed && styles.checkboxOn,
+          ]}
         >
-          <View
-            style={[
-              styles.checkbox,
-              {
-                borderColor: agreed ? colors.accent : colors.muted,
-                backgroundColor: agreed ? colors.accent : 'transparent',
-              },
-            ]}
-          >
-            {agreed && <Check size={14} color={colors.accentInk} strokeWidth={3} />}
-          </View>
-          <Text style={[styles.termsText, { color: colors.muted }]}>
-            I agree to OnusFit processing my health data to provide personalized
-            coaching per the Terms & Privacy Policy.
-          </Text>
-        </TouchableOpacity>
-        {submitted && errors.terms ? (
-          <Text style={[styles.errorText, { color: colors.bad }]}>
-            {errors.terms}
-          </Text>
-        ) : null}
+          {agreed ? <Check size={12} color={loginPalette.onAccent} strokeWidth={3} /> : null}
+        </View>
+        <Text style={styles.consentText}>
+          I agree to FitOnus processing my health data to provide personalized coaching per the
+          Terms & Privacy Policy.
+        </Text>
+      </Pressable>
+      {submitted && errors.terms ? (
+        <Text accessibilityLiveRegion="polite" style={styles.fieldError}>
+          {errors.terms}
+        </Text>
+      ) : null}
 
+      <View style={[styles.loginButtonWrap, styles.loginButtonWrapCompact]}>
+        <View pointerEvents="none" style={styles.buttonFill}>
+          <LoginGradient variant="button" />
+        </View>
         <Button
           title={loading ? 'Creating account…' : 'Create account'}
-          size="lg"
+          size="md"
           fullWidth
+          iconRight={LoginArrow}
           loading={loading}
           onPress={handleSubmit}
-          style={styles.signupButton}
-        />
-
-        <AuthSwitchPrompt
-          prompt="Already have an account?"
-          action="Log in"
-          onPress={() => navigate('login')}
+          style={styles.loginButton}
+          textStyle={styles.loginButtonText}
         />
       </View>
-    </Screen>
+      <View style={[styles.signup, styles.signupCompact]}>
+        <Text style={styles.signupText}>Already have an account?</Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Log in"
+          onPress={() => navigate('login')}
+          style={({ pressed }) => [styles.signupLink, pressed && styles.pressed]}
+        >
+          <Text style={[styles.linkText, styles.underlined]}>Log in</Text>
+        </Pressable>
+      </View>
+    </LoginLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    paddingTop: 8,
-  },
-  inputsSection: {
-    marginTop: 24,
-    gap: 10,
-  },
-  termsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginTop: 16,
-    gap: 12,
-    padding: 14,
-    borderRadius: 16,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  termsText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  errorText: {
-    fontSize: 12.5,
-    fontWeight: '500',
-    marginTop: 6,
-    marginLeft: 4,
-  },
-  signupButton: {
-    marginTop: 20,
-  },
-});

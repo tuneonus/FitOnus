@@ -1,5 +1,5 @@
 /**
- * OnusFit design scale. Native system fonts need no download.
+ * FitOnus design scale. Native system fonts need no download.
  *
  * Type roles (use these instead of ad-hoc sizes):
  *   screenTitle  — page titles on tab roots and hub screens
@@ -13,8 +13,10 @@
  */
 export const premium = {
   space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, section: 40 },
-  radius: { control: 14, card: 20, hero: 24, pill: 999 },
-  layout: { gutter: 20, maxWidth: 640, touch: 48 },
+  // Glass radii: cards and controls match the glass components (14 design units ≈ 16 pt).
+  radius: { control: 12, card: 16, hero: 20, pill: 999 },
+  // Glass page margins (12 design units ≈ 14 pt) and the 520 pt glass content width.
+  layout: { gutter: 14, maxWidth: 492, touch: 48 },
   type: {
     display: { fontSize: 34, lineHeight: 40, fontWeight: '700', letterSpacing: -1.2 },
     screenTitle: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.9 },

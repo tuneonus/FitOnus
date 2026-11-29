@@ -2,6 +2,8 @@ import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import { premium } from '@/shared/theme/premium';
+import { useGlass } from '@/shared/theme/use-glass';
+import { CardSheen } from '@/shared/components/glass/artwork';
 
 export type CardProps = {
   children?: React.ReactNode;
@@ -12,8 +14,8 @@ export type CardProps = {
 };
 
 /**
- * Surface container. All cards share one radius so screens read as one system;
- * `premium` only adds more breathing room for hero content.
+ * Frosted glass surface container. All cards share one radius and the glass sheen so screens read as one
+ * system; `premium` only adds more breathing room for hero content.
  */
 export function Card({
   children,
@@ -23,19 +25,19 @@ export function Card({
   style,
 }: CardProps) {
   const { colors, isDark } = useTheme();
+  const g = useGlass();
 
   let bgColor = colors.surface;
-  let borderColor = isDark ? '#FFFFFF59' : colors.line;
+  let borderColor = g.line;
 
   if (tone === 'muted') {
-    bgColor = colors.surface2;
-    borderColor = 'transparent';
+    bgColor = g.field(isDark ? 0.8 : 0.7);
   } else if (tone === 'hero') {
     bgColor = colors.hero;
-    borderColor = 'rgba(244, 244, 238, 0.08)';
+    borderColor = 'rgba(150, 172, 210, 0.22)';
   } else if (tone === 'accent') {
     bgColor = colors.accentSoft;
-    borderColor = 'transparent';
+    borderColor = 'rgba(255, 170, 40, 0.4)';
   }
 
   return (
@@ -53,12 +55,13 @@ export function Card({
         style,
       ]}
     >
+      {tone === 'default' ? <CardSheen /> : null}
       {children}
     </View>
   );
 }
 
-const restingShadow: ViewStyle = { boxShadow: '0px 1px 3px rgba(14, 23, 38, 0.06)' };
+const restingShadow: ViewStyle = { boxShadow: '0px 2px 10px rgba(14, 23, 38, 0.06)' };
 
 const styles = StyleSheet.create({
   card: {

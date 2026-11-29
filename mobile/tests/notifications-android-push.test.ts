@@ -142,12 +142,15 @@ describe('Android notification channels', () => {
   it("never passes sound: 'default' (SDK 58 reads `sound` as a raw-resource file name, so it logs 'Custom sound not found')", () => {
     for (const [id, channel] of Object.entries(CHANNEL_DEFINITIONS)) {
       assert.notEqual(channel.sound, 'default', `${id}: omit \`sound\` for the system default sound`);
-      // No custom sound files are shipped, so the only valid values are "absent" (system default) and null (silent).
-      assert.ok(channel.sound === undefined || channel.sound === null, `${id}: unexpected sound ${String(channel.sound)}`);
+      // No custom sound files are shipped, so the only valid value is "absent" (system default). `null` is NOT
+      // valid either: it crashes the Android native layer (tests/notifications-foundation-native.test.ts).
+      assert.equal(channel.sound, undefined, `${id}: unexpected sound ${String(channel.sound)}`);
     }
     // Loud channels keep the system default sound by leaving the key out entirely.
     assert.equal('sound' in CHANNEL_DEFINITIONS[PUSH_CHANNELS.REMOTE]!, false);
-    assert.equal(CHANNEL_DEFINITIONS['system-reminders']?.sound, null);
+    // The quiet System channel also omits `sound`; its silence comes from LOW importance (Android makes no sound).
+    assert.equal('sound' in CHANNEL_DEFINITIONS['system-reminders']!, false);
+    assert.equal(CHANNEL_DEFINITIONS['system-reminders']?.importance, EXPO_ANDROID_IMPORTANCE.LOW);
 
     const appJson = JSON.parse(read('app.json'));
     const plugin = appJson.expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-notifications');

@@ -1,6 +1,6 @@
 /**
  * Animated splash, ported from TuneStack's AnimatedSplashScreen:
- * - Dark navy background (#050B2E)
+ * - Deep navy glass background (#08101E)
  * - Logo fades in and scales 0.85 -> 1.0, then the title and "by TuneOnus"
  *   slide up and fade in (~2 second choreography)
  * - Fades out into the destination screen
@@ -8,7 +8,7 @@
  * - Hardware back is swallowed during playback, and a safety timer guarantees
  *   the splash can never lock up app startup
  *
- * Unlike TuneStack (an overlay), OnusFit's splash is a route: it also runs the
+ * Unlike TuneStack (an overlay), FitOnus's splash is a route: it also runs the
  * auth bootstrap and only navigates once both the animation and bootstrap are done.
  */
 import React, { useEffect, useRef } from 'react';
@@ -28,7 +28,7 @@ import { AuthService } from '../services/auth-service';
 import { useAuthStore } from '../stores/auth-store';
 import { profileApi } from '@/features/profile/api/profile-api';
 
-export const SPLASH_BACKGROUND = '#050B2E';
+export const SPLASH_BACKGROUND = '#08101E';
 
 type Destination = 'home' | 'onboarding' | 'welcome';
 
@@ -156,7 +156,7 @@ export function SplashScreen() {
     <Animated.View
       style={[styles.container, containerStyle]}
       accessibilityRole="progressbar"
-      accessibilityLabel="Loading OnusFit"
+      accessibilityLabel="Loading FitOnus"
     >
       <View style={styles.content}>
         <Animated.View style={[styles.logoWrap, logoStyle]}>
@@ -164,7 +164,9 @@ export function SplashScreen() {
           <Logo size={100} />
         </Animated.View>
 
-        <Animated.Text style={[styles.title, titleStyle]}>OnusFit</Animated.Text>
+        <Animated.Text style={[styles.title, titleStyle]}>
+          Fit<Animated.Text style={styles.titleAccent}>Onus</Animated.Text>
+        </Animated.Text>
         <Animated.Text style={[styles.subtitle, subtitleStyle]}>by TuneOnus</Animated.Text>
       </View>
     </Animated.View>
@@ -185,10 +187,11 @@ const styles = StyleSheet.create({
     width: 170,
     height: 170,
     borderRadius: 85,
-    backgroundColor: '#1E3A8A',
+    backgroundColor: '#FF9414',
     opacity: 0.16,
   },
-  title: { marginTop: 22, fontSize: 32, fontWeight: '700', letterSpacing: 0.8, color: '#FFFFFF' },
+  title: { marginTop: 22, fontSize: 32, fontWeight: '800', fontStyle: 'italic', letterSpacing: 0.2, color: '#F5F7FB' },
+  titleAccent: { color: '#FF9414' },
   subtitle: {
     marginTop: 6,
     fontSize: 13.5,

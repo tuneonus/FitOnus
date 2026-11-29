@@ -1,6 +1,8 @@
 import React from 'react';
 import { Pressable, View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
+import { useGlass } from '@/shared/theme/use-glass';
+import { CardSheen } from '@/shared/components/glass/artwork';
 import { useTheme } from '@/hooks/use-theme';
 import { premium } from '@/shared/theme/premium';
 
@@ -30,6 +32,7 @@ export function ListRow({
   style,
 }: ListRowProps) {
   const { colors } = useTheme();
+  const g = useGlass();
 
   const showChevron = chevron ?? Boolean(onPress);
   const titleColor = destructive ? colors.bad : colors.ink;
@@ -41,7 +44,7 @@ export function ListRow({
         <View
           style={[
             styles.iconBox,
-            { backgroundColor: destructive ? colors.errorLight : colors.surface2 },
+            { backgroundColor: destructive ? colors.errorLight : colors.accentSoft },
           ]}
         >
           <Icon size={18} color={effectiveIconColor} />
@@ -82,7 +85,7 @@ export function ListRow({
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
-        style={({ pressed }) => (pressed ? { backgroundColor: colors.surface2 } : undefined)}
+        style={({ pressed }) => (pressed ? { backgroundColor: g.glassWhite(0.05) } : undefined)}
       >
         {content}
       </Pressable>
@@ -100,6 +103,7 @@ export function ListGroup({
   style?: ViewStyle;
 }) {
   const { colors } = useTheme();
+  const g = useGlass();
   const rows = React.Children.toArray(children);
 
   return (
@@ -108,11 +112,12 @@ export function ListGroup({
         styles.group,
         {
           backgroundColor: colors.surface,
-          borderColor: colors.line,
+          borderColor: g.line,
         },
         style,
       ]}
     >
+      <CardSheen />
       {rows.map((row, index) => (
         <React.Fragment key={(React.isValidElement(row) && row.key) || index}>
           {index > 0 ? (

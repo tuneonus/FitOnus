@@ -1,5 +1,6 @@
 import {
   Beef,
+  Crown,
   CupSoda,
   Dumbbell,
   FileText,
@@ -19,4 +20,5 @@ export const notificationIcons: Record<NotificationKind, any> = {
   achievement: Trophy,
   streak: Flame,
   report: FileText,
+  subscription: Crown,
 };

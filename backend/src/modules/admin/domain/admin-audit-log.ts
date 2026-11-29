@@ -13,7 +13,20 @@ export type AuditAction =
   | 'notification.create'
   | 'notification.update'
   | 'notification.schedule'
-  | 'notification.cancel';
+  | 'notification.cancel'
+  | 'notification.image_upload'
+  // Monetization (M04): admin subscription and AI allowance changes
+  | 'subscription.grant'
+  | 'subscription.extend'
+  | 'subscription.change_plan'
+  | 'subscription.revoke'
+  | 'subscription.allowance_policy_set'
+  | 'subscription.allowance_policy_remove'
+  | 'subscription.feature_weight_set'
+  | 'subscription.allowance_adjustment_create'
+  | 'subscription.allowance_adjustment_revoke'
+  | 'subscription.access_request_approve'
+  | 'subscription.access_request_reject';
 
 export interface AdminAuditLog {
   id: string;

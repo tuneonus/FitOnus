@@ -1,9 +1,7 @@
-export type GeminiFeature =
-  | 'coach_chat'
-  | 'coach_insights'
-  | 'meal_photo'
-  | 'voice_meal'
-  | 'workout_generator';
+import type { GeminiFeature } from '../../../shared/ai/gemini-feature.js';
+
+// Defined in shared/ai so the shared Gemini client can use it; re-exported to keep this module's API.
+export type { GeminiFeature };
 
 export interface GeminiConfigRecord {
   provider: string;
@@ -12,6 +10,7 @@ export interface GeminiConfigRecord {
   previousEncryptedApiKey: string | null;
   previousKeyMask: string | null;
   defaultModel: string;
+  fallbackModel: string;
   coachModel: string;
   mealPhotoModel: string;
   voiceMealModel: string;
@@ -27,6 +26,7 @@ export interface GeminiAdminConfigView {
   isConfigured: boolean;
   canRollbackKey: boolean;
   defaultModel: string;
+  fallbackModel: string;
   featureModels: {
     aiCoach: string;
     mealPhotoScanner: string;
@@ -57,7 +57,7 @@ export interface GeminiUsageEvent {
   id: string;
   requestId: string;
   userId: string | null;
-  feature: GeminiFeature | string;
+  feature: string;
   model: string;
   status: 'success' | 'failed' | 'rate_limited' | 'timeout';
   inputTokens: number;
@@ -81,6 +81,15 @@ export interface GeminiUsageSummary {
   estimatedMonthlyCostUsd: number;
   failedRequests: number;
   avgDurationMs: number;
+  fallbackCount?: number;
+  rateLimitedCount?: number;
+  cooldownStatus?: Array<{
+    model: string;
+    isCoolingDown: boolean;
+    remainingSeconds: number;
+    reason: string;
+    failureCount: number;
+  }>;
 }
 
 export interface GeminiFeatureUsage {

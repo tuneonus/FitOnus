@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ViewStyle } from 'react-native';
 import { WifiOff, AlertTriangle, Shield, Info } from 'lucide-react-native';
+import { useGlass } from '@/shared/theme/use-glass';
 import { useTheme } from '@/hooks/use-theme';
 
 export type BannerTone = 'offline' | 'error' | 'warning' | 'info';
@@ -23,6 +24,7 @@ export function StatusBanner({
   style,
 }: StatusBannerProps) {
   const { colors } = useTheme();
+  const g = useGlass();
 
   let Icon = Info;
   let iconColor = colors.sky;
@@ -54,9 +56,9 @@ export function StatusBanner({
   return (
     <View
       accessibilityRole={tone === 'error' ? 'alert' : undefined}
-      style={[styles.banner, { backgroundColor: bgColor }, style]}
+      style={[styles.banner, { backgroundColor: bgColor, borderColor: g.line }, style]}
     >
-      <View style={[styles.iconWrap, { backgroundColor: colors.surface }]}>
+      <View style={[styles.iconWrap, { backgroundColor: g.shade(0.6) }]}>
         <Icon size={16} color={iconColor} strokeWidth={2.2} />
       </View>
 
@@ -71,7 +73,7 @@ export function StatusBanner({
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
           onPress={onAction}
-          style={[styles.button, { backgroundColor: colors.surface }]}
+          style={[styles.button, { backgroundColor: g.field(0.9), borderWidth: 1, borderColor: g.line }]}
         >
           <Text style={[styles.actionText, { color: colors.ink }]}>{actionLabel}</Text>
         </TouchableOpacity>
@@ -85,7 +87,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    borderRadius: 16,
+    borderRadius: 14,
+    borderWidth: 1,
     marginVertical: 6,
   },
   iconWrap: {

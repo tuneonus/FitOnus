@@ -14,8 +14,8 @@ import type {
 import type { UserFitnessContext } from '../../../src/modules/coach/domain/coach.types.js';
 import { AnalyzeMealPhotoUseCase } from '../../../src/modules/nutrition/application/use-cases/analyze-meal-photo.js';
 import { ParseVoiceMealUseCase } from '../../../src/modules/nutrition/application/use-cases/parse-voice-meal.js';
-import type { GeminiMealPhotoService } from '../../../src/modules/nutrition/infrastructure/gemini-meal-photo-service.js';
-import type { GeminiVoiceMealService } from '../../../src/modules/nutrition/infrastructure/gemini-voice-meal-service.js';
+import type { MealPhotoAnalyzer } from '../../../src/modules/nutrition/application/ports.js';
+import type { VoiceMealParser } from '../../../src/modules/nutrition/application/ports.js';
 import { markAiRequestDispatched } from '../../../src/shared/ai/ai-usage.js';
 import { isAppError } from '../../../src/shared/errors/app-error.js';
 import { InMemoryAiUsageStore } from '../../helpers/ai-usage-gate.js';
@@ -68,12 +68,12 @@ beforeEach(() => {
 
 describe('meal photo analysis', () => {
   const result = { isFood: true, summary: 'ok', items: [] } as never;
-  let service: { analyzePhoto: ReturnType<typeof vi.fn> };
+  let service: { analyzePhoto: ReturnType<typeof vi.fn<MealPhotoAnalyzer['analyzePhoto']>> };
   let useCase: AnalyzeMealPhotoUseCase;
 
   beforeEach(() => {
-    service = { analyzePhoto: vi.fn().mockResolvedValue(result) };
-    useCase = new AnalyzeMealPhotoUseCase(service as unknown as GeminiMealPhotoService, gate);
+    service = { analyzePhoto: vi.fn<MealPhotoAnalyzer['analyzePhoto']>().mockResolvedValue(result) };
+    useCase = new AnalyzeMealPhotoUseCase(service as unknown as MealPhotoAnalyzer, gate);
   });
 
   const call = () => useCase.execute({ userId: USER, imageBase64: PNG, mimeType: 'image/jpeg' });
@@ -142,7 +142,7 @@ describe('voice meal parsing', () => {
 
   beforeEach(() => {
     service = { parseVoiceMeal: vi.fn().mockResolvedValue(result) };
-    useCase = new ParseVoiceMealUseCase(service as unknown as GeminiVoiceMealService, gate);
+    useCase = new ParseVoiceMealUseCase(service as unknown as VoiceMealParser, gate);
   });
 
   const transcript = () => useCase.execute({ userId: USER, transcript: 'two idlis and sambar' });
@@ -200,15 +200,20 @@ describe('AI coach chat', () => {
   } as unknown as UserFitnessContext;
 
   let contextRepo: { getUserFitnessContext: ReturnType<typeof vi.fn> };
-  let gemini: { generateCoachResponse: ReturnType<typeof vi.fn>; generateInsights: ReturnType<typeof vi.fn> };
+  let gemini: {
+    generateCoachResponse: ReturnType<typeof vi.fn<GeminiService['generateCoachResponse']>>;
+    generateInsights: ReturnType<typeof vi.fn<GeminiService['generateInsights']>>;
+  };
   let conversations: Record<keyof ConversationRepository, ReturnType<typeof vi.fn>>;
   let useCase: ChatWithCoachUseCase;
 
   beforeEach(() => {
     contextRepo = { getUserFitnessContext: vi.fn().mockResolvedValue(context) };
     gemini = {
-      generateCoachResponse: vi.fn().mockResolvedValue({ text: 'hello', followUps: [], sources: [] }),
-      generateInsights: vi.fn(),
+      generateCoachResponse: vi
+        .fn<GeminiService['generateCoachResponse']>()
+        .mockResolvedValue({ text: 'hello', followUps: [], sources: [] }),
+      generateInsights: vi.fn<GeminiService['generateInsights']>(),
     };
     conversations = {
       createConversation: vi.fn().mockResolvedValue({ id: 'convo-1' }),
@@ -218,6 +223,7 @@ describe('AI coach chat', () => {
       deleteConversation: vi.fn(),
       addMessage: vi.fn().mockResolvedValue(undefined),
       getMessages: vi.fn().mockResolvedValue([]),
+      setMessageFeedback: vi.fn().mockResolvedValue(true),
     };
     useCase = new ChatWithCoachUseCase(
       contextRepo as unknown as UserContextRepository,

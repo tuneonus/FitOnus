@@ -1,0 +1,71 @@
+[project]
+name = "onusfit-ai"
+version = "0.1.0"
+description = "OnusFit Python AI backend (FastAPI). Internal service called by the Node.js backend."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "google-genai>=1.0",   # official Google Gemini SDK
+    "pyjwt>=2.8",          # verifies the service token sent by Node
+    "httpx>=0.27",         # imported by shared/llm/errors.py to recognise HTTP timeouts (not pulled in by google-genai)
+    "pydantic>=2.0,<3.0",  # request/response contracts import Pydantic directly
+    "starlette>=1.0,<2.0", # ASGI middleware imports Starlette directly
+    "langchain-core>=1.8.4,<2.0.0", # RunnableConfig is imported by graph executors
+    "langgraph>=1.2.24,<2.0.0",  # LangGraph agent workflow engine (Phase 10)
+    "mcp>=2.3.0,<3.0.0",   # MCPServer uses the SDK's v2 API (Phase 12)
+    "langsmith>=0.16.1,<0.17",  # tracing; RedactingLangSmithClient relies on create_run/update_run (Phase 04)
+    # Durable workflow threads (Phase 05). The checkpoint schema is created by backend migration 0035, which
+    # mirrors this library's MIGRATIONS 0-9: upgrading past a schema change needs a new migration first
+    # (tests/test_checkpoint_postgres_integration.py compares the two).
+    "langgraph-checkpoint-postgres>=3.2.1,<4",
+    "psycopg[binary]>=3.3.9,<4",  # bundles libpq, so the slim Docker image needs no system packages
+    "psycopg-pool>=3.3.3,<4",     # imported directly by shared/checkpointing (one pool per process)
+    "cryptography>=44",           # AES-256-GCM for checkpoint blobs (shared/checkpointing/serde.py)
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/onusfit_ai"]
+
+[tool.pytest.ini_options]
+# Lets `pytest` import the package from src/ without installing it first.
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency-injection idiom is `param = Depends(...)`.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header"]
+
+[tool.ruff.lint.per-file-ignores]
+# The prompt is ported verbatim from Node (long lines are intentional); tests favour readability.
+"src/onusfit_ai/**/prompts/*" = ["E501"]
+"src/onusfit_ai/features/mcp/**" = ["E501"]
+"src/onusfit_ai/shared/tools/mcp.py" = ["E501"]
+"tests/*" = ["E501", "E401", "E402"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+packages = ["onusfit_ai"]

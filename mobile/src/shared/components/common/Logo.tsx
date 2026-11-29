@@ -12,7 +12,7 @@ export type LogoProps = {
 };
 
 export function Logo({
-  size = 40,
+  size = 56,
   withWordmark = false,
   tone = 'default',
   withTagline = false,
@@ -26,7 +26,7 @@ export function Logo({
     <View style={styles.container}>
       <View
         accessibilityRole="image"
-        accessibilityLabel="OnusFit"
+        accessibilityLabel="FitOnus"
         style={[
           styles.tile,
           {
@@ -43,7 +43,7 @@ export function Logo({
       {withWordmark && (
         <View>
           <Text style={[styles.wordmark, { color: textColor, fontSize: Math.max(18, size * 0.5) }]}>
-            OnusFit
+            Fit<Text style={{ color: colors.highlight }}>Onus</Text>
           </Text>
           {withTagline ? (
             <Text style={[styles.tagline, { color: mutedColor }]}>Own Your Fitness.</Text>

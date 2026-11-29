@@ -288,7 +288,7 @@ export function OnboardingScreen() {
                 accessibilityLabel={returnToReview ? 'Return to plan' : 'Previous step'}
                 disabled={saving}
                 onPress={handleBack}
-                style={[styles.backButton, { backgroundColor: colors.surface }]}
+                style={[styles.backButton, { backgroundColor: colors.surface, borderColor: colors.line }]}
               >
                 <ChevronLeft size={22} color={colors.ink} />
               </TouchableOpacity>
@@ -446,9 +446,10 @@ const styles = StyleSheet.create({
   headerSide: { width: 52 },
   headerRight: { alignItems: 'flex-end' },
   backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

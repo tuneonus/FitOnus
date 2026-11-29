@@ -103,7 +103,7 @@ describe('Mobile App Configuration & Remote Settings Verification', () => {
         },
         forceUpdate: {
           enabled: true,
-          updateMessage: 'OnusFit 2.0 is required.',
+          updateMessage: 'FitOnus 2.0 is required.',
           storeUrl: 'https://play.google.com/store/apps/details?id=com.tuneonus.onusfit',
         },
       };

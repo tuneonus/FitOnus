@@ -1,4 +1,13 @@
 import { z } from 'zod';
+import {
+  parsePrivateMediaConfig,
+  type PrivateMediaConfig,
+} from '../shared/private-media/private-media-config.js';
+import { parseRedisConfig, type RedisConfig } from '../shared/redis/redis-config.js';
+import {
+  parseSemanticCacheConfig,
+  type SemanticCacheConfig,
+} from '../shared/ai/semantic-cache/semantic-cache-config.js';
 
 /** Thrown when configuration is invalid. `issues` name keys and rules, never values. */
 export class ConfigError extends Error {
@@ -66,6 +75,15 @@ const appSchema = databaseSchema.extend({
   IDEMPOTENCY_LEASE_SECONDS: integer(60, 5, 3_600),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+  GEMINI_FALLBACK_MODEL: z.string().default('gemini-3.1-flash-lite'),
+  // Internal Python AI backend (ai-backend/): the only implementation of AI Coach chat generation.
+  // Optional when merely loading config (db scripts); the server and container require both (see
+  // `assertAiBackendConfigured`).
+  AI_BACKEND_URL: z.string().optional(),
+  AI_BACKEND_SERVICE_SECRET: z.string().optional(),
+  // HTTP timeout for one call to Python (mobile gives up at 30 s; Python's Gemini deadline is derived from this).
+  AI_BACKEND_TIMEOUT_MS: integer(25_000, 1_000, 28_000),
+  AI_COACH_STREAMING_ENABLED: booleanString('false'),
   // Transactional e-mail (password reset). Unset/empty/"none" keeps the feature off (the endpoints answer 503).
   EMAIL_PROVIDER: z.preprocess(
     (value) => (typeof value === 'string' ? value.trim().toLowerCase() || undefined : value),
@@ -88,6 +106,21 @@ const appSchema = databaseSchema.extend({
   NOTIFICATIONS_MAX_ATTEMPTS: integer(4, 1, 10),
   // Enables POST /api/v1/internal/notifications/dispatch for an external scheduler. Unset = endpoint disabled.
   NOTIFICATIONS_DISPATCH_SECRET: z.string().optional(),
+  // Subscription lifecycle pass (M07-A): expiry sweep, "ends soon" reminders and AI allowance usage warnings.
+  SUBSCRIPTION_LIFECYCLE_ENABLED: booleanString('true'),
+  SUBSCRIPTION_LIFECYCLE_INTERVAL_MS: integer(60_000, 10_000, 3_600_000),
+  // Cloudflare R2 public media bucket (notification images). All five must be set together, or none: unset keeps
+  // image uploads off and notifications work exactly as before (text only).
+  R2_ACCOUNT_ID: z.string().optional(),
+  R2_ACCESS_KEY_ID: z.string().optional(),
+  R2_SECRET_ACCESS_KEY: z.string().optional(),
+  R2_BUCKET: z.string().optional(),
+  R2_PUBLIC_BASE_URL: z.string().optional(),
+  R2_REQUEST_TIMEOUT_MS: integer(10_000, 1_000, 60_000),
+  // HEIC photos (iPhones) are decoded with libheif compiled to WebAssembly, because Sharp's prebuilt binaries cannot
+  // decode HEVC. libheif-js is LGPL-3.0 and decoding HEVC can carry patent-licensing obligations for a commercial
+  // service, so it can be switched off: HEIC uploads are then refused and JPEG, PNG and WebP still work.
+  IMAGE_HEIC_ENABLED: booleanString('true'),
 });
 
 export type DatabaseConfig = {
@@ -116,6 +149,27 @@ export type NotificationsConfig = {
   dispatchSecret: string | undefined;
 };
 
+export type MediaConfig = {
+  /** Whether HEIC uploads are decoded. JPEG, PNG and WebP are always accepted. */
+  heicEnabled: boolean;
+  /** Null when R2 is not configured: notification images cannot be uploaded, text notifications are unaffected. */
+  r2: {
+    accountId: string;
+    accessKeyId: string;
+    /** Never logged, never returned from any endpoint, never exposed to the admin front end. */
+    secretAccessKey: string;
+    bucket: string;
+    /** Trusted public origin (no trailing slash) that serves the bucket, e.g. https://media.example.org. */
+    publicBaseUrl: string;
+    timeoutMs: number;
+  } | null;
+  /**
+   * Null when the private member-photo bucket is not configured: avatar and progress-photo routes answer 503 and
+   * nothing else is affected. Parsed from the `R2_PRIVATE_*` variables (see shared/private-media/private-media-config.ts).
+   */
+  privateMedia: PrivateMediaConfig | null;
+};
+
 export type AppConfig = {
   env: 'development' | 'test' | 'production';
   isProduction: boolean;
@@ -138,12 +192,33 @@ export type AppConfig = {
     publicRegistration: boolean;
   };
   security: { hmacSecret: string };
-  gemini: { apiKey?: string; model: string };
+  gemini: { apiKey?: string; model: string; fallbackModel: string };
+  /** Internal Python AI backend (serves AI Coach chat). url/serviceSecret are required to start the server. */
+  aiBackend: {
+    url?: string;
+    serviceSecret?: string;
+    timeoutMs: number;
+    streamingEnabled?: boolean;
+  };
   /** Outbound e-mail. `none` means no delivery channel is configured, so password reset stays disabled. */
   email: EmailConfig;
   notifications: NotificationsConfig;
+  /** Runs the subscription lifecycle pass in this process every `intervalMs` when enabled. */
+  subscriptions: { lifecycle: { enabled: boolean; intervalMs: number } };
+  media: MediaConfig;
   rateLimit: { windowMs: number; max: number; authMax: number };
   idempotency: { ttlSeconds: number; leaseSeconds: number };
+  /**
+   * Shared state for running several API instances (rate-limit counters, locks, stream idempotency, token replay).
+   * Null when REDIS_URL is unset: everything stays in process memory, exact for a single instance.
+   * PostgreSQL remains the system of record; nothing in Redis is needed to rebuild application data.
+   */
+  redis: RedisConfig | null;
+  /**
+   * Semantic response cache for eligible AI Coach answers (AI_SEMANTIC_CACHE_*). Disabled by default; requires
+   * Redis (answers) and the pgvector index from migration 0034. See docs/semantic-cache.md.
+   */
+  aiSemanticCache: SemanticCacheConfig;
 };
 
 type Env = Record<string, string | undefined>;
@@ -198,6 +273,44 @@ function emailIssues(parsed: z.output<typeof appSchema>): string[] {
     issues.push('EMAIL_FROM: must look like "noreply@example.org" or "Name <noreply@example.org>"');
   }
   return issues;
+}
+
+const MIN_AI_BACKEND_SECRET_LENGTH = 32;
+
+/** Format checks for values that are present. Issues name keys and rules only; the secret is never echoed. */
+function aiBackendIssues(parsed: z.output<typeof appSchema>): string[] {
+  const issues: string[] = [];
+  const url = parsed.AI_BACKEND_URL?.trim();
+  if (url && !/^https?:\/\/[^\s/]+/i.test(url))
+    issues.push('AI_BACKEND_URL: must start with http:// or https://');
+  const secret = parsed.AI_BACKEND_SERVICE_SECRET?.trim();
+  if (secret && secret.length < MIN_AI_BACKEND_SECRET_LENGTH) {
+    issues.push(`AI_BACKEND_SERVICE_SECRET: must be at least ${MIN_AI_BACKEND_SECRET_LENGTH} characters`);
+  }
+  return issues;
+}
+
+/**
+ * The AI Coach is served only by the Python AI backend, so the server cannot start without it.
+ * Returns the config with `url` and `serviceSecret` narrowed to strings, or throws a `ConfigError`
+ * naming the missing keys (never values).
+ */
+export function assertAiBackendConfigured(config: AppConfig): AppConfig & {
+  aiBackend: { url: string; serviceSecret: string; timeoutMs: number; streamingEnabled: boolean };
+} {
+  const { url, serviceSecret, timeoutMs } = config.aiBackend;
+  const streamingEnabled = Boolean(config.aiBackend.streamingEnabled);
+  const issues: string[] = [];
+  if (!url)
+    issues.push(
+      'AI_BACKEND_URL: required (AI Coach chat is served by the Python AI backend, see ai-backend/README.md)',
+    );
+  if (!serviceSecret)
+    issues.push(
+      'AI_BACKEND_SERVICE_SECRET: required (>= 32 characters; must equal AI_SERVICE_JWT_SECRET in ai-backend)',
+    );
+  if (issues.length > 0 || !url || !serviceSecret) throw new ConfigError(issues);
+  return { ...config, aiBackend: { url, serviceSecret, timeoutMs, streamingEnabled } };
 }
 
 function toEmailConfig(parsed: z.output<typeof appSchema>): EmailConfig {
@@ -297,6 +410,85 @@ function toNotificationsConfig(
   };
 }
 
+const R2_KEYS = [
+  'R2_ACCOUNT_ID',
+  'R2_ACCESS_KEY_ID',
+  'R2_SECRET_ACCESS_KEY',
+  'R2_BUCKET',
+  'R2_PUBLIC_BASE_URL',
+] as const;
+
+/**
+ * The origin to build public image URLs from, or null when `raw` is not acceptable. https only (FCM refuses
+ * plain-http images); a bare origin, so a URL is always `<origin>/<object key>`; and not the private S3 API host,
+ * which needs signed requests and cannot be opened by a phone.
+ */
+function publicMediaOrigin(raw: string): string | null {
+  try {
+    const url = new URL(raw);
+    const bareOrigin =
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      url.pathname === '/' &&
+      !url.search &&
+      !url.hash &&
+      !url.hostname.endsWith('.r2.cloudflarestorage.com');
+    return bareOrigin ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads the R2 settings. Either none of the four public-bucket variables are set (feature off; the account id is
+ * shared with the private bucket and does not count) or all five are, and valid. Issues name
+ * the variable and the rule only: the access key, the secret and the URL are never echoed.
+ */
+function parseR2Config(parsed: z.output<typeof appSchema>, issues: string[]): MediaConfig['r2'] {
+  const value = (key: (typeof R2_KEYS)[number]): string => parsed[key]?.trim() ?? '';
+  // R2_ACCOUNT_ID is shared with the private member-photo bucket (R2_PRIVATE_*), so on its own it does not mean the
+  // public bucket is being set up: a deployment may configure only private media. Any of the other four does.
+  if (R2_KEYS.every((key) => key === 'R2_ACCOUNT_ID' || !value(key))) return null;
+
+  const missing = R2_KEYS.filter((key) => !value(key));
+  if (missing.length > 0) {
+    for (const key of missing) {
+      issues.push(`${key}: required when any R2_* variable is set (set all five together, or none)`);
+    }
+    return null;
+  }
+
+  const before = issues.length;
+  if (!/^[0-9a-f]{32}$/i.test(value('R2_ACCOUNT_ID'))) {
+    issues.push('R2_ACCOUNT_ID: must be the 32-character Cloudflare account id');
+  }
+  for (const key of ['R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'] as const) {
+    if (/\s/.test(value(key))) issues.push(`${key}: must not contain whitespace`);
+  }
+  if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(value('R2_BUCKET'))) {
+    issues.push('R2_BUCKET: must be a bucket name (3-63 lowercase letters, digits or hyphens)');
+  }
+
+  const origin = publicMediaOrigin(value('R2_PUBLIC_BASE_URL'));
+  if (!origin) {
+    issues.push(
+      'R2_PUBLIC_BASE_URL: must be the public https origin of the bucket, e.g. https://media.example.org ' +
+        '(no path, query or credentials, and not the r2.cloudflarestorage.com API host)',
+    );
+  }
+  if (issues.length > before || !origin) return null;
+
+  return {
+    accountId: value('R2_ACCOUNT_ID'),
+    accessKeyId: value('R2_ACCESS_KEY_ID'),
+    secretAccessKey: value('R2_SECRET_ACCESS_KEY'),
+    bucket: value('R2_BUCKET'),
+    publicBaseUrl: origin,
+    timeoutMs: parsed.R2_REQUEST_TIMEOUT_MS,
+  };
+}
+
 const toDatabaseConfig = (parsed: z.output<typeof databaseSchema>): DatabaseConfig => ({
   url: parsed.DATABASE_URL,
   poolMax: parsed.DATABASE_POOL_MAX,
@@ -318,8 +510,25 @@ export function loadConfig(env: Env = process.env): AppConfig {
   if (!result.success) throw new ConfigError(formatIssues(result.error));
   const parsed = result.data;
 
-  const issues = [...corsIssues(parsed.CORS_ORIGINS), ...emailIssues(parsed)];
+  const issues = [...corsIssues(parsed.CORS_ORIGINS), ...emailIssues(parsed), ...aiBackendIssues(parsed)];
   const serviceAccount = parseServiceAccount(parsed, issues);
+  const r2 = parseR2Config(parsed, issues);
+  // The private member-photo bucket reads its own R2_PRIVATE_* variables and is checked against the public bucket's
+  // settings so the two can never be the same bucket or the same token. Its issues name variables, never values.
+  const privateMedia = parsePrivateMediaConfig(env, {
+    timeoutMs: parsed.R2_REQUEST_TIMEOUT_MS,
+    publicBucket: r2 ? { bucket: r2.bucket, accessKeyId: r2.accessKeyId } : null,
+  });
+  issues.push(...privateMedia.issues);
+  // REDIS_* is read by its own parser; issues name variables and rules, never the URL (it carries the password).
+  const redis = parseRedisConfig(env, {
+    isProduction: parsed.NODE_ENV === 'production',
+    nodeEnv: parsed.NODE_ENV,
+  });
+  issues.push(...redis.issues);
+  // AI_SEMANTIC_CACHE_* has its own parser too; enabling it without Redis is reported here, never silently ignored.
+  const semanticCache = parseSemanticCacheConfig(env, { redisConfigured: redis.config !== null });
+  issues.push(...semanticCache.issues);
   const dispatchSecret = parsed.NOTIFICATIONS_DISPATCH_SECRET?.trim();
   if (dispatchSecret && dispatchSecret.length < 32) {
     issues.push('NOTIFICATIONS_DISPATCH_SECRET: must be at least 32 characters');
@@ -352,9 +561,25 @@ export function loadConfig(env: Env = process.env): AppConfig {
     gemini: {
       apiKey: parsed.GEMINI_API_KEY,
       model: parsed.GEMINI_MODEL,
+      fallbackModel: parsed.GEMINI_FALLBACK_MODEL,
+    },
+    aiBackend: {
+      ...(parsed.AI_BACKEND_URL?.trim() ? { url: parsed.AI_BACKEND_URL.trim() } : {}),
+      ...(parsed.AI_BACKEND_SERVICE_SECRET?.trim()
+        ? { serviceSecret: parsed.AI_BACKEND_SERVICE_SECRET.trim() }
+        : {}),
+      timeoutMs: parsed.AI_BACKEND_TIMEOUT_MS,
+      streamingEnabled: parsed.AI_COACH_STREAMING_ENABLED,
     },
     email: toEmailConfig(parsed),
     notifications: toNotificationsConfig(parsed, serviceAccount),
+    subscriptions: {
+      lifecycle: {
+        enabled: parsed.SUBSCRIPTION_LIFECYCLE_ENABLED,
+        intervalMs: parsed.SUBSCRIPTION_LIFECYCLE_INTERVAL_MS,
+      },
+    },
+    media: { r2, heicEnabled: parsed.IMAGE_HEIC_ENABLED, privateMedia: privateMedia.config },
     rateLimit: {
       windowMs: parsed.RATE_LIMIT_WINDOW_MS,
       max: parsed.RATE_LIMIT_MAX,
@@ -364,5 +589,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       ttlSeconds: parsed.IDEMPOTENCY_TTL_HOURS * 3_600,
       leaseSeconds: parsed.IDEMPOTENCY_LEASE_SECONDS,
     },
+    redis: redis.config,
+    aiSemanticCache: semanticCache.config,
   };
 }

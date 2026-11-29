@@ -40,7 +40,7 @@ export function Badge({
       textColor = colors.bad;
       break;
     case 'accent':
-      bgColor = 'rgba(200, 245, 60, 0.25)';
+      bgColor = 'rgba(255, 178, 30, 0.18)';
       textColor = colors.accentStrong;
       break;
     case 'sleep':

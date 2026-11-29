@@ -2,12 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  ADMIN_CATEGORIES as BACKEND_CATEGORIES,
   AUDIENCE_TYPES,
   CAMPAIGN_STATUSES,
   DELIVERY_STATUSES,
   isBulkAudience as backendIsBulk,
   NOTIFICATION_DESTINATIONS as BACKEND_DESTINATIONS,
-  SERVER_CATEGORIES as BACKEND_CATEGORIES,
 } from '../../backend/src/modules/notifications/domain/notification-policy';
 import {
   createCampaignRequest,

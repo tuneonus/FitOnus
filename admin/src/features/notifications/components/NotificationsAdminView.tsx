@@ -10,9 +10,12 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { TablePagination } from '@/components/ui/TablePagination';
 import { useNotifications } from '../hooks/useNotifications';
 import { CATEGORY_LABELS, STATUS_LABELS, STATUS_VARIANTS, audienceSummary } from '../logic';
+import { NOTIFICATION_TEMPLATES, type NotificationTemplate } from '../templates';
 import type { CampaignStatus, NotificationCampaign } from '../types';
 import { NotificationComposerModal } from './NotificationComposerModal';
 import { NotificationDetailModal } from './NotificationDetailModal';
+import { NotificationThumbnail } from './NotificationThumbnail';
+import { NotificationTemplatePicker } from './NotificationTemplatePicker';
 
 const STATUS_FILTERS: { value: CampaignStatus | ''; label: string }[] = [
   { value: '', label: 'All statuses' },
@@ -31,16 +34,25 @@ export function NotificationsAdminView() {
   const list = useNotifications();
   const [composerOpen, setComposerOpen] = useState(false);
   const [draft, setDraft] = useState<NotificationCampaign | null>(null);
+  const [template, setTemplate] = useState<NotificationTemplate | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
 
   const openNew = () => {
     setDraft(null);
+    setTemplate(null);
+    setComposerOpen(true);
+  };
+
+  const openTemplate = (selected: NotificationTemplate) => {
+    setDraft(null);
+    setTemplate(selected);
     setComposerOpen(true);
   };
 
   const openDraft = (campaign: NotificationCampaign) => {
     setDetailId(null);
     setDraft(campaign);
+    setTemplate(null);
     setComposerOpen(true);
   };
 
@@ -58,6 +70,8 @@ export function NotificationsAdminView() {
       }
     >
       <div className="space-y-4">
+        <NotificationTemplatePicker templates={NOTIFICATION_TEMPLATES} onSelect={openTemplate} />
+
         <div className="toolbar sm:flex-row sm:items-center sm:justify-between">
           <div>
             <label htmlFor="notification-status-filter" className="sr-only">Filter by status</label>
@@ -115,9 +129,14 @@ export function NotificationsAdminView() {
                   {list.items.map((item) => (
                     <tr key={item.id}>
                       <td className="pl-5">
-                        <p className="max-w-xs truncate font-medium text-white">{item.title}</p>
-                        <p className="max-w-xs truncate text-xs text-ink-400">{item.body}</p>
-                        <p className="text-[11px] text-ink-500">{CATEGORY_LABELS[item.category]}</p>
+                        <div className="flex items-center gap-3">
+                          {item.imageUrl && <NotificationThumbnail imageUrl={item.imageUrl} />}
+                          <div className="min-w-0">
+                            <p className="max-w-xs truncate font-medium text-white">{item.title}</p>
+                            <p className="max-w-xs truncate text-xs text-ink-400">{item.body}</p>
+                            <p className="text-[11px] text-ink-500">{CATEGORY_LABELS[item.category]}</p>
+                          </div>
+                        </div>
                       </td>
                       <td className="text-xs text-ink-200">{audienceSummary(item.audience)}</td>
                       <td>
@@ -159,6 +178,7 @@ export function NotificationsAdminView() {
         isOpen={composerOpen}
         onClose={() => setComposerOpen(false)}
         draft={draft}
+        template={template}
         onChanged={list.refresh}
       />
       <NotificationDetailModal

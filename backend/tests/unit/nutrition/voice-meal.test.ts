@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ParseVoiceMealUseCase } from '../../../src/modules/nutrition/application/use-cases/parse-voice-meal.js';
-import type { GeminiVoiceMealService } from '../../../src/modules/nutrition/infrastructure/gemini-voice-meal-service.js';
+import type { VoiceMealParser } from '../../../src/modules/nutrition/application/ports.js';
 import type { VoiceMealParseResult } from '../../../src/modules/nutrition/domain/voice-meal.types.js';
 import { allowAllAiUsageGate } from '../../helpers/ai-usage-gate.js';
 
 describe('ParseVoiceMealUseCase', () => {
-  let mockService: GeminiVoiceMealService;
+  let mockService: VoiceMealParser;
   let useCase: ParseVoiceMealUseCase;
 
   const sampleEnglishResult: VoiceMealParseResult = {
@@ -103,7 +103,7 @@ describe('ParseVoiceMealUseCase', () => {
   beforeEach(() => {
     mockService = {
       parseVoiceMeal: vi.fn().mockResolvedValue(sampleEnglishResult),
-    } as unknown as GeminiVoiceMealService;
+    } as unknown as VoiceMealParser;
     useCase = new ParseVoiceMealUseCase(mockService, allowAllAiUsageGate());
   });
 
@@ -208,5 +208,34 @@ describe('ParseVoiceMealUseCase', () => {
     expect(result.items).toHaveLength(0);
     expect(result.confidence).toBe('low');
     expect(result.unclearReason).toContain('Could not identify any food items');
+  });
+
+  it('rejects disguised or empty audio payloads before charging quota', async () => {
+    const pdfAudio = Buffer.from('%PDF-1.7 fake').toString('base64');
+    await expect(
+      useCase.execute({
+        userId: 'user-123',
+        audioBase64: pdfAudio,
+        mimeType: 'audio/m4a',
+      }),
+    ).rejects.toThrow('unsupported or unsafe content');
+
+    await expect(
+      useCase.execute({
+        userId: 'user-123',
+        audioBase64: '!!!!',
+        mimeType: 'audio/wav',
+      }),
+    ).rejects.toThrow('empty or unreadable');
+
+    await expect(
+      useCase.execute({
+        userId: 'user-123',
+        audioBase64: 'YWJjZA==',
+        mimeType: 'image/mp4',
+      }),
+    ).rejects.toThrow('Unsupported audio format');
+
+    expect(mockService.parseVoiceMeal).not.toHaveBeenCalled();
   });
 });

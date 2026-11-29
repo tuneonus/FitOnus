@@ -1,4 +1,8 @@
-export type TabKey = 'home' | 'activity' | 'coach' | 'progress' | 'profile';
+/**
+ * Tab stacks. The bottom bar shows Home, Activity, Train, AI Coach and Profile; `progress` keeps its own tab stack
+ * (notification and deep-link destinations) and is reached from Profile without a bar slot.
+ */
+export type TabKey = 'home' | 'activity' | 'train' | 'coach' | 'progress' | 'profile';
 
 export type RouteName =
   // auth
@@ -73,7 +77,19 @@ export type RouteName =
   | 'language'
   | 'privacy'
   | 'account'
-  | 'changePassword';
+  | 'changePassword'
+  // monetization
+  | 'plans'
+  | 'aiUsage'
+  | 'aiLimitReached'
+  | 'subscription'
+  | 'billingHistory'
+  | 'accessRequests'
+  | 'subscriptionExpired'
+  // progress photos (private)
+  | 'progressPhotos'
+  | 'progressPhoto'
+  | 'photoComparison';
 
 export type RouteParams = Record<string, string>;
 
@@ -86,6 +102,7 @@ export type Route = {
 export const tabRoots: Record<TabKey, RouteName> = {
   home: 'home',
   activity: 'activity',
+  train: 'workouts',
   coach: 'coach',
   progress: 'progress',
   profile: 'profile'

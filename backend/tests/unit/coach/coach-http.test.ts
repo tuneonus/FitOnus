@@ -10,6 +10,7 @@ import { createLogger } from '../../../src/shared/logging/logger.js';
 import type { CoachResponse } from '../../../src/modules/coach/domain/coach.types.js';
 import { createCoachController } from '../../../src/modules/coach/interface/coach.controller.js';
 import { createCoachRoutes } from '../../../src/modules/coach/interface/coach.routes.js';
+import { transcribeAudioSchema } from '../../../src/modules/coach/interface/coach.schemas.js';
 import type { ChatWithCoachUseCase } from '../../../src/modules/coach/application/use-cases/chat-with-coach.js';
 
 describe('Coach REST API HTTP Integration', () => {
@@ -22,18 +23,15 @@ describe('Coach REST API HTTP Integration', () => {
     medicalNote: false,
   };
 
-  function createTestApp(options: {
-    authenticated?: boolean;
-    actingUserId?: string;
-    rateLimitBlocked?: boolean;
-    useCaseError?: AppError;
-  } = {}) {
-    const {
-      authenticated = true,
-      actingUserId = userId,
-      rateLimitBlocked = false,
-      useCaseError,
-    } = options;
+  function createTestApp(
+    options: {
+      authenticated?: boolean;
+      actingUserId?: string;
+      rateLimitBlocked?: boolean;
+      useCaseError?: AppError;
+    } = {},
+  ) {
+    const { authenticated = true, actingUserId = userId, rateLimitBlocked = false, useCaseError } = options;
 
     const mockUseCase = {
       execute: useCaseError
@@ -51,9 +49,22 @@ describe('Coach REST API HTTP Integration', () => {
       }),
     };
 
+    const mockManageConversations = {
+      setFeedback: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const mockTranscriber = {
+      transcribe: vi.fn().mockResolvedValue({
+        transcript: 'Today I ran 5 kilometers',
+        detectedLanguage: 'en',
+      }),
+    };
+
     const controller = createCoachController({
       chatWithCoach: mockUseCase,
       getCoachInsights: mockGetInsightsUseCase as any,
+      manageConversations: mockManageConversations as any,
+      speechTranscriber: mockTranscriber as any,
     });
 
     const rateLimiter: express.RequestHandler = (_req, _res, next) => {
@@ -81,14 +92,12 @@ describe('Coach REST API HTTP Integration', () => {
     app.use(notFoundHandler);
     app.use(errorHandler);
 
-    return { app, mockUseCase, mockGetInsightsUseCase };
+    return { app, mockUseCase, mockGetInsightsUseCase, mockTranscriber };
   }
 
   it('rejects unauthenticated requests with 401', async () => {
     const { app } = createTestApp({ authenticated: false });
-    const res = await request(app)
-      .post('/api/v1/coach/chat')
-      .send({ message: 'Hello coach' });
+    const res = await request(app).post('/api/v1/coach/chat').send({ message: 'Hello coach' });
 
     expect(res.status).toBe(401);
     expect(res.body.success).toBe(false);
@@ -97,9 +106,7 @@ describe('Coach REST API HTTP Integration', () => {
 
   it('rejects empty message with 400 validation error', async () => {
     const { app } = createTestApp({ authenticated: true });
-    const res = await request(app)
-      .post('/api/v1/coach/chat')
-      .send({ message: '' });
+    const res = await request(app).post('/api/v1/coach/chat').send({ message: '' });
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -119,12 +126,10 @@ describe('Coach REST API HTTP Integration', () => {
 
   it('returns 200 and structured coach response when authenticated and valid', async () => {
     const { app, mockUseCase } = createTestApp({ authenticated: true });
-    const res = await request(app)
-      .post('/api/v1/coach/chat')
-      .send({
-        message: 'Can I have some biryani tonight?',
-        timezone: 'Asia/Kolkata',
-      });
+    const res = await request(app).post('/api/v1/coach/chat').send({
+      message: 'Can I have some biryani tonight?',
+      timezone: 'Asia/Kolkata',
+    });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -148,9 +153,7 @@ describe('Coach REST API HTTP Integration', () => {
       ),
     });
 
-    const res = await request(app)
-      .post('/api/v1/coach/chat')
-      .send({ message: 'Hello' });
+    const res = await request(app).post('/api/v1/coach/chat').send({ message: 'Hello' });
 
     expect(res.status).toBe(503);
     expect(res.body.success).toBe(false);
@@ -164,9 +167,7 @@ describe('Coach REST API HTTP Integration', () => {
       rateLimitBlocked: true,
     });
 
-    const res = await request(app)
-      .post('/api/v1/coach/chat')
-      .send({ message: 'Hello again' });
+    const res = await request(app).post('/api/v1/coach/chat').send({ message: 'Hello again' });
 
     expect(res.status).toBe(429);
     expect(res.body.success).toBe(false);
@@ -199,5 +200,124 @@ describe('Coach REST API HTTP Integration', () => {
       });
     });
   });
-});
 
+  describe('PATCH /api/v1/coach/messages/:id/feedback', () => {
+    it('returns 401 when unauthenticated', async () => {
+      const { app } = createTestApp({ authenticated: false });
+      const res = await request(app)
+        .patch('/api/v1/coach/messages/msg-123/feedback')
+        .send({ feedback: 'like' });
+      expect(res.status).toBe(401);
+    });
+
+    it('updates message feedback successfully', async () => {
+      const { app } = createTestApp({ authenticated: true });
+      const res = await request(app)
+        .patch('/api/v1/coach/messages/msg-123/feedback')
+        .send({ feedback: 'like' });
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.success).toBe(true);
+    });
+
+    it('rejects invalid feedback value with 400', async () => {
+      const { app } = createTestApp({ authenticated: true });
+      const res = await request(app)
+        .patch('/api/v1/coach/messages/msg-123/feedback')
+        .send({ feedback: 'invalid_rating' });
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    });
+  });
+
+  describe('POST /api/v1/coach/transcribe', () => {
+    it('returns 401 when unauthenticated', async () => {
+      const { app } = createTestApp({ authenticated: false });
+      const res = await request(app)
+        .post('/api/v1/coach/transcribe')
+        .send({ audio: { mimeType: 'audio/m4a', base64: 'AAAA' } });
+      expect(res.status).toBe(401);
+    });
+
+    it('transcribes audio payload successfully (same response shape the app always received)', async () => {
+      const { app, mockTranscriber } = createTestApp({ authenticated: true });
+      const res = await request(app)
+        .post('/api/v1/coach/transcribe')
+        .send({ audio: { mimeType: 'audio/m4a', base64: 'AAAA' } });
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data).toEqual({ transcript: 'Today I ran 5 kilometers', detectedLanguage: 'en' });
+      // The user comes from the authenticated session, not from anything the client sent.
+      expect(mockTranscriber.transcribe).toHaveBeenCalledWith(userId, {
+        mimeType: 'audio/m4a',
+        base64: 'AAAA',
+      });
+    });
+
+    it.each([
+      'audio/m4a',
+      'audio/x-m4a',
+      'audio/mp4',
+      'audio/wav',
+      'audio/webm',
+      'audio/ogg',
+      'audio/mpeg',
+      'audio/aac',
+      'audio/3gpp',
+    ])('accepts the supported format %s', async (mimeType) => {
+      const { app } = createTestApp({ authenticated: true });
+      const res = await request(app)
+        .post('/api/v1/coach/transcribe')
+        .send({ audio: { mimeType, base64: 'AAAA' } });
+      expect(res.status).toBe(200);
+    });
+
+    it.each(['audio/flac', 'image/png', 'text/plain', 'video/quicktime'])(
+      'rejects the unsupported format %s with 400 before any AI call',
+      async (mimeType) => {
+        const { app, mockTranscriber } = createTestApp({ authenticated: true });
+        const res = await request(app)
+          .post('/api/v1/coach/transcribe')
+          .send({ audio: { mimeType, base64: 'AAAA' } });
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_FAILED');
+        expect(mockTranscriber.transcribe).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses a 15 MB+ request before any AI call (body limit 413; the schema cap is a second line of defense)', async () => {
+      const { app, mockTranscriber } = createTestApp({ authenticated: true });
+      const res = await request(app)
+        .post('/api/v1/coach/transcribe')
+        .send({ audio: { mimeType: 'audio/m4a', base64: 'A'.repeat(15 * 1024 * 1024 + 1) } });
+      expect([400, 413]).toContain(res.status);
+      expect(mockTranscriber.transcribe).not.toHaveBeenCalled();
+    });
+
+    it('the request schema itself caps audio at 15 MB of base64 and requires a supported format', () => {
+      const ok = { audio: { mimeType: 'audio/m4a', base64: 'A'.repeat(15 * 1024 * 1024) } };
+      expect(transcribeAudioSchema.safeParse(ok).success).toBe(true);
+      expect(
+        transcribeAudioSchema.safeParse({ audio: { ...ok.audio, base64: ok.audio.base64 + 'A' } }).success,
+      ).toBe(false);
+      expect(
+        transcribeAudioSchema.safeParse({ audio: { mimeType: 'audio/flac', base64: 'AAAA' } }).success,
+      ).toBe(false);
+    });
+
+    it('rejects an empty clip with 400', async () => {
+      const { app } = createTestApp({ authenticated: true });
+      const res = await request(app)
+        .post('/api/v1/coach/transcribe')
+        .send({ audio: { mimeType: 'audio/m4a', base64: '' } });
+      expect(res.status).toBe(400);
+    });
+
+    it('rejects missing audio payload with 400', async () => {
+      const { app } = createTestApp({ authenticated: true });
+      const res = await request(app).post('/api/v1/coach/transcribe').send({});
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    });
+  });
+});

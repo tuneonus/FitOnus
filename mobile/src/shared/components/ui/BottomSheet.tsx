@@ -24,6 +24,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { X } from 'lucide-react-native';
+import { useGlass } from '@/shared/theme/use-glass';
 import { useTheme } from '@/hooks/use-theme';
 import { SHEET_SPRING, shouldDismissSheet } from '../../../app/navigation/screenMotion';
 
@@ -51,6 +52,7 @@ export function BottomSheet({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { colors } = useTheme();
+  const g = useGlass();
   const reducedMotion = useReducedMotion();
   const isSheetOpen = open ?? visible ?? isOpen ?? false;
   const [measuredHeight, setMeasuredHeight] = useState(height * 0.6);
@@ -152,6 +154,7 @@ export function BottomSheet({
             styles.sheetContainer,
             {
               backgroundColor: colors.surface,
+              borderColor: g.line,
               paddingBottom: Math.max(insets.bottom, 16),
             },
             sheetAnimatedStyle,
@@ -189,7 +192,7 @@ export function BottomSheet({
                   <TouchableOpacity
                     onPress={onClose}
                     activeOpacity={0.7}
-                    style={[styles.closeButton, { backgroundColor: colors.surface2 }]}
+                    style={[styles.closeButton, { backgroundColor: g.field(0.85), borderWidth: 1, borderColor: g.line }]}
                   >
                     <X size={18} color={colors.ink} />
                   </TouchableOpacity>
@@ -238,8 +241,10 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     maxHeight: '88%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
     overflow: 'hidden',
   },
   handleContainer: {

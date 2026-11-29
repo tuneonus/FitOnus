@@ -1,8 +1,5 @@
 import type { SqlExecutor } from '../../../database/transaction.js';
-import {
-  formatLocalDate,
-  validateTimezone,
-} from '../../analytics/index.js';
+import { formatLocalDate, validateTimezone } from '../../analytics/index.js';
 import type { DashboardRepository } from '../application/ports.js';
 import type {
   ActivityProgress,
@@ -13,6 +10,7 @@ import type {
   RecentActivity,
   TodayWorkout,
 } from '../domain/dashboard-summary.js';
+import { ageFromDateOfBirth, resolveDailyTargets } from '../../profile/index.js';
 
 interface UserProfileRow {
   id: string;
@@ -73,18 +71,6 @@ interface RecentActivityRow {
   type: 'workout' | 'meal' | 'weight';
 }
 
-function calculateAge(dobStr: string | null): number | null {
-  if (!dobStr) return null;
-  const dob = new Date(dobStr);
-  const now = new Date();
-  let age = now.getFullYear() - dob.getFullYear();
-  const m = now.getMonth() - dob.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) {
-    age--;
-  }
-  return age > 0 ? age : null;
-}
-
 function getLocalHour(date: Date, timezone: string): number {
   const tz = validateTimezone(timezone);
   const hourStr = new Intl.DateTimeFormat('en-US', {
@@ -118,7 +104,7 @@ export class PgDashboardRepository implements DashboardRepository {
        FROM users u
        LEFT JOIN user_profiles p ON p.user_id = u.id
        WHERE u.id = $1`,
-      [userId]
+      [userId],
     );
 
     const userRow = userRows[0];
@@ -134,7 +120,7 @@ export class PgDashboardRepository implements DashboardRepository {
          COALESCE(SUM(total_fat_g), 0)::numeric AS total_fat
        FROM meals
        WHERE user_id = $1 AND date = $2::date AND deleted_at IS NULL`,
-      [userId, todayStr]
+      [userId, todayStr],
     );
     const nutRow = nutritionRows[0];
     const caloriesConsumed = Math.round(Number(nutRow?.total_calories || 0));
@@ -147,7 +133,7 @@ export class PgDashboardRepository implements DashboardRepository {
       `SELECT COALESCE(SUM(amount_ml), 0)::integer AS total_water_ml
        FROM water_intake
        WHERE user_id = $1 AND date = $2::date`,
-      [userId, todayStr]
+      [userId, todayStr],
     );
     const waterIntakeMl = waterRows[0]?.total_water_ml || 0;
     const waterIntakeLiters = Math.round((waterIntakeMl / 1000) * 10) / 10;
@@ -160,12 +146,12 @@ export class PgDashboardRepository implements DashboardRepository {
          AND is_completed = true
          AND (completed_at AT TIME ZONE $2)::date = $3::date
        ORDER BY completed_at DESC`,
-      [userId, tz, todayStr]
+      [userId, tz, todayStr],
     );
 
     const caloriesBurned = todayWorkoutRows.reduce((sum, r) => sum + (r.calories_burned || 0), 0);
     const activeMinutes = Math.round(
-      todayWorkoutRows.reduce((sum, r) => sum + (r.duration_seconds || 0), 0) / 60
+      todayWorkoutRows.reduce((sum, r) => sum + (r.duration_seconds || 0), 0) / 60,
     );
     const completedWorkoutsToday = todayWorkoutRows.length;
 
@@ -177,7 +163,7 @@ export class PgDashboardRepository implements DashboardRepository {
          AND is_completed = true
          AND (completed_at AT TIME ZONE $2)::date >= $3::date
          AND (completed_at AT TIME ZONE $2)::date <= $4::date`,
-      [userId, tz, mondayStr, todayStr]
+      [userId, tz, mondayStr, todayStr],
     );
     const workoutsCompletedThisWeek = weekRows[0]?.completed_this_week || 0;
 
@@ -191,7 +177,7 @@ export class PgDashboardRepository implements DashboardRepository {
        GROUP BY w.id, w.name, w.estimated_duration_minutes, w.user_id, w.created_at
        ORDER BY (w.user_id = $1) DESC, w.created_at ASC
        LIMIT 1`,
-      [userId]
+      [userId],
     );
 
     let todayWorkout: TodayWorkout | null = null;
@@ -214,7 +200,7 @@ export class PgDashboardRepository implements DashboardRepository {
        WHERE user_id = $1 AND deleted_at IS NULL
        ORDER BY logged_at DESC
        LIMIT 1`,
-      [userId]
+      [userId],
     );
     const latestWeight = weightRows[0] ? Number(weightRows[0].weight_kg) : null;
 
@@ -250,7 +236,7 @@ export class PgDashboardRepository implements DashboardRepository {
         LIMIT 2)
        ORDER BY timestamp DESC
        LIMIT 5`,
-      [userId]
+      [userId],
     );
 
     const recentActivity: RecentActivity[] = activityRows.map((r) => {
@@ -281,50 +267,26 @@ export class PgDashboardRepository implements DashboardRepository {
       };
     });
 
-    // 9. Derive Goals & Targets
-    let caloriesGoal = 2200;
-    let proteinGoal = 150;
-    let carbsGoal = 250;
-    let fatGoal = 70;
-
-    if (userRow?.daily_calorie_target && userRow.daily_calorie_target > 500) {
-      caloriesGoal = userRow.daily_calorie_target;
-      proteinGoal = userRow.daily_protein_grams || Math.round((caloriesGoal * 0.25) / 4);
-      carbsGoal = Math.round((caloriesGoal * 0.5) / 4);
-      fatGoal = Math.round((caloriesGoal * 0.25) / 9);
-    } else if (
-      userRow?.current_weight_kg &&
-      userRow?.height_cm &&
-      userRow?.date_of_birth
-    ) {
-      const age = calculateAge(userRow.date_of_birth);
-      if (age) {
-        const weightKg = Number(userRow.current_weight_kg);
-        const heightCm = Number(userRow.height_cm);
-        const sex = userRow.sex || 'unspecified';
-        const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
-        const bmr = sex === 'male' ? Math.round(base + 5) : sex === 'female' ? Math.round(base - 161) : Math.round(base - 78);
-        const mult = !userRow.workout_days_per_week || userRow.workout_days_per_week <= 0
-          ? 1.2
-          : userRow.workout_days_per_week <= 2
-            ? 1.375
-            : userRow.workout_days_per_week <= 4
-              ? 1.55
-              : userRow.workout_days_per_week <= 6
-                ? 1.725
-                : 1.9;
-        const tdee = Math.round(bmr * mult);
-        const goal = userRow.primary_goal;
-        caloriesGoal = goal === 'fat_loss' ? Math.max(1200, Math.round(tdee - 500)) : goal === 'muscle_gain' ? Math.round(tdee + 300) : tdee;
-        proteinGoal = Math.round((caloriesGoal * 0.25) / 4);
-        carbsGoal = Math.round((caloriesGoal * 0.5) / 4);
-        fatGoal = Math.round((caloriesGoal * 0.25) / 9);
-      }
-    }
+    // 9. Derive Goals & Targets (saved profile targets, else an estimate from real inputs, else labelled defaults)
+    const targets = resolveDailyTargets({
+      savedCalorieTarget: userRow?.daily_calorie_target ?? null,
+      savedProteinGrams: userRow?.daily_protein_grams ?? null,
+      savedWaterTargetMl: null, // the dashboard shows no water goal
+      weightKg: userRow?.current_weight_kg ? Number(userRow.current_weight_kg) : null,
+      heightCm: userRow?.height_cm ? Number(userRow.height_cm) : null,
+      age: ageFromDateOfBirth(userRow?.date_of_birth ?? null),
+      sex: userRow?.sex ?? null,
+      primaryGoal: userRow?.primary_goal ?? null,
+      workoutDaysPerWeek: userRow?.workout_days_per_week ?? null,
+    });
 
     const weeklyTargetDays = userRow?.workout_days_per_week || 4;
-    const weeklyGoalProgress = Math.min(1, Math.round((workoutsCompletedThisWeek / weeklyTargetDays) * 100) / 100);
-    const dailyGoalProgress = completedWorkoutsToday > 0 ? 1 : Math.min(1, Math.round((caloriesBurned / 400) * 100) / 100);
+    const weeklyGoalProgress = Math.min(
+      1,
+      Math.round((workoutsCompletedThisWeek / weeklyTargetDays) * 100) / 100,
+    );
+    const dailyGoalProgress =
+      completedWorkoutsToday > 0 ? 1 : Math.min(1, Math.round((caloriesBurned / 400) * 100) / 100);
 
     // 10. AI Summary
     const localHour = getLocalHour(now, tz);
@@ -333,7 +295,8 @@ export class PgDashboardRepository implements DashboardRepository {
 
     let recommendation: string;
     if (completedWorkoutsToday > 0) {
-      recommendation = 'Great work completing your workout today! Drink plenty of water and prioritize high-protein recovery.';
+      recommendation =
+        'Great work completing your workout today! Drink plenty of water and prioritize high-protein recovery.';
     } else if (todayWorkout) {
       recommendation = `Today's recommendation:\n${todayWorkout.name} (${todayWorkout.duration} mins).`;
     } else {
@@ -363,13 +326,14 @@ export class PgDashboardRepository implements DashboardRepository {
 
     const nutrition: NutritionSummary = {
       calories: caloriesConsumed,
-      caloriesGoal,
+      caloriesGoal: targets.caloriesGoal,
       protein: proteinConsumed,
-      proteinGoal,
+      proteinGoal: targets.proteinGoal,
       carbs: carbsConsumed,
-      carbsGoal,
+      carbsGoal: targets.carbsGoal,
       fat: fatConsumed,
-      fatGoal,
+      fatGoal: targets.fatGoal,
+      targetsSource: targets.source,
     };
 
     const progress: ActivityProgress = {

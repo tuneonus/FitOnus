@@ -24,7 +24,7 @@ export function getPermissionCardModel(
   if (permission.requiresSystemSettings) {
     return {
       title: 'Notifications are blocked',
-      body: 'OnusFit can’t show reminders because notifications are blocked for it in system settings.',
+      body: 'FitOnus can’t show reminders because notifications are blocked for it in system settings.',
       actionLabel: 'Open settings',
       action: 'open-settings',
     };

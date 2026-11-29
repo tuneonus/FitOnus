@@ -1,14 +1,17 @@
+import {
+  inspectSafeBase64Payload,
+  isSupportedAudioMime,
+  MAX_AUDIO_BASE64_CHARS,
+} from '../../../../shared/ai/audio-input.js';
 import type { AiUsageGate } from '../../../../shared/ai/ai-usage.js';
+import { defaultAiMetrics } from '../../../../shared/ai/ai-metrics.js';
 import { AppError } from '../../../../shared/errors/app-error.js';
-import type {
-  VoiceMealParseInput,
-  VoiceMealParseResult,
-} from '../../domain/voice-meal.types.js';
-import type { GeminiVoiceMealService } from '../../infrastructure/gemini-voice-meal-service.js';
+import type { VoiceMealParseInput, VoiceMealParseResult } from '../../domain/voice-meal.types.js';
+import type { VoiceMealParser } from '../ports.js';
 
 export class ParseVoiceMealUseCase {
   constructor(
-    private readonly voiceMealService: GeminiVoiceMealService,
+    private readonly voiceMealService: VoiceMealParser,
     private readonly aiUsageGate: AiUsageGate,
   ) {}
 
@@ -29,27 +32,47 @@ export class ParseVoiceMealUseCase {
     }
 
     if (hasAudio) {
-      if ((input.audioBase64?.length ?? 0) > 15 * 1024 * 1024) {
+      const valStart = performance.now();
+      const approxBytes = Math.floor(((input.audioBase64?.length ?? 0) * 3) / 4);
+      const recordValidationReject = (reason: string) => {
+        try {
+          defaultAiMetrics.recordMultimodalProcessing({
+            modality: 'audio',
+            durationMs: Math.round(performance.now() - valStart),
+            validationDurationMs: Math.round(performance.now() - valStart),
+            validationFailed: true,
+            validationReason: reason,
+            byteSize: approxBytes,
+          });
+        } catch {
+          // Fail-open observability
+        }
+      };
+
+      if ((input.audioBase64?.length ?? 0) > MAX_AUDIO_BASE64_CHARS) {
+        recordValidationReject('oversize');
         throw new AppError('payload_too_large', 'PAYLOAD_TOO_LARGE', 'Audio size exceeds the 15MB limit.');
       }
 
       const mimeType = input.mimeType || 'audio/m4a';
-      const supportedMimes = [
-        'audio/m4a',
-        'audio/mp4',
-        'audio/aac',
-        'audio/wav',
-        'audio/webm',
-        'audio/ogg',
-        'audio/mpeg',
-        'audio/3gpp',
-      ];
-
-      if (!supportedMimes.some((m) => mimeType.includes(m.replace('audio/', '')))) {
+      if (!isSupportedAudioMime(mimeType)) {
+        recordValidationReject('invalid_mime');
         throw new AppError(
           'bad_request',
           'BAD_REQUEST',
           `Unsupported audio format (${mimeType}). Supported formats: m4a, mp4, aac, wav, webm, ogg.`,
+        );
+      }
+
+      const audioInspection = inspectSafeBase64Payload(input.audioBase64!, 'audio');
+      if (!audioInspection.ok) {
+        recordValidationReject(audioInspection.reason === 'empty' ? 'empty_payload' : 'polyglot');
+        throw new AppError(
+          'validation',
+          'VALIDATION_FAILED',
+          audioInspection.reason === 'empty'
+            ? 'Audio data is empty or unreadable.'
+            : 'Audio payload contains unsupported or unsafe content.',
         );
       }
 
