@@ -58,7 +58,12 @@ export class ManageMemoriesUseCase {
       throw new AppError('validation', 'VALIDATION_FAILED', `Invalid category: ${input.category}`);
     }
 
-    return await this.memoryRepo.createMemory(userId, input);
+    // Health content is checked on create as on edit: a sensitive memory is flagged and waits for explicit approval,
+    // whatever status the client asked for. A client cannot clear the flag by sending `sensitive: false`.
+    const sensitive = Boolean(input.sensitive) || isSensitiveHealthContent(input.category, input.text);
+    const status: MemoryStatus | undefined = sensitive ? 'pending_approval' : input.status;
+
+    return await this.memoryRepo.createMemory(userId, { ...input, sensitive, status });
   }
 
   /**

@@ -279,6 +279,14 @@ export class PgMemoryRepository implements MemoryRepository {
              updated_at = now()`,
         [userId],
       );
+      // Consent withdrawal drops every stored embedding (derived from memory text). The backfill only re-embeds
+      // members with memory enabled, so they come back only after consent is given again.
+      await this.db.query(
+        `UPDATE coach_memories
+         SET embedding = NULL, embedding_space = NULL
+         WHERE user_id = $1 AND (embedding IS NOT NULL OR embedding_space IS NOT NULL)`,
+        [userId],
+      );
       // Immediately cancel all active/pending extraction jobs upon consent revocation
       await this.db.query(
         `UPDATE ai_memory_extraction_jobs

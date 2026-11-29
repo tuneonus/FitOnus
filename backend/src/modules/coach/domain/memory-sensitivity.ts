@@ -1,8 +1,8 @@
 /**
  * Sensitive health content detection for AI memories (injuries, diagnoses, symptoms, allergies, medicines).
  *
- * Used by the extraction worker (sensitive candidates are never stored automatically) and by memory edits (an edit
- * that introduces health content marks the memory sensitive and sends it back for explicit approval).
+ * Used by the extraction worker (sensitive candidates are never stored automatically) and by memory creates and edits (a
+ * memory with health content is marked sensitive and waits for explicit approval).
  */
 
 /**

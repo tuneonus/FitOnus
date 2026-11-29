@@ -85,7 +85,34 @@ describe('AI Coach Memory Use Case', () => {
       category: 'workout',
       text: 'Works out in the early morning at 6 AM',
       source: 'Chat',
+      sensitive: false,
+      status: undefined,
     });
+  });
+
+  it('checks a manual create for health content: sensitive memories wait for approval whatever status is sent', async () => {
+    await useCase.create('user-1', {
+      category: 'goals',
+      text: 'My doctor says I have high blood pressure',
+      sensitive: false,
+      status: 'active',
+    });
+    expect(mockMemoryRepo.createMemory).toHaveBeenLastCalledWith(
+      'user-1',
+      expect.objectContaining({ sensitive: true, status: 'pending_approval' }),
+    );
+
+    await useCase.create('user-1', { category: 'workout', text: 'Muttu vali irukku', status: 'active' });
+    expect(mockMemoryRepo.createMemory).toHaveBeenLastCalledWith(
+      'user-1',
+      expect.objectContaining({ sensitive: true, status: 'pending_approval' }),
+    );
+
+    await useCase.create('user-1', { category: 'food', text: 'Prefers vegetarian dinners', status: 'active' });
+    expect(mockMemoryRepo.createMemory).toHaveBeenLastCalledWith(
+      'user-1',
+      expect.objectContaining({ sensitive: false, status: 'active' }),
+    );
   });
 
   it('updates memory text', async () => {

@@ -251,6 +251,27 @@ describe('PgMemoryRepository — Phase 06 lifecycle (PostgreSQL + pgvector)', ()
     expect(await repo.listMemoriesMissingEmbedding(10)).toEqual([]);
   });
 
+  it('drops stored embeddings when memory consent is withdrawn, and does not backfill them while it is off', async () => {
+    const a = await repo.createMemory(alice, {
+      category: 'food',
+      text: 'Embedded fact',
+      status: 'active',
+      embedding: emb(BASE),
+    });
+    const b = await repo.createMemory(bob, { category: 'food', text: 'Bob fact', status: 'active', embedding: emb(BASE) });
+    const spaceOf = async (id: string) =>
+      (await db.pool.query('SELECT embedding IS NULL AS empty, embedding_space FROM coach_memories WHERE id = $1', [id]))
+        .rows[0] as { empty: boolean; embedding_space: string | null };
+
+    await repo.setMemoryEnabled(alice, false);
+    expect(await spaceOf(a.id)).toEqual({ empty: true, embedding_space: null });
+    expect(await spaceOf(b.id)).toEqual({ empty: false, embedding_space: SPACE });
+    expect(await repo.listMemoriesMissingEmbedding(10)).toEqual([]);
+
+    await repo.setMemoryEnabled(alice, true);
+    expect(await repo.listMemoriesMissingEmbedding(10)).toEqual([{ id: a.id, userId: alice, text: 'Embedded fact' }]);
+  });
+
   it('purges expired memories and old dismissed/superseded rows, reporting members who lost active memories', async () => {
     const past = new Date(Date.now() - 1000).toISOString();
     const future = new Date(Date.now() + 86_400_000).toISOString();
