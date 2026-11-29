@@ -1,9 +1,14 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../../../src/config/env.js';
+import type { UnitOfWork } from '../../../src/shared/application/unit-of-work.js';
+import type { SubscriptionRepository } from '../../../src/modules/subscriptions/application/ports.js';
+import type { RevenueCatSyncRepository } from '../../../src/modules/subscriptions/application/revenuecat-ports.js';
+import { ProcessRevenueCatEventUseCase } from '../../../src/modules/subscriptions/application/use-cases/revenuecat-webhook.js';
 import {
   classifyRevenueCatEvent,
   desiredState,
+  parsePlayProductId,
   providerSubscriptionKey,
   toMinorUnits,
   userIdCandidates,
@@ -20,6 +25,7 @@ const event = (extra: Partial<RevenueCatEvent> = {}): RevenueCatEvent => ({
   id: 'evt',
   type: 'RENEWAL',
   eventAt: T,
+  appId: 'app_test',
   appUserId: USER,
   originalAppUserId: USER,
   aliases: [USER],
@@ -131,6 +137,66 @@ describe('RevenueCat event rules', () => {
   });
 });
 
+describe('Google Play product ids (M08-C)', () => {
+  it('splits `<subscription>:<base plan>` and rejects the pre-base-plan form', () => {
+    expect(parsePlayProductId('fitonus_plus:monthly')).toEqual({
+      subscriptionId: 'fitonus_plus',
+      basePlanId: 'monthly',
+    });
+    expect(parsePlayProductId('fitonus.pro:p1y-intro')).toEqual({
+      subscriptionId: 'fitonus.pro',
+      basePlanId: 'p1y-intro',
+    });
+    for (const id of ['fitonus_plus', 'plus_monthly', 'a:b:c', ':monthly', 'fitonus_plus:', 'Fitonus:monthly']) {
+      expect(parsePlayProductId(id), id).toBeNull();
+    }
+  });
+});
+
+describe('RevenueCat webhook filters (M08-C)', () => {
+  /** A use case whose repositories fail on any call past the filters, so an ignored event provably touches nothing. */
+  const run = async (appIds: string[], e: RevenueCatEvent) => {
+    const finished: unknown[] = [];
+    const untouched = new Proxy({}, {
+      get: (_t, name) => () => {
+        throw new Error(`unexpected call ${String(name)}`);
+      },
+    });
+    const sync = new Proxy({} as RevenueCatSyncRepository, {
+      get: (_t, name) => {
+        if (name === 'claimEvent') return async () => true;
+        if (name === 'finishEvent') return async (_id: string, r: unknown) => void finished.push(r);
+        return () => {
+          throw new Error(`unexpected call ${String(name)}`);
+        };
+      },
+    });
+    const uow: UnitOfWork = { run: (work) => work() };
+    const useCase = new ProcessRevenueCatEventUseCase({
+      repo: untouched as SubscriptionRepository,
+      sync,
+      uow,
+      environments: ['SANDBOX'],
+      stores: ['TEST_STORE', 'PLAY_STORE'],
+      appIds,
+    });
+    return { result: await useCase.execute(e), finished };
+  };
+
+  it('ignores events from apps outside the allowlist, and events without an app id', async () => {
+    for (const appId of ['app_production', null]) {
+      const { result, finished } = await run(['app_test'], event({ appId, store: 'PLAY_STORE' }));
+      expect(result).toEqual({ outcome: 'ignored', reason: 'app_not_accepted', subscriptionId: null });
+      expect(finished).toEqual([{ outcome: 'ignored', reason: 'app_not_accepted', userId: null, subscriptionId: null }]);
+    }
+  });
+
+  it('ignores production purchases on a sandbox deployment before looking anything up', async () => {
+    const { result } = await run([], event({ environment: 'PRODUCTION', store: 'PLAY_STORE' }));
+    expect(result.reason).toBe('environment_not_accepted');
+  });
+});
+
 describe('RevenueCat webhook signature', () => {
   const secret = 'signing-secret-0123456789';
   const raw = Buffer.from('{"event":{"id":"e"}}');
@@ -184,7 +250,47 @@ describe('RevenueCat webhook configuration', () => {
       signingSecret: null,
       environments: ['SANDBOX'],
       stores: ['TEST_STORE'],
+      appIds: [],
     });
+    expect(
+      loadConfig({
+        ...base,
+        REVENUECAT_WEBHOOK_AUTHORIZATION: AUTH,
+        REVENUECAT_WEBHOOK_STORES: 'test_store, play_store',
+        REVENUECAT_WEBHOOK_APP_IDS: ' goog_Dev , app_test,goog_Dev',
+      }).subscriptions.revenueCat,
+    ).toMatchObject({ stores: ['TEST_STORE', 'PLAY_STORE'], appIds: ['goog_Dev', 'app_test'] });
+  });
+
+  it('never lets one deployment take both sandbox and production purchases', () => {
+    const withAuth = (env: Record<string, string>) => issues({ REVENUECAT_WEBHOOK_AUTHORIZATION: AUTH, ...env });
+    expect(withAuth({ REVENUECAT_WEBHOOK_ENVIRONMENTS: 'SANDBOX,PRODUCTION' })).toContain(
+      'REVENUECAT_WEBHOOK_ENVIRONMENTS: SANDBOX and PRODUCTION cannot be accepted by the same deployment',
+    );
+    expect(withAuth({ REVENUECAT_WEBHOOK_ENVIRONMENTS: 'STAGING' })).toContain(
+      'REVENUECAT_WEBHOOK_ENVIRONMENTS: unknown value STAGING (use SANDBOX or PRODUCTION)',
+    );
+    expect(withAuth({ REVENUECAT_WEBHOOK_ENVIRONMENTS: 'PRODUCTION', REVENUECAT_WEBHOOK_STORES: 'TEST_STORE' })).toContain(
+      'REVENUECAT_WEBHOOK_STORES: TEST_STORE is only for SANDBOX deployments',
+    );
+    expect(withAuth({ REVENUECAT_WEBHOOK_ENVIRONMENTS: 'SANDBOX', REVENUECAT_WEBHOOK_STORES: 'TEST_STORE,PLAY_STORE' })).toEqual([]);
+  });
+
+  it('requires production to accept only PRODUCTION Play purchases from named apps', () => {
+    const prod = (env: Record<string, string>) =>
+      issues({ NODE_ENV: 'production', REVENUECAT_WEBHOOK_AUTHORIZATION: AUTH, ...env }).filter((i) =>
+        i.startsWith('REVENUECAT_'),
+      );
+    expect(prod({ REVENUECAT_WEBHOOK_ENVIRONMENTS: 'PRODUCTION', REVENUECAT_WEBHOOK_STORES: 'PLAY_STORE' })).toEqual([
+      'REVENUECAT_WEBHOOK_APP_IDS: required in production',
+    ]);
+    expect(
+      prod({
+        REVENUECAT_WEBHOOK_ENVIRONMENTS: 'PRODUCTION',
+        REVENUECAT_WEBHOOK_STORES: 'PLAY_STORE',
+        REVENUECAT_WEBHOOK_APP_IDS: 'goog_prod',
+      }),
+    ).toEqual([]);
   });
 
   it('rejects weak or inconsistent settings, and the Test Store in production', () => {

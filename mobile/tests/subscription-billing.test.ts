@@ -8,8 +8,13 @@ import {
   classifyPurchaseError,
   findPackage,
   missingPackages,
+  manageUnavailableMessage,
   pickOffering,
+  playProductChange,
   revenueCatTestStoreKey,
+  selectRevenueCatSetup,
+  splitPlayProductId,
+  storeNote,
   waitForBackendEntitlement,
 } from '../src/features/subscription/billing/billing-logic';
 import type { Availability, MemberSubscription } from '../src/features/subscription/types/subscription';
@@ -145,5 +150,103 @@ describe('backend is the entitlement source', () => {
     const src = readFileSync(join(__dirname, '../src/features/subscription/billing/use-billing.ts'), 'utf8');
     assert.match(src, /waitForBackendEntitlement/);
     assert.doesNotMatch(src, /setQueryData/);
+  });
+});
+
+describe('RevenueCat SDK key by build environment (M08-C)', () => {
+  const env = (over: Partial<Parameters<typeof selectRevenueCatSetup>[0]> = {}) =>
+    selectRevenueCatSetup({
+      requested: undefined,
+      platform: 'android',
+      isDevBuild: true,
+      testStoreKey: 'test_abc',
+      googleKey: 'goog_abc',
+      ...over,
+    });
+
+  it('keeps the M08-A default: the Test Store key in development builds only', () => {
+    assert.deepEqual(env(), { store: 'test_store', apiKey: 'test_abc' });
+    assert.deepEqual(env({ requested: ' TEST_STORE ' }), { store: 'test_store', apiKey: 'test_abc' });
+    assert.equal(env({ isDevBuild: false }), null);
+    assert.equal(env({ testStoreKey: 'goog_abc' }), null);
+    // A Google key alone never turns Play on.
+    assert.equal(env({ testStoreKey: undefined }), null);
+  });
+
+  it('uses Google Play only when the build asks for it, on Android, with a goog_ key', () => {
+    assert.deepEqual(env({ requested: 'play_store' }), { store: 'play_store', apiKey: 'goog_abc' });
+    assert.deepEqual(env({ requested: 'play_store', isDevBuild: false }), {
+      store: 'play_store',
+      apiKey: 'goog_abc',
+    });
+    assert.equal(env({ requested: 'play_store', platform: 'ios' }), null);
+    assert.equal(env({ requested: 'play_store', platform: 'web' }), null);
+    assert.equal(env({ requested: 'play_store', googleKey: 'test_abc' }), null);
+    assert.equal(env({ requested: 'play_store', googleKey: '  ' }), null);
+  });
+
+  it('turns billing off for none or an unknown store', () => {
+    assert.equal(env({ requested: 'none' }), null);
+    assert.equal(env({ requested: 'app_store' }), null);
+  });
+});
+
+describe('Google Play plan changes (M08-C)', () => {
+  const play = (productIdentifier: string, productPlanIdentifier: string | null = null) => ({
+    store: 'PLAY_STORE',
+    productIdentifier,
+    productPlanIdentifier,
+  });
+
+  it('splits Play product ids', () => {
+    assert.deepEqual(splitPlayProductId('fitonus_pro:yearly'), { subscriptionId: 'fitonus_pro', basePlanId: 'yearly' });
+    assert.deepEqual(splitPlayProductId('fitonus_pro'), { subscriptionId: 'fitonus_pro', basePlanId: null });
+  });
+
+  it('has nothing to replace without an active Play subscription, or for the one already owned', () => {
+    const target = { plan: 'pro' as const, period: 'monthly' as const, productIdentifier: 'fitonus_pro:monthly' };
+    assert.equal(playProductChange({}, target), null);
+    assert.equal(
+      playProductChange({ plus: { store: 'TEST_STORE', productIdentifier: 'plus_monthly' } }, target),
+      null,
+    );
+    assert.equal(playProductChange({ pro: play('fitonus_pro', 'monthly') }, target), null);
+    assert.equal(playProductChange({ pro: play('fitonus_pro:monthly') }, target), null);
+  });
+
+  it('upgrades now with time proration and downgrades at renewal', () => {
+    assert.deepEqual(
+      playProductChange(
+        { plus: play('fitonus_plus', 'monthly') },
+        { plan: 'pro', period: 'monthly', productIdentifier: 'fitonus_pro:monthly' },
+      ),
+      { oldProductIdentifier: 'fitonus_plus', replacementMode: 'WITH_TIME_PRORATION' },
+    );
+    assert.deepEqual(
+      playProductChange(
+        { plus: play('fitonus_plus', 'monthly') },
+        { plan: 'plus', period: 'yearly', productIdentifier: 'fitonus_plus:yearly' },
+      ),
+      { oldProductIdentifier: 'fitonus_plus', replacementMode: 'WITH_TIME_PRORATION' },
+    );
+    // A Pro product may unlock both entitlements; the highest tier decides.
+    const pro = play('fitonus_pro', 'yearly');
+    assert.deepEqual(
+      playProductChange({ plus: pro, pro }, { plan: 'plus', period: 'yearly', productIdentifier: 'fitonus_plus:yearly' }),
+      { oldProductIdentifier: 'fitonus_pro', replacementMode: 'DEFERRED' },
+    );
+    assert.deepEqual(
+      playProductChange({ pro }, { plan: 'pro', period: 'monthly', productIdentifier: 'fitonus_pro:monthly' }),
+      { oldProductIdentifier: 'fitonus_pro', replacementMode: 'DEFERRED' },
+    );
+  });
+});
+
+describe('store copy (M08-C)', () => {
+  it('names the store the member pays through', () => {
+    assert.match(storeNote('play_store'), /Google Play/);
+    assert.match(storeNote('test_store'), /no real payment/);
+    assert.match(manageUnavailableMessage('play_store'), /Google Play/);
+    assert.match(manageUnavailableMessage('test_store'), /RevenueCat dashboard/);
   });
 });

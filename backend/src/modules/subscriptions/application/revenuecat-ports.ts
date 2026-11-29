@@ -86,6 +86,7 @@ export interface RevenueCatSyncRepository {
   claimEvent(input: {
     eventId: string;
     eventType: string;
+    appId: string | null;
     providerUserId: string | null;
     environment: string | null;
     store: string | null;

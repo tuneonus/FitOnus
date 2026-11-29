@@ -111,12 +111,14 @@ const appSchema = databaseSchema.extend({
   SUBSCRIPTION_LIFECYCLE_INTERVAL_MS: integer(60_000, 10_000, 3_600_000),
   // RevenueCat webhook (M08-B). Unset = the webhook route is not mounted. The authorization value is the exact
   // Authorization header configured on the RevenueCat webhook (>= 32 chars). The signing secret, when set, also
-  // requires a valid X-RevenueCat-Webhook-Signature. Events from other environments or stores are acknowledged and
-  // ignored; the defaults accept only RevenueCat's Test Store.
+  // requires a valid X-RevenueCat-Webhook-Signature. Events from other environments, stores or apps are acknowledged
+  // and ignored; the defaults accept only RevenueCat's Test Store. A deployment takes sandbox or production purchases,
+  // never both; production takes PRODUCTION only and must name its RevenueCat app ids (M08-C).
   REVENUECAT_WEBHOOK_AUTHORIZATION: z.string().optional(),
   REVENUECAT_WEBHOOK_SIGNING_SECRET: z.string().optional(),
   REVENUECAT_WEBHOOK_ENVIRONMENTS: z.string().default('SANDBOX'),
   REVENUECAT_WEBHOOK_STORES: z.string().default('TEST_STORE'),
+  REVENUECAT_WEBHOOK_APP_IDS: z.string().default(''),
   // Cloudflare R2 public media bucket (notification images). All five must be set together, or none: unset keeps
   // image uploads off and notifications work exactly as before (text only).
   R2_ACCOUNT_ID: z.string().optional(),
@@ -184,9 +186,13 @@ export type RevenueCatWebhookConfig = {
   signingSecret: string | null;
   /** Upper-case RevenueCat `environment` values accepted, e.g. ["SANDBOX"]. */
   environments: string[];
-  /** Upper-case RevenueCat `store` values accepted, e.g. ["TEST_STORE"]. */
+  /** Upper-case RevenueCat `store` values accepted, e.g. ["TEST_STORE", "PLAY_STORE"]. */
   stores: string[];
+  /** RevenueCat app ids (event `app_id`, case kept) accepted; empty = any app of the project. */
+  appIds: string[];
 };
+
+const REVENUECAT_ENVIRONMENTS = ['SANDBOX', 'PRODUCTION'];
 
 const upperList = (value: string): string[] =>
   value
@@ -209,12 +215,25 @@ function parseRevenueCat(parsed: z.output<typeof appSchema>, issues: string[]): 
   const stores = upperList(parsed.REVENUECAT_WEBHOOK_STORES);
   if (environments.length === 0) issues.push('REVENUECAT_WEBHOOK_ENVIRONMENTS: must name at least one environment');
   if (stores.length === 0) issues.push('REVENUECAT_WEBHOOK_STORES: must name at least one store');
-  // Development and Test Store only for now: a production server never takes sandbox or Test Store purchases.
+  const unknown = environments.filter((e) => !REVENUECAT_ENVIRONMENTS.includes(e));
+  if (unknown.length > 0) {
+    issues.push(`REVENUECAT_WEBHOOK_ENVIRONMENTS: unknown value ${unknown.join(', ')} (use SANDBOX or PRODUCTION)`);
+  }
+  // Sandbox and real purchases never share a database: one deployment takes one of them.
+  if (environments.includes('SANDBOX') && environments.includes('PRODUCTION')) {
+    issues.push('REVENUECAT_WEBHOOK_ENVIRONMENTS: SANDBOX and PRODUCTION cannot be accepted by the same deployment');
+  }
+  if (stores.includes('TEST_STORE') && environments.includes('PRODUCTION')) {
+    issues.push('REVENUECAT_WEBHOOK_STORES: TEST_STORE is only for SANDBOX deployments');
+  }
+  const appIds = [...new Set(parsed.REVENUECAT_WEBHOOK_APP_IDS.split(',').map((id) => id.trim()).filter(Boolean))];
+  // A production server never takes sandbox or Test Store purchases, and only the production app's purchases.
   if (parsed.NODE_ENV === 'production') {
     if (environments.includes('SANDBOX')) issues.push('REVENUECAT_WEBHOOK_ENVIRONMENTS: SANDBOX is not allowed in production');
     if (stores.includes('TEST_STORE')) issues.push('REVENUECAT_WEBHOOK_STORES: TEST_STORE is not allowed in production');
+    if (appIds.length === 0) issues.push('REVENUECAT_WEBHOOK_APP_IDS: required in production');
   }
-  return { authorization, signingSecret, environments, stores };
+  return { authorization, signingSecret, environments, stores, appIds };
 }
 
 export type AppConfig = {

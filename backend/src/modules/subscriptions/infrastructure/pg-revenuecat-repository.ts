@@ -22,6 +22,7 @@ export class PgRevenueCatSyncRepository implements RevenueCatSyncRepository {
   async claimEvent(input: {
     eventId: string;
     eventType: string;
+    appId: string | null;
     providerUserId: string | null;
     environment: string | null;
     store: string | null;
@@ -31,8 +32,8 @@ export class PgRevenueCatSyncRepository implements RevenueCatSyncRepository {
     // nothing. A failed delivery rolls this row back, so RevenueCat's retry is processed again.
     const { rowCount } = await this.db.query(
       `INSERT INTO subscription_provider_webhook_events
-         (provider, event_id, event_type, provider_user_id, environment, store, event_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (provider, event_id, event_type, provider_user_id, environment, store, event_at, app_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (provider, event_id) DO NOTHING`,
       [
         PROVIDER,
@@ -42,6 +43,7 @@ export class PgRevenueCatSyncRepository implements RevenueCatSyncRepository {
         clip(input.environment, 50),
         clip(input.store, 50),
         input.eventAt,
+        clip(input.appId, 200),
       ],
     );
     return (rowCount ?? 0) > 0;

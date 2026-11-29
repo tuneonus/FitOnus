@@ -1,5 +1,6 @@
 /**
- * Thin wrapper around `react-native-purchases` for the RevenueCat Test Store (M08-A, development builds only).
+ * Thin wrapper around `react-native-purchases` for the RevenueCat Test Store (M08-A, development builds only) and
+ * Google Play (M08-C, Android builds whose environment selects it). The SDK key comes from `selectRevenueCatSetup`.
  *
  * Identity: RevenueCat's app user ID is always the FitOnus `users.id`. The SDK is configured only after sign-in and
  * never with an anonymous ID, so every purchase is attributed to the signed-in member and the backend webhook (M08-B)
@@ -12,15 +13,28 @@ import Purchases, {
   type PurchasesOfferings,
   type PurchasesPackage,
 } from 'react-native-purchases';
-import { revenueCatTestStoreKey } from './billing-logic';
+import type { BillingPeriod } from '../types/subscription';
+import {
+  playProductChange,
+  selectRevenueCatSetup,
+  type BillingStore,
+  type PaidPlanCode,
+} from './billing-logic';
 
-const apiKey = revenueCatTestStoreKey(
-  process.env.EXPO_PUBLIC_REVENUECAT_TEST_STORE_API_KEY,
-  typeof __DEV__ !== 'undefined' && __DEV__,
-);
+const setup = selectRevenueCatSetup({
+  requested: process.env.EXPO_PUBLIC_REVENUECAT_STORE,
+  platform: Platform.OS,
+  isDevBuild: typeof __DEV__ !== 'undefined' && __DEV__,
+  testStoreKey: process.env.EXPO_PUBLIC_REVENUECAT_TEST_STORE_API_KEY,
+  googleKey: process.env.EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY,
+});
+const apiKey = setup?.apiKey ?? null;
 
-/** False in release builds, without a `test_` key, or on web: the app then keeps the access-request flow. */
+/** False when the build environment selects no store, or its key is missing or of the wrong kind, and on web. */
 export const isBillingEnabled = (): boolean => apiKey != null && Platform.OS !== 'web';
+
+/** The store this build sells through, or null when billing is off. */
+export const billingStore = (): BillingStore | null => (isBillingEnabled() ? (setup?.store ?? null) : null);
 
 let configured = false;
 let identity: { userId: string; ready: Promise<void> } | null = null;
@@ -66,8 +80,35 @@ async function withUser<T>(userId: string, run: () => Promise<T>): Promise<T> {
 export const revenueCatClient = {
   getOfferings: (userId: string): Promise<PurchasesOfferings> =>
     withUser(userId, () => Purchases.getOfferings()),
-  purchase: (userId: string, pkg: PurchasesPackage): Promise<CustomerInfo> =>
-    withUser(userId, async () => (await Purchases.purchasePackage(pkg)).customerInfo),
+  /**
+   * Buys `pkg`. On Google Play an active FitOnus subscription is replaced (upgrade now, downgrade at renewal) rather
+   * than a second one started next to it.
+   */
+  purchase: (
+    userId: string,
+    pkg: PurchasesPackage,
+    target: { plan: PaidPlanCode; period: BillingPeriod },
+  ): Promise<CustomerInfo> =>
+    withUser(userId, async () => {
+      let change = null;
+      if (setup?.store === 'play_store') {
+        const info = await Purchases.getCustomerInfo();
+        const next = playProductChange(info.entitlements.active, {
+          ...target,
+          productIdentifier: pkg.product.identifier,
+        });
+        if (next) {
+          change = {
+            oldProductIdentifier: next.oldProductIdentifier,
+            replacementMode:
+              next.replacementMode === 'DEFERRED'
+                ? Purchases.STORE_REPLACEMENT_MODE.DEFERRED
+                : Purchases.STORE_REPLACEMENT_MODE.WITH_TIME_PRORATION,
+          };
+        }
+      }
+      return (await Purchases.purchasePackage(pkg, null, change)).customerInfo;
+    }),
   restore: (userId: string): Promise<CustomerInfo> =>
     withUser(userId, () => Purchases.restorePurchases()),
   /**

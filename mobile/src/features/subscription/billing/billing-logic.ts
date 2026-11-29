@@ -1,5 +1,6 @@
 /**
- * RevenueCat Test Store billing (M08-A), the parts that do not touch the native SDK so they can be unit tested.
+ * RevenueCat billing: the Test Store (M08-A) and Google Play (M08-C). These are the parts that do not touch the native
+ * SDK, so they can be unit tested.
  *
  * The client only starts a store purchase. The plan a member actually has is always read from the FitOnus backend
  * (`/subscriptions/me`), which RevenueCat updates through webhooks (M08-B). Nothing here grants access.
@@ -34,6 +35,120 @@ export function revenueCatTestStoreKey(
   const trimmed = key?.trim();
   if (!isDevBuild || !trimmed || !trimmed.startsWith('test_')) return null;
   return trimmed;
+}
+
+/** The store a build sells through. */
+export type BillingStore = 'test_store' | 'play_store';
+export type RevenueCatSetup = { store: BillingStore; apiKey: string };
+
+/**
+ * Which RevenueCat SDK key this build uses, from its build environment (EAS profile / `.env`):
+ *
+ * - `EXPO_PUBLIC_REVENUECAT_STORE=play_store`: Google Play, Android only, with the public Google key (`goog_…`). Any
+ *   build type: Play Billing needs a build installed from a Play testing track.
+ * - `EXPO_PUBLIC_REVENUECAT_STORE=test_store`, or unset (the M08-A behaviour): the Test Store key (`test_…`), in
+ *   development builds only. A release build never contains a working Test Store configuration.
+ * - `none`, any other value, a missing key, or a key of the wrong kind: billing is off and the app keeps the
+ *   access-request flow.
+ *
+ * Play is never chosen implicitly: a build sells through Google Play only when its environment says so.
+ */
+export function selectRevenueCatSetup(input: {
+  requested: string | undefined;
+  platform: string;
+  isDevBuild: boolean;
+  testStoreKey: string | undefined;
+  googleKey: string | undefined;
+}): RevenueCatSetup | null {
+  const requested = input.requested?.trim().toLowerCase() || 'test_store';
+  if (requested === 'play_store') {
+    const key = input.googleKey?.trim();
+    if (input.platform !== 'android' || !key || !key.startsWith('goog_')) return null;
+    return { store: 'play_store', apiKey: key };
+  }
+  if (requested === 'test_store') {
+    const key = revenueCatTestStoreKey(input.testStoreKey, input.isDevBuild);
+    return key ? { store: 'test_store', apiKey: key } : null;
+  }
+  return null;
+}
+
+/** The note under a purchase button or the store rows, by store. */
+export function storeNote(store: BillingStore | null): string {
+  return store === 'play_store'
+    ? 'Billed by Google Play. Your plan changes once FitOnus confirms it.'
+    : 'Test Store purchases use no real payment. Your plan changes once FitOnus confirms them.';
+}
+
+/** Shown when the store has no management page to open. */
+export function manageUnavailableMessage(store: BillingStore | null): string {
+  return store === 'play_store'
+    ? 'Manage your subscription in Google Play → Payments & subscriptions.'
+    : 'Test Store subscriptions are cancelled from the RevenueCat dashboard.';
+}
+
+// --- Google Play plan changes ---------------------------------------------------------------------------------
+
+/** Google Play replacement modes used here (RevenueCat `STORE_REPLACEMENT_MODE` values). */
+export type PlayReplacementMode = 'WITH_TIME_PRORATION' | 'DEFERRED';
+export type PlayProductChange = { oldProductIdentifier: string; replacementMode: PlayReplacementMode };
+
+/** `fitonus_plus:monthly` → subscription `fitonus_plus`, base plan `monthly`. */
+export function splitPlayProductId(id: string): { subscriptionId: string; basePlanId: string | null } {
+  const at = id.indexOf(':');
+  return at < 0
+    ? { subscriptionId: id, basePlanId: null }
+    : { subscriptionId: id.slice(0, at), basePlanId: id.slice(at + 1) || null };
+}
+
+const PERIOD_RANK: Record<BillingPeriod, number> = { monthly: 0, yearly: 1 };
+const periodOf = (basePlanId: string | null | undefined): BillingPeriod | null =>
+  basePlanId === 'monthly' || basePlanId === 'yearly' ? basePlanId : null;
+
+type EntitlementLike = {
+  store: string;
+  productIdentifier: string;
+  productPlanIdentifier?: string | null;
+};
+
+/**
+ * Google Play keeps one FitOnus subscription per member: buying another plan or period while a Play subscription is
+ * active replaces it instead of adding a second one. Returns what to replace and how, or null when there is nothing
+ * to replace (no active Play subscription, or the target is the one already owned).
+ *
+ * Moving up (higher tier, or the same tier for a longer period) takes effect now with the unused time credited;
+ * moving down takes effect at the next renewal, so the member keeps what they paid for. The backend applies the
+ * change when RevenueCat reports the new purchase.
+ */
+export function playProductChange(
+  activeEntitlements: Record<string, EntitlementLike>,
+  target: { plan: PaidPlanCode; period: BillingPeriod; productIdentifier: string },
+): PlayProductChange | null {
+  let current: { plan: PaidPlanCode; entitlement: EntitlementLike } | null = null;
+  for (const [id, entitlement] of Object.entries(activeEntitlements)) {
+    if (entitlement.store !== 'PLAY_STORE') continue;
+    const plan = (Object.keys(REVENUECAT_ENTITLEMENTS) as PaidPlanCode[]).find(
+      (code) => REVENUECAT_ENTITLEMENTS[code] === id,
+    );
+    if (!plan) continue;
+    if (!current || TIER[plan] > TIER[current.plan]) current = { plan, entitlement };
+  }
+  if (!current) return null;
+
+  const owned = splitPlayProductId(current.entitlement.productIdentifier);
+  const ownedBasePlan = current.entitlement.productPlanIdentifier ?? owned.basePlanId;
+  const wanted = splitPlayProductId(target.productIdentifier);
+  if (owned.subscriptionId === wanted.subscriptionId && ownedBasePlan === wanted.basePlanId) return null;
+
+  const ownedPeriod = periodOf(ownedBasePlan);
+  const tierDelta = TIER[target.plan] - TIER[current.plan];
+  const down =
+    tierDelta < 0 ||
+    (tierDelta === 0 && ownedPeriod !== null && PERIOD_RANK[target.period] < PERIOD_RANK[ownedPeriod]);
+  return {
+    oldProductIdentifier: owned.subscriptionId,
+    replacementMode: down ? 'DEFERRED' : 'WITH_TIME_PRORATION',
+  };
 }
 
 export const isPaidPlan = (code: string | null | undefined): code is PaidPlanCode =>

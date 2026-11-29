@@ -26,8 +26,8 @@ import {
 } from '../utils/subscription-format';
 import { useSubscriptionStyles } from './subscription.styles';
 import { showToast } from '@/shared/stores/toastStore';
-import { classifyPurchaseError } from '../billing/billing-logic';
-import { isBillingEnabled } from '../billing/revenuecat-client';
+import { classifyPurchaseError, manageUnavailableMessage, storeNote } from '../billing/billing-logic';
+import { billingStore, isBillingEnabled } from '../billing/revenuecat-client';
 import { useManageSubscription, useRestorePurchases } from '../billing/use-billing';
 
 function Detail({ label, value }: { label: string; value: string }) {
@@ -53,7 +53,7 @@ export function SubscriptionScreen() {
   const restore = useRestorePurchases();
   const storeSub = me.data?.available && me.data.data.subscription?.provider === 'revenuecat';
 
-  // Store rows (M08-A, development builds with a Test Store key). Cancelling happens in the store; the plan shown
+  // Store rows (M08-A Test Store, M08-C Google Play). Cancelling happens in the store; the plan shown
   // above only changes when the backend reports it.
   const manageRow = {
     key: 'manage',
@@ -66,7 +66,7 @@ export function SubscriptionScreen() {
       if (manage.isPending) return;
       manage.mutate(undefined, {
         onSuccess: (opened) => {
-          if (!opened) showToast({ message: 'Test Store subscriptions are cancelled from the RevenueCat dashboard.' });
+          if (!opened) showToast({ message: manageUnavailableMessage(billingStore()) });
         },
         onError: (error) => showToast({ message: classifyPurchaseError(error).message }),
       });
@@ -222,9 +222,7 @@ export function SubscriptionScreen() {
         <View style={[s.row, s.gapSm, { alignItems: 'flex-start' }]}>
           <Sparkles size={u(13)} color={g.amberText} strokeWidth={2.2} />
           <Text style={[s.note, s.flex]}>
-            {billingOn
-              ? 'Test Store purchases use no real payment. Your plan changes once FitOnus confirms them.'
-              : 'Plans are granted by the FitOnus team for now.'}
+            {billingOn ? storeNote(billingStore()) : 'Plans are granted by the FitOnus team for now.'}
           </Text>
         </View>
       </>

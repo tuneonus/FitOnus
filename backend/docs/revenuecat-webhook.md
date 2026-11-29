@@ -1,13 +1,14 @@
-# RevenueCat webhook (M08-B)
+# RevenueCat webhook (M08-B, M08-C)
 
-Development and RevenueCat Test Store only. The webhook turns RevenueCat purchase events into FitOnus store
-subscriptions and billing records. The mobile side is described in
-[mobile/docs/revenuecat-test-store.md](../../mobile/docs/revenuecat-test-store.md). Plans, entitlement and allowances
-are described in [subscriptions.md](subscriptions.md).
+The webhook turns RevenueCat purchase events into FitOnus store subscriptions and billing records. It handles the
+RevenueCat Test Store (M08-B) and Google Play sandbox purchases (M08-C). The mobile side is described in
+[mobile/docs/revenuecat-test-store.md](../../mobile/docs/revenuecat-test-store.md) and
+[mobile/docs/google-play-billing.md](../../mobile/docs/google-play-billing.md), which also has the step-by-step Play
+Console and RevenueCat setup. Plans, entitlement and allowances are described in [subscriptions.md](subscriptions.md).
 
-Migrations `0040_add_revenuecat_subscription_sync.sql` and `0041_map_revenuecat_test_store_product_ids.sql` are
-required. 0040 is applied to Neon DEV only. 0041 has been applied only to local throwaway databases, not to Neon DEV or
-PROD.
+Migrations `0040_add_revenuecat_subscription_sync.sql`, `0041_map_revenuecat_test_store_product_ids.sql` and
+`0043_map_google_play_subscription_products.sql` are required. 0040 and 0041 are applied to Neon DEV only. 0043 has
+been applied only to local throwaway databases, not to Neon DEV or PROD.
 
 ## Configuration
 
@@ -15,11 +16,22 @@ PROD.
 | --- | --- | --- |
 | `REVENUECAT_WEBHOOK_AUTHORIZATION` | unset | The exact `Authorization` header value set on the RevenueCat webhook. At least 32 characters. When unset, the route is not mounted (`404`). |
 | `REVENUECAT_WEBHOOK_SIGNING_SECRET` | unset | Optional. RevenueCat's *HMAC webhook signing* secret. When set, every request must also carry a valid `X-RevenueCat-Webhook-Signature`. |
-| `REVENUECAT_WEBHOOK_ENVIRONMENTS` | `SANDBOX` | Comma-separated RevenueCat `environment` values to apply. Test Store purchases are sandbox data. |
-| `REVENUECAT_WEBHOOK_STORES` | `TEST_STORE` | Comma-separated RevenueCat `store` values to apply. |
+| `REVENUECAT_WEBHOOK_ENVIRONMENTS` | `SANDBOX` | `SANDBOX` or `PRODUCTION`: the RevenueCat `environment` this deployment applies. Test Store and Google Play license-tester purchases are sandbox data. |
+| `REVENUECAT_WEBHOOK_STORES` | `TEST_STORE` | Comma-separated RevenueCat `store` values to apply. Development with Google Play: `TEST_STORE,PLAY_STORE`. |
+| `REVENUECAT_WEBHOOK_APP_IDS` | unset (any app) | Comma-separated RevenueCat app ids (*Project settings → Apps → App ID*, the event's `app_id`). When set, events from other apps, or without an app id, are ignored (`app_not_accepted`). |
 
-With `NODE_ENV=production`, configuration fails if `SANDBOX` or `TEST_STORE` is accepted. Production setup is not
-part of M08-B.
+Sandbox purchases never reach production data. Configuration fails when:
+
+- `SANDBOX` and `PRODUCTION` are both accepted (any `NODE_ENV`): one deployment and its database take sandbox or real
+  purchases, never both.
+- `TEST_STORE` is accepted together with `PRODUCTION`.
+- `NODE_ENV=production` and `SANDBOX` or `TEST_STORE` is accepted, or `REVENUECAT_WEBHOOK_APP_IDS` is empty. The
+  production server must name the production app, so purchases in the development package (`com.tuneonus.onusfit`),
+  even real ones, never change production members once the production package (`com.tuneonus.fitonus`) exists.
+
+Events are filtered in this order: `TEST` event, app, environment, store. Each mismatch is answered `200` and recorded
+as `ignored`, so RevenueCat does not retry. Configure the RevenueCat webhook itself with the same environment and app
+filters (see the mobile guide), so most of these never arrive.
 
 Generate the authorization value with `openssl rand -hex 32` and prefix it with `Bearer ` (for example
 `Bearer 3f9c…`). Put the same string in the backend `.env` and in RevenueCat. Never commit it.
@@ -30,7 +42,9 @@ Generate the authorization value with `openssl rand -hex 32` and prefix it with 
 2. **Webhook URL**: `https://<dev-backend-host>/api/v1/webhooks/revenuecat`. RevenueCat must be able to reach it, so a
    local backend needs a tunnel (for example `cloudflared tunnel --url http://localhost:3000`).
 3. **Authorization header value**: the `REVENUECAT_WEBHOOK_AUTHORIZATION` string.
-4. **Environment**: *Sandbox* only (or *Both*: production events are ignored here anyway).
+4. **Environment**: *Sandbox* only for the development backend. **App**: the development app(s) only (the Test Store
+   app and the `com.tuneonus.onusfit` Play app). A production backend gets its own webhook: *Production* only, the
+   production app only.
 5. Optional: turn on *HMAC webhook signing* and copy the secret into `REVENUECAT_WEBHOOK_SIGNING_SECRET`. RevenueCat
    shows the secret only once. Rotating it invalidates the old one immediately, so update the backend first.
 6. Leave all event types selected. Use *Send test event*. The backend answers `200` with
@@ -47,8 +61,20 @@ products were created without the prefix, so migration 0041 adds those. Both set
 | `pro_monthly` | `fitonus_pro_monthly` | Pro | monthly | ₹199 |
 | `pro_yearly` | `fitonus_pro_yearly` | Pro | yearly | ₹1,999 |
 
-A product that is not in the table is acknowledged and ignored (`unknown_product`) and logged as a warning. Add a
-mapping row to support another product id. Google Play products will need their own rows with store `play_store`.
+Google Play products (store `play_store`, migration 0043) are one subscription per plan with a `monthly` and a
+`yearly` base plan. RevenueCat reports a Play product as `<subscription id>:<base plan id>`:
+
+| Play subscription | Base plan | RevenueCat product ID | Plan | Period |
+| --- | --- | --- | --- | --- |
+| `fitonus_plus` | `monthly` | `fitonus_plus:monthly` | Plus | monthly |
+| `fitonus_plus` | `yearly` | `fitonus_plus:yearly` | Plus | yearly |
+| `fitonus_pro` | `monthly` | `fitonus_pro:monthly` | Pro | monthly |
+| `fitonus_pro` | `yearly` | `fitonus_pro:yearly` | Pro | yearly |
+
+A product that is not in the tables is acknowledged and ignored (`unknown_product`) and logged as a warning. A Play
+product without a base plan suffix (imported the pre-2023 "backwards compatible" way) is ignored as
+`play_product_without_base_plan`. Add a mapping row (a new migration) to support another product id. Play product ids
+are scoped to the package, so the production package can reuse these ids; its products are mapped by the same rows.
 
 ## Request handling
 
@@ -75,7 +101,7 @@ The response is `{ success, data: { outcome, reason }, message }` with `outcome`
 1. **Idempotency.** The event id is inserted into `subscription_provider_webhook_events` (primary key
    `(provider, event_id)`). A redelivery, or a concurrent duplicate that waits for the first transaction, inserts
    nothing and returns `duplicate`. Each row ends with an `outcome` and `outcome_reason`.
-2. **Filters.** `TEST` events, other environments, other stores, unsupported types (`TRANSFER`,
+2. **Filters.** `TEST` events, other apps (when `REVENUECAT_WEBHOOK_APP_IDS` is set), other environments, other stores, unsupported types (`TRANSFER`,
    `NON_RENEWING_PURCHASE`, `TEMPORARY_ENTITLEMENT_GRANT`, …), unknown members and unknown products are recorded as
    `ignored`.
 3. **Member.** The first of `app_user_id`, `original_app_user_id` and `aliases` that is a UUID of an existing user.
@@ -134,29 +160,53 @@ Access to a store subscription ends at `expires_at` at read time. The expiry swe
 renewal webhook can arrive after the period ends. Non-renewing (cancelled) store subscriptions and complimentary
 grants are swept as before.
 
+## Google Play specifics
+
+- **Price.** Play reports the price the member paid in their currency (`price_in_purchased_currency`, `currency`).
+  The billing record keeps it; INR is converted to paise. Sandbox renewals are accelerated (a monthly base plan
+  renews every 5 minutes for testers).
+- **Grace period and account hold.** `BILLING_ISSUE` with `grace_period_expiration_at_ms` keeps access
+  (`in_grace_period`); without one the row is `on_hold`. Play's account hold ends in `RENEWAL` (recovered) or
+  `EXPIRATION`.
+- **Pause.** `SUBSCRIPTION_PAUSED` turns auto-renew off; access lasts to the period end, then `EXPIRATION`; resuming
+  sends `RENEWAL`.
+- **Plan changes.** The app replaces the active Play subscription (upgrade or longer period: immediately with time
+  proration; downgrade or shorter period: deferred to the renewal date). RevenueCat sends `PRODUCT_CHANGE`
+  (informational, ignored here) and, when the change takes effect, `INITIAL_PURCHASE` for the new product. If the new
+  purchase keeps the old `original_transaction_id`, the row is superseded by the new plan; otherwise the new purchase is
+  a row of its own and the old row ends on its `EXPIRATION`. While both are live the better plan wins, and the expiry
+  sweep closes an old row that never receives `EXPIRATION` after the 24-hour renewal wait.
+- **Ownership.** Restores keep purchases with the original app user id, so a Play account shared by two FitOnus
+  accounts never moves a subscription (`belongs_to_another_member`).
+
 ## Verifying in development
 
-1. Apply migrations 0040 and 0041 to the development database only after reviewing them. Do not run `npm run db:migrate` with the
+1. Apply migrations 0040, 0041 and 0043 to the development database only after reviewing them. Do not run `npm run db:migrate` with the
    Neon URL in `backend/.env` unless you mean to.
 2. Set the variables above, start the backend and expose it through a tunnel.
 3. Buy Plus in the development build (see the mobile guide). The app polls `GET /subscriptions/me` and should report
    "You're on Plus now." Check `subscription_provider_webhook_events` for `outcome = 'applied'`.
 4. Test Store monthly products renew every 5 minutes, up to 5 times, then expire. This exercises `RENEWAL` and
    `EXPIRATION`. Cancel and refund from the RevenueCat dashboard (*Customers → member*).
+5. Google Play: follow the test plan in the mobile Google Play guide. Check `subscription_provider_webhook_events` for
+   `store = 'PLAY_STORE'`, `environment = 'SANDBOX'` and the expected `app_id`.
 
 ## Tests
 
 - `tests/unit/subscriptions/revenuecat.test.ts`: event classification, user and transaction mapping, minor units,
-  desired states, signature checks and configuration guards.
+  desired states, Play product ids, signature checks and configuration guards (environment mixing, app ids).
 - `tests/integration/http/subscriptions-revenuecat-webhook.http.test.ts`: authentication, ignored events, purchase,
   duplicate delivery, renewal, out-of-order delivery, early expiration, grace period and on-hold, product changes,
   refund and reversal, expiry and resubscription, the sweep's renewal wait, ownership, aliases, and overlap with
-  complimentary grants and access requests.
+  complimentary grants and access requests; Google Play sandbox purchase, renewal, base-plan change, legacy product
+  ids, and the app id filter.
 
 ## Not covered
 
 - Calling RevenueCat's REST API (`GET /subscribers`) to reconcile. RevenueCat recommends it; it needs a secret API key
-  and is not needed for the Test Store.
+  and is not needed for sandbox testing.
 - `TRANSFER` (restores are set to keep purchases with the original app user id), non-renewing purchases, temporary
   entitlement grants.
-- Google Play and App Store products, production webhooks and real payments.
+- App Store products, production webhooks and real payments. Production waits for the `com.tuneonus.fitonus`
+  package migration.
+- Linking a Play replacement purchase to the old one by `linkedPurchaseToken` (RevenueCat does not send it).

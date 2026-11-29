@@ -187,6 +187,8 @@ export function createSubscriptionsModule(deps: {
     signingSecret: string | null;
     environments: readonly string[];
     stores: readonly string[];
+    /** RevenueCat app ids accepted; empty = any app of the project. */
+    appIds?: readonly string[];
     logger?: RevenueCatWebhookLogger;
   };
   lifecycle?: {
@@ -260,6 +262,7 @@ export function createSubscriptionsModule(deps: {
       clock,
       environments: rc.environments,
       stores: rc.stores,
+      appIds: rc.appIds ?? [],
       ...(deps.notices ? { notices: deps.notices } : {}),
       ...(rc.logger ? { logger: rc.logger } : {}),
     });

@@ -61,7 +61,7 @@ export function usePurchasePlan() {
     mutationFn: async ({ plan, period }: { plan: PaidPlanCode; period: BillingPeriod }) => {
       const pkg = findPackage(billing.offering, plan, period);
       if (!userId || !pkg) throw Object.assign(new Error('Package not available'), { code: '5' });
-      await revenueCatClient.purchase(userId, pkg);
+      await revenueCatClient.purchase(userId, pkg, { plan, period });
       return confirmWithBackend(plan);
     },
   });

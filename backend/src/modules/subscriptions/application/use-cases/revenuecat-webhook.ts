@@ -6,6 +6,7 @@ import {
   classifyRevenueCatEvent,
   desiredState,
   isLiveState,
+  parsePlayProductId,
   providerSubscriptionKey,
   toMinorUnits,
   userIdCandidates,
@@ -34,8 +35,13 @@ export interface RevenueCatWebhookDeps {
   uow: UnitOfWork;
   /** Upper-case RevenueCat environments accepted (development: SANDBOX). */
   environments: readonly string[];
-  /** Upper-case RevenueCat stores accepted (development: TEST_STORE). */
+  /** Upper-case RevenueCat stores accepted (development: TEST_STORE, PLAY_STORE). */
   stores: readonly string[];
+  /**
+   * RevenueCat app ids (event `app_id`) accepted. Empty: any app of the project. Set, an event from another app, or
+   * one without an app id, is ignored, so a second app in the same project (another package) never changes members.
+   */
+  appIds?: readonly string[];
   clock?: Clock;
   notices?: SubscriptionNoticePort;
   logger?: RevenueCatWebhookLogger;
@@ -72,6 +78,8 @@ const WARN_REASONS = new Set([
   'unknown_product',
   'belongs_to_another_member',
   'transfer_not_supported',
+  'app_not_accepted',
+  'play_product_without_base_plan',
 ]);
 
 /**
@@ -101,6 +109,7 @@ export class ProcessRevenueCatEventUseCase {
       const claimed = await this.deps.sync.claimEvent({
         eventId: event.id,
         eventType: event.type,
+        appId: event.appId,
         providerUserId: event.appUserId,
         environment: event.environment,
         store: event.store,
@@ -122,6 +131,8 @@ export class ProcessRevenueCatEventUseCase {
 
   private async process(event: RevenueCatEvent): Promise<Processed> {
     if (event.type === 'TEST') return ignored('test_event');
+    const appIds = this.deps.appIds ?? [];
+    if (appIds.length > 0 && (!event.appId || !appIds.includes(event.appId))) return ignored('app_not_accepted');
     if (!this.deps.environments.includes((event.environment ?? '').toUpperCase())) {
       return ignored('environment_not_accepted');
     }
@@ -139,7 +150,11 @@ export class ProcessRevenueCatEventUseCase {
     const key = providerSubscriptionKey(event);
     if (!key) return ignored('missing_transaction_id', userId);
     const product = event.productId ? await this.deps.sync.findProduct(store, event.productId) : null;
-    if (!product) return ignored('unknown_product', userId);
+    if (!product) {
+      // A Play product without a base plan was set up the pre-2023 way; only `<subscription>:<base plan>` is mapped.
+      const legacyPlay = store === 'play_store' && !!event.productId && !parsePlayProductId(event.productId);
+      return ignored(legacyPlay ? 'play_product_without_base_plan' : 'unknown_product', userId);
+    }
 
     await this.deps.repo.lockMember(userId);
     const latest = await this.deps.sync.findLatestByProviderId(key);

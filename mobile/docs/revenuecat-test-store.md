@@ -15,9 +15,11 @@ described in [backend/docs/revenuecat-webhook.md](../../backend/docs/revenuecat-
   member signing in calls `Purchases.logIn(newId)`.
 - **Admin grants stay.** Complimentary grants (`provider: 'manual'`) are shown as before and never count as a confirmed
   purchase. The app offers a purchase only for a plan above the member's current backend tier.
-- **Gating.** Billing is on only in a development build (`__DEV__`) whose `EXPO_PUBLIC_REVENUECAT_TEST_STORE_API_KEY`
-  starts with `test_`. Otherwise, including release, preview and store builds, the screens keep the access-request
-  flow unchanged.
+- **Gating.** The Test Store is used only in a development build (`__DEV__`) whose
+  `EXPO_PUBLIC_REVENUECAT_TEST_STORE_API_KEY` starts with `test_`, and only when `EXPO_PUBLIC_REVENUECAT_STORE` is
+  unset or `test_store`. Release, preview and store builds never use it. Google Play billing (M08-C) is selected with
+  `EXPO_PUBLIC_REVENUECAT_STORE=play_store`; see [google-play-billing.md](google-play-billing.md). Without a store the
+  screens keep the access-request flow unchanged.
 
 ## Code
 
@@ -92,7 +94,6 @@ permission.
 
 ## Not covered
 
-- Moving between paid tiers on Google Play (Plus → Pro needs `GoogleProductChangeInfo`), Play Console products and
-  release builds with RevenueCat.
+- Google Play products, plan changes and release builds are covered in [google-play-billing.md](google-play-billing.md).
 - Overlapping complimentary and paid subscriptions are resolved by the backend: the higher plan applies, and a grant
   that is still valid takes over when the purchase ends (see the backend webhook guide).

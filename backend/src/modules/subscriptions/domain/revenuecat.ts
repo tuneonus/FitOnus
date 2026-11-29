@@ -27,6 +27,8 @@ export interface RevenueCatEvent {
   id: string;
   type: string;
   eventAt: Date;
+  /** RevenueCat's public id of the dashboard app (store configuration) the event belongs to; absent on some events. */
+  appId: string | null;
   appUserId: string | null;
   originalAppUserId: string | null;
   aliases: string[];
@@ -45,6 +47,16 @@ export interface RevenueCatEvent {
   currency: string | null;
   cancelReason: string | null;
   expirationReason: string | null;
+}
+
+/**
+ * Google Play subscriptions with base plans arrive as `<subscription id>:<base plan id>` (for example
+ * `fitonus_plus:monthly`). Products set up in RevenueCat before base plans existed (February 2023) arrive as the bare
+ * subscription id, which cannot say which base plan (period) was bought, so they are never mapped.
+ */
+export function parsePlayProductId(productId: string): { subscriptionId: string; basePlanId: string } | null {
+  const match = /^([a-z0-9][a-z0-9_.]*):([a-z0-9][a-z0-9-]*)$/.exec(productId);
+  return match ? { subscriptionId: match[1]!, basePlanId: match[2]! } : null;
 }
 
 /**

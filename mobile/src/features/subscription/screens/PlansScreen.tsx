@@ -24,7 +24,8 @@ import {
   priceFor,
 } from '../utils/subscription-format';
 import { useSubscriptionStyles } from './subscription.styles';
-import { classifyPurchaseError, isPaidPlan } from '../billing/billing-logic';
+import { classifyPurchaseError, isPaidPlan, storeNote } from '../billing/billing-logic';
+import { billingStore } from '../billing/revenuecat-client';
 import { usePlanPackage, usePurchasePlan, useRestorePurchases } from '../billing/use-billing';
 
 const PLAN_ICON: Record<PlanCode, { icon: LucideIcon; color: string; tint: string }> = {
@@ -144,7 +145,7 @@ export function PlansScreen() {
   const upgrade = !!selectedPlan && isRequestable(selectedPlan, currentTier);
   const canRequest = requestsOn && upgrade && !pending && !createRequest.isPending;
 
-  // M08-A: in a development build with a Test Store key, an upgrade is bought instead of requested. The plan itself
+  // M08-A/C: when the build sells through a store (Test Store or Google Play), an upgrade is bought instead of requested. The plan itself
   // only changes when the backend reports it.
   const store = usePlanPackage(selected, period);
   const purchase = usePurchasePlan();
@@ -170,7 +171,7 @@ export function PlansScreen() {
   const footerNote = pending
     ? 'The FitOnus team will review it and notify you. Tap to see or cancel it.'
     : store.enabled
-      ? 'Test Store purchase: no real payment. Your plan changes once FitOnus confirms it.'
+      ? storeNote(billingStore())
     : requestsOn || isCurrent || isFree
       ? 'Plans are granted by the FitOnus team for now.'
       : 'Access requests aren’t available yet. Plans are granted by the FitOnus team for now.';
