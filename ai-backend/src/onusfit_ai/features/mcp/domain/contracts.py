@@ -296,4 +296,22 @@ class CatalogIndexProtocol(Protocol):
     def search_by_name(self, query: str, limit: int = 5) -> list[Any]: ...
 
 
+class WorkoutPlanStoreProtocol(Protocol):
+    """Durable storage for an approved workout plan (Node owns the `workout_plans` table).
+
+    `save_workout_plan` must commit the plan before returning and return at least `{"plan_id": ...}`.
+    It must raise on failure, and the same `idempotency_key` must never create a second plan.
+    """
+
+    async def save_workout_plan(
+        self,
+        *,
+        user_id: str,
+        name: str,
+        plan: dict[str, Any],
+        idempotency_key: str,
+        request_id: str,
+    ) -> dict[str, Any]: ...
+
+
 ToolHandler = Callable[[dict[str, Any], str, str], Any]

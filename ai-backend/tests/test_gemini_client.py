@@ -258,6 +258,65 @@ def test_classifier_reads_retry_delay_and_model_specific_quota() -> None:
     assert c.kind == "QUOTA_EXHAUSTED_RPD" and c.is_retryable and not c.is_project_wide
 
 
+def _free_tier_429(quota_id: str, retry_delay: str) -> genai_errors.ClientError:
+    """A real-shaped free-tier 429: per-minute and per-day quotas share the `free_tier_requests` metric."""
+    return genai_errors.ClientError(
+        429,
+        {
+            "error": {
+                "code": 429,
+                "status": "RESOURCE_EXHAUSTED",
+                "message": "You exceeded your current quota. Quota exceeded for metric: "
+                "generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15",
+                "details": [
+                    {
+                        "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                        "violations": [
+                            {
+                                "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                                "quotaId": quota_id,
+                                "quotaDimensions": {"location": "global", "model": "primary"},
+                            }
+                        ],
+                    },
+                    {
+                        "@type": "type.googleapis.com/google.rpc.RetryInfo",
+                        "retryDelay": retry_delay,
+                    },
+                ],
+            }
+        },
+    )
+
+
+def test_free_tier_per_minute_limit_is_rpm_not_a_daily_quota() -> None:
+    c = classify_gemini_error(
+        _free_tier_429("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "33.5s")
+    )
+    assert (c.kind, c.is_retryable, c.is_project_wide) == ("RATE_LIMIT_RPM", True, False)
+    assert c.retry_after_seconds == 34  # fractional delays round up
+
+
+def test_free_tier_per_day_limit_is_rpd_by_quota_id() -> None:
+    c = classify_gemini_error(
+        _free_tier_429("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "20s")
+    )
+    assert (c.kind, c.is_retryable, c.is_project_wide) == ("QUOTA_EXHAUSTED_RPD", True, False)
+
+
+async def test_free_tier_per_minute_limit_falls_back_to_the_other_model() -> None:
+    sdk = FakeSdk(
+        {
+            "primary": _free_tier_429(
+                "GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "30s"
+            ),
+            "fallback": make_response(),
+        }
+    )
+    await run(GeminiClient("k", sdk_client=sdk))
+    assert sdk.calls == ["primary", "fallback"]
+
+
 async def test_text_only_call_sends_just_the_prompt() -> None:
     sdk = FakeSdk({"primary": make_response()})
     await run(GeminiClient("k", sdk_client=sdk))

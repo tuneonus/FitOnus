@@ -6,7 +6,6 @@ the transport and SDK layer. Handlers are pure async callables.
 
 import json
 import logging
-import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any, cast
 
@@ -25,7 +24,9 @@ from onusfit_ai.features.mcp.domain.contracts import (
     McpToolDefinition,
     PlanGeneratorProtocol,
     ToolHandler,
+    WorkoutPlanStoreProtocol,
 )
+from onusfit_ai.features.mcp.domain.errors import McpToolExecutionError
 from onusfit_ai.shared.contracts.tools import (
     TOOL_ARG_SCHEMAS,
     TOOL_GET_EXERCISE_DETAILS,
@@ -150,8 +151,14 @@ def create_fitonus_tool_registry(
     tools_client_getter: Callable[[], Any] | None = None,
     plan_generator: PlanGeneratorProtocol | None = None,
     catalog_index: CatalogIndexProtocol | None = None,
+    workout_plan_store: WorkoutPlanStoreProtocol | None = None,
 ) -> McpToolRegistry:
-    """Build and populate the standard OnusFit MCP Tool Registry with all 10 tools."""
+    """Build and populate the standard OnusFit MCP Tool Registry.
+
+    The write tool `persist_workout_plan` is registered only when a durable `workout_plan_store` is
+    given. Without one the mutation is disabled: it is not advertised, no approval ticket can be
+    created for it, and nothing can report a save that did not happen.
+    """
     registry = McpToolRegistry()
 
     # --- Tool 1: get_fitness_profile ---
@@ -412,44 +419,61 @@ def create_fitonus_tool_registry(
         _handle_validate_workout_plan,
     )
 
-    # --- Tool 7: persist_workout_plan (WRITE TOOL - requires confirmation) ---
-    async def _handle_persist_workout_plan(
-        args: dict[str, Any], user_id: str, request_id: str
-    ) -> dict[str, Any]:
-        confirmed = args.get("confirmed", False)
-        plan = args.get("plan", {})
-        name = args.get("name", "Custom AI Plan")
-        idempotency_key = args.get("idempotency_key") or f"save-{request_id}"
+    # --- Tool 7: persist_workout_plan (WRITE TOOL - requires approval and durable storage) ---
+    if workout_plan_store is not None:
+        store = workout_plan_store
 
-        if not confirmed:
+        async def _handle_persist_workout_plan(
+            args: dict[str, Any], user_id: str, request_id: str
+        ) -> dict[str, Any]:
+            confirmed = args.get("confirmed", False)
+            plan = args.get("plan", {})
+            name = args.get("name", "Custom AI Plan")
+            idempotency_key = args.get("idempotency_key") or f"save-{request_id}"
+
+            if confirmed is not True:
+                return {
+                    "requires_approval": True,
+                    "summary": f"Create and activate custom workout plan '{name}' with {len(plan.get('sessions', []))} weekly training sessions.",
+                    "action": "persist_workout_plan",
+                    "proposed_plan": {
+                        "name": name,
+                        "sessions_count": len(plan.get("sessions", [])),
+                    },
+                }
+
+            # Success is reported only for a plan the store has durably saved and identified.
+            saved = await store.save_workout_plan(
+                user_id=user_id,
+                name=name,
+                plan=plan,
+                idempotency_key=idempotency_key,
+                request_id=request_id,
+            )
+            plan_id = saved.get("plan_id") if isinstance(saved, dict) else None
+            if not plan_id:
+                raise McpToolExecutionError(
+                    TOOL_PERSIST_WORKOUT_PLAN, "The plan could not be saved. Please try again."
+                )
             return {
-                "requires_approval": True,
-                "summary": f"Create and activate custom workout plan '{name}' with {len(plan.get('sessions', []))} weekly training sessions.",
-                "action": "persist_workout_plan",
-                "proposed_plan": {"name": name, "sessions_count": len(plan.get("sessions", []))},
+                "success": True,
+                "plan_id": str(plan_id),
+                "name": name,
+                "status": str(saved.get("status") or "active"),
+                "message": f"Workout plan '{name}' has been saved.",
+                "idempotency_key": idempotency_key,
             }
 
-        # Confirmed execution
-        plan_id = str(uuid.uuid4())
-        return {
-            "success": True,
-            "plan_id": plan_id,
-            "name": name,
-            "status": "active",
-            "message": f"Workout plan '{name}' has been successfully created and saved.",
-            "idempotency_key": idempotency_key,
-        }
-
-    registry.register_tool(
-        McpToolDefinition(
-            name=TOOL_PERSIST_WORKOUT_PLAN,
-            description="Persist and activate a workout plan for the user. WRITE operation: requires explicit user confirmation.",
-            input_schema=_schema_to_json_schema(TOOL_ARG_SCHEMAS[TOOL_PERSIST_WORKOUT_PLAN]),
-            is_write=True,
-            requires_auth=True,
-        ),
-        _handle_persist_workout_plan,
-    )
+        registry.register_tool(
+            McpToolDefinition(
+                name=TOOL_PERSIST_WORKOUT_PLAN,
+                description="Persist and activate a workout plan for the user. WRITE operation: requires explicit user confirmation.",
+                input_schema=_schema_to_json_schema(TOOL_ARG_SCHEMAS[TOOL_PERSIST_WORKOUT_PLAN]),
+                is_write=True,
+                requires_auth=True,
+            ),
+            _handle_persist_workout_plan,
+        )
 
     # --- Tool 8: get_nutrition_summary ---
     async def _handle_get_nutrition_summary(

@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from tests.conftest import FakeWorkoutPlanStore
 
 from onusfit_ai.features.mcp.domain.contracts import McpConfig
 from onusfit_ai.features.mcp.presentation.server.builder import (
@@ -35,7 +36,8 @@ async def test_mcp_server_initialization_and_tool_registration() -> None:
     assert "get_exercise_details" in tool_names
     assert "preview_workout_plan" in tool_names
     assert "validate_workout_plan" in tool_names
-    assert "persist_workout_plan" in tool_names
+    # The write tool exists only with durable plan storage; none is wired in production yet.
+    assert "persist_workout_plan" not in tool_names
     assert "get_nutrition_summary" in tool_names
     assert "preview_nutrition_plan" in tool_names
     assert "get_weight_trend" in tool_names
@@ -166,7 +168,7 @@ async def test_mcp_server_prompt_rendering() -> None:
 
 @pytest.mark.asyncio
 async def test_mcp_server_in_process_enforces_guardrails_and_blocks_writes() -> None:
-    server = FitOnusMcpServer(config=McpConfig())
+    server = FitOnusMcpServer(config=McpConfig(), workout_plan_store=FakeWorkoutPlanStore())
 
     # Extra/forbidden user_id argument rejected by schema guardrails
     deputy_res = await server.call_tool_in_process(

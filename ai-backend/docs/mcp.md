@@ -56,7 +56,7 @@ Both paths use `application/reliability.py` for limits, deadlines, retries, outp
 ## Limitations
 
 - Limits, approval tickets, and idempotency records are per process. The Python service has no Redis client, because Phase 02 added Redis to Node only. With several instances, each instance enforces its own budget.
-- The `persist_workout_plan` handler is still a placeholder: it returns a generated `plan_id` and persists nothing. Writes stay disabled in the coach paths.
+- `persist_workout_plan` is registered only when a durable `WorkoutPlanStoreProtocol` is passed to `create_fitonus_tool_registry` (or `FitOnusMcpServer`). No store is wired yet, because approved plans cannot be saved to `workout_plans` until planner catalog IDs match `exercises`. Until then the tool is not listed, no approval ticket can be created for it, and calls fail. With a store, success is returned only after an approved save that returns a `plan_id`. Writes also stay disabled in the coach paths.
 - The stdio and streamable HTTP transports have no authentication layer of their own. Without a bound identity and tools client, their calls fail closed.
 
 ## Tests

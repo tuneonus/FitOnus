@@ -18,6 +18,7 @@ if str(_SRC_ROOT) not in sys.path:
 from tests.conftest import FakeLlm
 from tests.evals.datasets.loader import load_benchmark_dataset
 from tests.evals.gates import evaluate_regression_gate, load_baseline_file
+from tests.evals.models import DEFAULT_EVAL_PRIMARY_MODEL
 from tests.evals.reporter import generate_json_report, generate_markdown_report
 from tests.evals.runner import main, run_live_evaluation, run_offline_evaluation
 
@@ -134,7 +135,7 @@ def test_live_evaluation_with_mock_llm(tmp_path: Path) -> None:
     for r in results:
         assert "duration_ms" in r
         assert "token_usage" in r
-        assert r["model"] == "gemini-2.5-flash"
+        assert r["model"] == DEFAULT_EVAL_PRIMARY_MODEL
         assert r["is_fallback"] is False
 
     json_path = tmp_path / "live_report.json"

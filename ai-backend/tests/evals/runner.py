@@ -60,6 +60,7 @@ from tests.evals.live_suites import (
     run_live_memory_case,
     run_live_rag_case,
 )
+from tests.evals.models import DEFAULT_EVAL_FALLBACK_MODEL, DEFAULT_EVAL_PRIMARY_MODEL
 from tests.evals.reporter import generate_json_report, generate_markdown_report
 from tests.evals.schemas import (
     BenchmarkRunConfig,
@@ -384,7 +385,7 @@ def run_offline_evaluation(dataset_key: str | None = None) -> list[dict[str, Any
                     extra_fields["performance"] = perf_data
                     extra_fields["token_usage"] = {
                         "model": cand.get(
-                            "model", case.input_payload.get("model", "gemini-2.5-flash-lite")
+                            "model", case.input_payload.get("model", DEFAULT_EVAL_PRIMARY_MODEL)
                         ),
                         "input_tokens": perf_data.get("input_tokens", 0),
                         "output_tokens": perf_data.get("output_tokens", 0),
@@ -542,8 +543,8 @@ async def run_live_evaluation(
         pacer = PacedLlm(llm, min_call_interval_s, sleep=sleep)
         llm = pacer
 
-    primary = primary_model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-    fallback = fallback_model or os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash-lite")
+    primary = primary_model or os.getenv("GEMINI_MODEL", DEFAULT_EVAL_PRIMARY_MODEL)
+    fallback = fallback_model or os.getenv("GEMINI_FALLBACK_MODEL", DEFAULT_EVAL_FALLBACK_MODEL)
 
     cases = _load_cases(dataset_key)
 

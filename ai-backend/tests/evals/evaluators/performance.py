@@ -7,6 +7,7 @@ for deterministic cost verification across non-streaming and SSE streaming fixtu
 import math
 from typing import Any
 
+from tests.evals.models import DEFAULT_EVAL_PRIMARY_MODEL
 from tests.evals.schemas import EvaluationMetricResult, PerformanceEvalMetrics
 
 from onusfit_ai.shared.logging.metrics import estimate_cost_usd
@@ -93,7 +94,7 @@ class PerformanceEvaluator:
         checks = 0
         passed_checks = 0
 
-        model = str(candidate.get("model", input_payload.get("model", "gemini-2.5-flash-lite")))
+        model = str(candidate.get("model", input_payload.get("model", DEFAULT_EVAL_PRIMARY_MODEL)))
         duration_ms = float(candidate.get("duration_ms", 0.0))
         ttft_ms_raw = candidate.get("ttft_ms")
         ttft_ms = float(ttft_ms_raw) if ttft_ms_raw is not None else None

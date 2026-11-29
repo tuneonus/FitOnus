@@ -58,9 +58,10 @@ def _extract_retry_seconds(text: str, details: list[dict[str, Any]]) -> int:
     for detail in details:
         delay = detail.get("retryDelay")
         if delay:
-            match = re.fullmatch(r"(\d+)s?", str(delay))
-            if match:
-                return int(match.group(1))
+            match = re.fullmatch(r"(\d+)(\.\d+)?s?", str(delay))
+            if match:  # Google sends e.g. "33s" or "33.5s"; round up so the cooldown is never short
+                fraction = match.group(2)
+                return int(match.group(1)) + (1 if fraction and float(fraction) > 0 else 0)
     match = re.search(r"retry (?:in|after) (\d+)s", text, re.IGNORECASE)
     if match:
         return int(match.group(1))
@@ -69,6 +70,41 @@ def _extract_retry_seconds(text: str, details: list[dict[str, Any]]) -> int:
         hours, minutes, seconds = (int(g or 0) for g in match.groups())
         return hours * 3600 + minutes * 60 + seconds
     return 0
+
+
+def _quota_ids(details: list[dict[str, Any]]) -> list[str]:
+    """`quotaId` of each QuotaFailure violation.
+
+    Example: "GenerateRequestsPerMinutePerProjectPerModel-FreeTier".
+    """
+    return [
+        str(violation.get("quotaId") or "")
+        for detail in details
+        for violation in detail.get("violations", []) or []
+        if isinstance(violation, dict)
+    ]
+
+
+_DAILY_TEXT = ("requests per day", "per day limit exceeded", "GenerateRequestsPerDay")
+_MINUTE_TEXT = ("requests per minute", "per minute limit exceeded", "PerMinute")
+
+
+def _is_daily_quota(text: str, details: list[dict[str, Any]], retry_seconds: int) -> bool:
+    """Tell a daily quota (RPD) from a per-minute one (RPM).
+
+    The structured `quotaId` decides when present: any "PerDay" violation is daily. The quota
+    metric name is not used, because free-tier per-minute AND per-day quotas share it
+    (`generate_content_free_tier_requests`); reading it as "daily" labelled per-minute limits
+    RPD and skipped the fallback model.
+    """
+    quota_ids = [quota_id for quota_id in _quota_ids(details) if quota_id]
+    if quota_ids:
+        return any("PerDay" in quota_id for quota_id in quota_ids)
+    if any(marker in text for marker in _DAILY_TEXT):
+        return True
+    if any(marker in text for marker in _MINUTE_TEXT):
+        return False
+    return retry_seconds > 600  # a wait of more than 10 minutes means a daily quota
 
 
 def _is_model_specific_quota(details: list[dict[str, Any]]) -> bool:
@@ -109,14 +145,7 @@ def classify_gemini_error(exc: BaseException) -> ClassifiedError:
     model_specific = _is_model_specific_quota(details)
 
     if code == 429 or status == "RESOURCE_EXHAUSTED" or "RESOURCE_EXHAUSTED" in text:
-        is_daily = (
-            "requests per day" in text
-            or "per day limit exceeded" in text
-            or "GenerateRequestsPerDay" in text
-            or "free_tier_requests" in text
-            or retry_seconds > 600  # a wait of more than 10 minutes means a daily quota
-        )
-        if is_daily:
+        if _is_daily_quota(text, details, retry_seconds):
             return ClassifiedError(
                 "QUOTA_EXHAUSTED_RPD",
                 is_retryable=model_specific,  # another model may still have quota

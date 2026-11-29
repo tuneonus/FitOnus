@@ -1,6 +1,7 @@
 """Unit tests for AgentToolOrchestrator and concurrent execution."""
 
 import pytest
+from tests.conftest import FakeWorkoutPlanStore
 
 from onusfit_ai.features.mcp.application.orchestrator import AgentToolOrchestrator
 from onusfit_ai.features.mcp.application.registry import create_fitonus_tool_registry
@@ -59,7 +60,7 @@ async def test_orchestrator_parallel_read_only_execution() -> None:
 
 @pytest.mark.asyncio
 async def test_orchestrator_blocks_write_tools_in_parallel_execution() -> None:
-    registry = create_fitonus_tool_registry()
+    registry = create_fitonus_tool_registry(workout_plan_store=FakeWorkoutPlanStore())
     orchestrator = AgentToolOrchestrator(registry=registry)
 
     calls = [

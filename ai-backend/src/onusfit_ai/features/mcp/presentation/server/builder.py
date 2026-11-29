@@ -23,6 +23,7 @@ from onusfit_ai.features.mcp.domain.contracts import (
     McpConfig,
     McpToolResult,
     PlanGeneratorProtocol,
+    WorkoutPlanStoreProtocol,
 )
 from onusfit_ai.shared.tools.client import get_request_tools_client
 
@@ -45,6 +46,7 @@ class FitOnusMcpServer:
         tools_client_getter: Callable[[], Any] | None = None,
         plan_generator: PlanGeneratorProtocol | None = None,
         catalog_index: CatalogIndexProtocol | None = None,
+        workout_plan_store: WorkoutPlanStoreProtocol | None = None,
     ) -> None:
         self.config = config or McpConfig()
         self.guardrails = McpSecurityGuardrails(self.config)
@@ -54,6 +56,7 @@ class FitOnusMcpServer:
             tools_client_getter=tools_client_getter,
             plan_generator=plan_generator,
             catalog_index=catalog_index,
+            workout_plan_store=workout_plan_store,
         )
         self.server = MCPServer(
             name=self.config.server_name,
@@ -189,6 +192,7 @@ def get_fitonus_mcp_server(
     tools_client_getter: Callable[[], Any] | None = None,
     plan_generator: PlanGeneratorProtocol | None = None,
     catalog_index: CatalogIndexProtocol | None = None,
+    workout_plan_store: WorkoutPlanStoreProtocol | None = None,
 ) -> FitOnusMcpServer:
     """Factory / singleton accessor for FitOnus MCPServer."""
     global _singleton_server
@@ -200,6 +204,7 @@ def get_fitonus_mcp_server(
             tools_client_getter=tools_client_getter or get_request_tools_client,
             plan_generator=plan_generator,
             catalog_index=catalog_index,
+            workout_plan_store=workout_plan_store,
         )
     return _singleton_server
 

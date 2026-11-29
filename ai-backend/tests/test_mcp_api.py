@@ -1,9 +1,16 @@
 """Integration tests for FastAPI MCP endpoints."""
 
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
+from tests.conftest import FakeWorkoutPlanStore
 
 from conftest import make_token
+from onusfit_ai.features.mcp.presentation.server.builder import (
+    get_fitonus_mcp_server,
+    reset_fitonus_mcp_server,
+)
 
 MCP_BASE = "/internal/v1/mcp"
 USER_ID = "11111111-1111-1111-1111-111111111111"
@@ -13,6 +20,16 @@ USER_ID = "11111111-1111-1111-1111-111111111111"
 def _mcp_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     # The MCP routes exist only while MCP is enabled (Phase 07).
     monkeypatch.setenv("MCP_ENABLED", "true")
+
+
+@pytest.fixture
+def plan_store() -> Iterator[FakeWorkoutPlanStore]:
+    """Wire a durable plan store into the shared MCP server, so the write tool is enabled."""
+    store = FakeWorkoutPlanStore()
+    reset_fitonus_mcp_server()
+    get_fitonus_mcp_server(workout_plan_store=store)
+    yield store
+    reset_fitonus_mcp_server()
 
 
 def mcp_auth_headers(sub: str = USER_ID, scope: str = "ai:tools:read") -> dict[str, str]:
@@ -46,7 +63,7 @@ def test_mcp_list_tools_endpoint(client: TestClient) -> None:
     names = {t["name"] for t in tools}
     assert "get_fitness_profile" in names
     assert "preview_workout_plan" in names
-    assert "persist_workout_plan" in names
+    assert "persist_workout_plan" not in names  # disabled until durable plan storage exists
 
 
 def test_mcp_execute_tool_success_and_isolation(client: TestClient) -> None:
@@ -116,7 +133,9 @@ def test_mcp_prompts_endpoints(client: TestClient) -> None:
     assert "strength" in get_p.json()["messages"][0]["content"]
 
 
-def test_mcp_hitl_approval_confirmation_flow(client: TestClient) -> None:
+def test_mcp_hitl_approval_confirmation_flow(
+    client: TestClient, plan_store: FakeWorkoutPlanStore
+) -> None:
     # 1. Unconfirmed write creates approval ticket
     write_payload = {
         "tool_name": "persist_workout_plan",
@@ -147,6 +166,7 @@ def test_mcp_hitl_approval_confirmation_flow(client: TestClient) -> None:
     data = confirm_res.json()
     assert data["is_error"] is False
     assert data["structured_data"]["success"] is True
+    assert len(plan_store.saves) == 1  # success only after the store saved the plan
     assert data["structured_data"]["name"] == "API Confirmed Plan"
 
     # 3. Replay of same ticket is forbidden (403)
@@ -159,7 +179,7 @@ def test_mcp_hitl_approval_confirmation_flow(client: TestClient) -> None:
 
 
 def test_mcp_api_blocks_direct_confirmed_and_empty_subject_and_cross_user_confirm(
-    client: TestClient,
+    client: TestClient, plan_store: FakeWorkoutPlanStore
 ) -> None:
     # 1. Direct confirmed=True on /tools/execute is forbidden (403)
     direct_res = client.post(

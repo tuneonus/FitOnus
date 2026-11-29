@@ -3,6 +3,7 @@
 import time
 
 import pytest
+from tests.conftest import FakeWorkoutPlanStore
 
 from onusfit_ai.features.mcp.application.orchestrator import (
     AgentToolOrchestrator,
@@ -19,7 +20,7 @@ from onusfit_ai.features.mcp.domain.errors import McpError, McpSecurityError
 
 @pytest.mark.asyncio
 async def test_hitl_write_operation_triggers_approval_requirement() -> None:
-    registry = create_fitonus_tool_registry()
+    registry = create_fitonus_tool_registry(workout_plan_store=FakeWorkoutPlanStore())
     approval_mgr = ApprovalManager()
     orchestrator = AgentToolOrchestrator(registry=registry, approval_manager=approval_mgr)
 
@@ -48,7 +49,8 @@ async def test_hitl_write_operation_triggers_approval_requirement() -> None:
 
 @pytest.mark.asyncio
 async def test_hitl_user_confirmation_executes_write_operation() -> None:
-    registry = create_fitonus_tool_registry()
+    store = FakeWorkoutPlanStore(plan_id="saved-plan-7")
+    registry = create_fitonus_tool_registry(workout_plan_store=store)
     approval_mgr = ApprovalManager()
     orchestrator = AgentToolOrchestrator(registry=registry, approval_manager=approval_mgr)
 
@@ -62,6 +64,7 @@ async def test_hitl_user_confirmation_executes_write_operation() -> None:
         )
     )
     assert unconfirmed.requires_approval is True
+    assert store.saves == []  # nothing is saved before the member approves
     ticket_id = unconfirmed.approval_ticket.approval_id
 
     # 2. Confirm and execute
@@ -74,12 +77,54 @@ async def test_hitl_user_confirmation_executes_write_operation() -> None:
     assert confirmed.requires_approval is False
     assert confirmed.structured_data["success"] is True
     assert confirmed.structured_data["name"] == "Strength Split"
-    assert "plan_id" in confirmed.structured_data
+    assert confirmed.structured_data["plan_id"] == "saved-plan-7"  # the id the store returned
+    assert [(x["user_id"], x["name"]) for x in store.saves] == [("user-hitl-2", "Strength Split")]
+
+
+@pytest.mark.asyncio
+async def test_persist_workout_plan_is_disabled_without_durable_storage() -> None:
+    registry = create_fitonus_tool_registry()
+    assert registry.get_tool("persist_workout_plan") is None
+    assert "persist_workout_plan" not in {t.name for t in registry.list_tools()}
+
+    orchestrator = AgentToolOrchestrator(registry=registry, approval_manager=ApprovalManager())
+    result = await orchestrator.execute_tool(
+        McpToolCall(
+            tool_name="persist_workout_plan",
+            arguments={"plan": {"sessions": []}, "name": "Strength Split"},
+            user_id="user-hitl-3",
+            request_id="req-hitl-3",
+        )
+    )
+    assert result.is_error is True
+    assert result.requires_approval is False and result.approval_ticket is None
+    assert "success" not in (result.structured_data or {})
+
+
+@pytest.mark.asyncio
+async def test_persist_workout_plan_never_reports_success_without_a_saved_plan_id() -> None:
+    registry = create_fitonus_tool_registry(workout_plan_store=FakeWorkoutPlanStore(plan_id=None))
+    orchestrator = AgentToolOrchestrator(registry=registry, approval_manager=ApprovalManager())
+    unconfirmed = await orchestrator.execute_tool(
+        McpToolCall(
+            tool_name="persist_workout_plan",
+            arguments={"plan": {"sessions": []}, "name": "Lost Plan"},
+            user_id="user-hitl-4",
+            request_id="req-hitl-4",
+        )
+    )
+    confirmed = await orchestrator.confirm_and_execute(
+        approval_id=unconfirmed.approval_ticket.approval_id,
+        user_id="user-hitl-4",
+        request_id="req-confirm-4",
+    )
+    assert confirmed.is_error is True
+    assert "success" not in (confirmed.structured_data or {})
 
 
 @pytest.mark.asyncio
 async def test_hitl_cross_user_approval_is_forbidden() -> None:
-    registry = create_fitonus_tool_registry()
+    registry = create_fitonus_tool_registry(workout_plan_store=FakeWorkoutPlanStore())
     approval_mgr = ApprovalManager()
     orchestrator = AgentToolOrchestrator(registry=registry, approval_manager=approval_mgr)
 
@@ -123,7 +168,7 @@ async def test_hitl_expired_ticket_rejected() -> None:
 
 @pytest.mark.asyncio
 async def test_idempotency_prevents_duplicate_mutations() -> None:
-    registry = create_fitonus_tool_registry()
+    registry = create_fitonus_tool_registry(workout_plan_store=FakeWorkoutPlanStore())
     idempotency_mgr = IdempotencyManager()
     orchestrator = AgentToolOrchestrator(registry=registry, idempotency_manager=idempotency_mgr)
 
@@ -181,7 +226,7 @@ async def test_idempotency_prevents_duplicate_mutations() -> None:
 
 @pytest.mark.asyncio
 async def test_hitl_blocks_direct_confirmed_bypass() -> None:
-    registry = create_fitonus_tool_registry()
+    registry = create_fitonus_tool_registry(workout_plan_store=FakeWorkoutPlanStore())
     orchestrator = AgentToolOrchestrator(registry=registry)
 
     bypass_call = McpToolCall(
@@ -197,7 +242,7 @@ async def test_hitl_blocks_direct_confirmed_bypass() -> None:
 
 @pytest.mark.asyncio
 async def test_hitl_ticket_replay_and_payload_binding_enforced() -> None:
-    registry = create_fitonus_tool_registry()
+    registry = create_fitonus_tool_registry(workout_plan_store=FakeWorkoutPlanStore())
     approval_mgr = ApprovalManager()
     orchestrator = AgentToolOrchestrator(registry=registry, approval_manager=approval_mgr)
 
@@ -243,7 +288,7 @@ async def test_hitl_ticket_replay_and_payload_binding_enforced() -> None:
 
 @pytest.mark.asyncio
 async def test_idempotency_is_user_scoped_and_rejects_conflicting_payloads() -> None:
-    registry = create_fitonus_tool_registry()
+    registry = create_fitonus_tool_registry(workout_plan_store=FakeWorkoutPlanStore())
     idempotency_mgr = IdempotencyManager()
     orchestrator = AgentToolOrchestrator(registry=registry, idempotency_manager=idempotency_mgr)
 

@@ -20,6 +20,7 @@ from onusfit_ai.features.mcp.domain.contracts import (
     McpTransportType,
     PlanGeneratorProtocol,
     ToolHandler,
+    WorkoutPlanStoreProtocol,
 )
 from onusfit_ai.features.mcp.domain.errors import (
     McpApprovalRequiredError,
@@ -69,5 +70,6 @@ __all__ = [
     "McpTransportType",
     "McpUpstreamError",
     "PlanGeneratorProtocol",
+    "WorkoutPlanStoreProtocol",
     "ToolHandler",
 ]

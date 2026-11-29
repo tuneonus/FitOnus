@@ -65,6 +65,34 @@ def make_token(
     return jwt.encode(claims, secret, algorithm=algorithm)
 
 
+class FakeWorkoutPlanStore:
+    """In-memory durable workout plan store that records saves.
+
+    Each save gets a new id ("plan-1", "plan-2", ...) unless a fixed `plan_id` is given.
+    """
+
+    _AUTO = "auto"
+
+    def __init__(self, *, plan_id: str | None = _AUTO) -> None:
+        self._plan_id = plan_id
+        self.saves: list[dict[str, Any]] = []
+
+    async def save_workout_plan(
+        self,
+        *,
+        user_id: str,
+        name: str,
+        plan: dict[str, Any],
+        idempotency_key: str,
+        request_id: str,
+    ) -> dict[str, Any]:
+        self.saves.append(
+            {"user_id": user_id, "name": name, "plan": plan, "idempotency_key": idempotency_key}
+        )
+        plan_id = f"plan-{len(self.saves)}" if self._plan_id == self._AUTO else self._plan_id
+        return {"plan_id": plan_id, "status": "active"}
+
+
 class FakeLlm:
     """Records the prompt it receives and returns a canned reply (or raises)."""
 
