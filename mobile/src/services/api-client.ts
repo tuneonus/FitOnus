@@ -7,6 +7,7 @@ import { SecureStorageService } from './secure-storage';
 import { AuthRepository } from '../features/auth/api/auth-repository';
 import { useAuthStore } from '../features/auth/stores/auth-store';
 import { normalizeMobileApiError, type NormalizedError } from './error-normalizer';
+import { useAllowanceGateStore } from '../features/subscription/stores/allowance-gate-store';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -164,6 +165,10 @@ apiClient.interceptors.response.use(
     const normalized = normalizeMobileApiError(error);
     error.normalized = normalized;
     error.userMessage = normalized.userMessage;
+    // Weekly/monthly AI allowance refused: record it so Coach blocks and the upgrade sheet opens.
+    if (normalized.code === 'AI_ALLOWANCE_EXCEEDED') {
+      useAllowanceGateStore.getState().reportExceeded(error.response?.data?.error?.details);
+    }
 
     const errorData = error?.response?.data;
     const errorMessage = errorData?.error?.message || errorData?.message || normalized.userMessage;

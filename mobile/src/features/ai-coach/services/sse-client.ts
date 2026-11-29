@@ -3,6 +3,8 @@ export class SseStreamError extends Error {
   readonly code: string;
   readonly status?: number | undefined;
   readonly retryable: boolean;
+  /** The server error's `details`, when the HTTP error body carried one. */
+  readonly details?: unknown;
 
   constructor(
     code: string,
@@ -11,12 +13,14 @@ export class SseStreamError extends Error {
       status?: number | undefined;
       retryable?: boolean | undefined;
       cause?: unknown;
+      details?: unknown;
     },
   ) {
     super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
     this.code = code;
     this.status = options?.status;
     this.retryable = options?.retryable ?? true;
+    this.details = options?.details;
   }
 }
 
@@ -129,22 +133,24 @@ export type OpenSseStreamParams = {
 function parseHttpErrorBody(
   status: number,
   rawText: string,
-): { code: string; message: string; retryable: boolean } {
+): { code: string; message: string; retryable: boolean; details?: unknown } {
   let code = status === 429 ? 'RATE_LIMITED' : status === 422 ? 'FEATURE_DISABLED' : 'STREAM_HTTP_ERROR';
   let message = `Streaming request failed (${status})`;
+  let details: unknown;
   try {
     const json = JSON.parse(rawText) as {
-      error?: { code?: unknown; message?: unknown };
+      error?: { code?: unknown; message?: unknown; details?: unknown };
       message?: unknown;
     };
     if (typeof json.error?.code === 'string') code = json.error.code;
+    details = json.error?.details;
     if (typeof json.error?.message === 'string') message = json.error.message;
     else if (typeof json.message === 'string') message = json.message;
   } catch {
     // Plain text error body; keep generic safe message.
   }
   const retryable = status === 429 || status >= 500 || status === 408;
-  return { code, message, retryable };
+  return { code, message, retryable, details };
 }
 
 function streamViaXhr(params: {
@@ -230,6 +236,7 @@ function streamViaXhr(params: {
           new SseStreamError(parsedErr.code, parsedErr.message, {
             status: xhr.status,
             retryable: parsedErr.retryable,
+            details: parsedErr.details,
           }),
         );
         return;
@@ -315,6 +322,7 @@ export async function openCoachSseStream(params: OpenSseStreamParams): Promise<v
         throw new SseStreamError(parsedErr.code, parsedErr.message, {
           status: response.status,
           retryable: parsedErr.retryable,
+          details: parsedErr.details,
         });
       }
 

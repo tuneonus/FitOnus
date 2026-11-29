@@ -28,6 +28,7 @@ import { MaintenanceModal } from '@/shared/components/common/MaintenanceModal';
 import { ForceUpdateModal } from '@/shared/components/common/ForceUpdateModal';
 import { NotificationBridge } from '@/features/notifications/components/NotificationBridge';
 import { NotificationPermissionPrompt } from '@/features/notifications/components/NotificationPermissionPrompt';
+import { AllowanceUpgradeHost } from '@/features/subscription/components/AllowanceUpgradeHost';
 import { useRemoteConfigStore } from '@/features/app-config/store/remoteConfigStore';
 import { useTheme } from '@/hooks/use-theme';
 import { notificationService } from '@/services/notificationService';
@@ -306,6 +307,7 @@ export function AppShell() {
       <ForceUpdateModal />
       <NotificationBridge />
       <NotificationPermissionPrompt />
+      <AllowanceUpgradeHost />
     </View>
   );
 }

@@ -13,6 +13,10 @@ import { isAiCoachStreamingEnabled } from '@/shared/constants/featureFlags';
 import { speechService } from '../services/speech-service';
 import { useHealthStore } from '../../health-integration/store/healthStore';
 import { normalizeMobileApiError } from '@/services/error-normalizer';
+import {
+  isCoachBlockedLocally,
+  useAllowanceGateStore,
+} from '@/features/subscription/stores/allowance-gate-store';
 
 type CoachState = {
   conversationId: string | null;
@@ -301,6 +305,7 @@ async function sendToApi(
     if (isStaleStream()) return;
 
     const sseErr = err instanceof SseStreamError ? err : null;
+    if (sseErr?.code === 'AI_ALLOWANCE_EXCEEDED') useAllowanceGateStore.getState().reportExceeded(sseErr.details);
     const isCancelled = controller.signal.aborted || sseErr?.code === 'STREAM_CANCELLED';
 
     if (isCancelled) {
@@ -411,6 +416,12 @@ export const useCoachStore = create<CoachState>((set, get) => ({
   send: (text) => {
     const trimmed = text.trim();
     if (!trimmed || get().busy) return;
+    // A coach refusal still in force: offer the upgrade instead of sending a request the server will refuse.
+    const gate = useAllowanceGateStore.getState();
+    if (isCoachBlockedLocally(gate.block)) {
+      gate.openSheet();
+      return;
+    }
     const assistantId = newId();
     const userMessageId = newId();
 
@@ -456,6 +467,11 @@ export const useCoachStore = create<CoachState>((set, get) => ({
   },
   retry: (assistantId) => {
     if (get().busy) return;
+    const gate = useAllowanceGateStore.getState();
+    if (isCoachBlockedLocally(gate.block)) {
+      gate.openSheet();
+      return;
+    }
     const msgs = get().messages;
     const idx = msgs.findIndex((m) => m.id === assistantId);
     const userMsg = msgs
