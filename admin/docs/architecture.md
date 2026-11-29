@@ -17,6 +17,8 @@ The admin application uses Next.js App Router and TypeScript. Its package manife
 
 The API base is `NEXT_PUBLIC_API_URL`, defaulting to `http://localhost:3000/api/v1/admin`. The client sends a bearer token when present and includes credentials. Backend authentication and permission checks enforce access to admin routes. Update both API and UI contracts when changing payloads.
 
-Feature routes cover the dashboard, users, workouts, nutrition, challenges, notifications, settings, and audit logs. Gemini configuration and usage views live in `src/features/settings/`; provider calls and secret handling belong to the backend.
+Feature routes cover the dashboard, users, subscriptions, workouts, nutrition, challenges, notifications, settings, and audit logs. Gemini configuration and usage views live in `src/features/settings/`; provider calls and secret handling belong to the backend.
+
+Subscriptions (`src/features/subscriptions/`, route `/subscriptions`) is the monetization console: members, plans and pricing, AI allowances, access requests, analytics, and history. It calls the admin subscription API (backend phase M04, see [subscriptions](../../backend/docs/subscriptions.md)) only through `api.ts`. `capabilities.ts` marks price editing, access requests and subscription analytics unavailable because they have no backend API; those actions render disabled with the reason shown beside them, and their data renders a "not available yet" state, never placeholder values. Member search reuses the users API, all-member AI usage and cost reuse the settings analytics, and history links to the audit log.
 
 Use [setup](setup.md) for local commands and [backend architecture](../../backend/docs/architecture.md) for server boundaries. The source code is authoritative for route and session behavior.
