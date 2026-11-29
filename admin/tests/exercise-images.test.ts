@@ -60,6 +60,10 @@ const exercise = (overrides: Partial<Exercise> = {}): Exercise => ({
   primaryMuscles: ['quads'],
   secondaryMuscles: [],
   equipment: 'barbell',
+  // Optional in the admin type (an older backend omits them) but always sent now: an exercise not linked to terms.
+  muscleGroups: [],
+  equipmentId: null,
+  equipmentSlug: null,
   difficulty: 'beginner',
   isCompound: true,
   instructions: ['Stand'],

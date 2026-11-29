@@ -23,6 +23,26 @@ export type Exercise = {
   imageKey?: string | null;
   isCustom?: boolean;
   updatedAt?: string;
+  /** Slugs of the primary muscle-group terms (empty for an exercise the backend has not linked yet). */
+  primaryMuscleSlugs?: string[];
+  /** Slug of the equipment term, when linked. */
+  equipmentSlug?: string;
+};
+
+/** A muscle group or equipment term from `GET /workouts/exercises/taxonomy` (active terms only). */
+export type ExerciseTaxonomyTerm = {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  /** Library exercises using the term; 0 means filtering by it finds nothing. */
+  exerciseCount: number;
+};
+
+export type ExerciseTaxonomy = {
+  muscleGroups: ExerciseTaxonomyTerm[];
+  equipment: ExerciseTaxonomyTerm[];
 };
 
 export type PlannedExercise = {

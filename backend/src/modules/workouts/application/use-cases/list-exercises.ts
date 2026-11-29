@@ -1,11 +1,13 @@
 import type { PublicImageUrlResolver } from '../../../../shared/images/public-image-url.js';
 import { NO_EXERCISE_IMAGE_URLS } from '../../domain/exercise-image.js';
+import type { MuscleRole } from '../../domain/exercise-taxonomy.js';
 import type { IExerciseRepository } from '../ports.js';
 import { toExerciseView, type ExerciseView } from '../workout-view.js';
 
 export interface ListExercisesInput {
   search?: string;
   muscle?: string;
+  muscleRole?: MuscleRole;
   category?: string;
   equipment?: string;
   difficulty?: string;
@@ -30,6 +32,7 @@ export class ListExercisesUseCase {
     const { exercises, total } = await this.exerciseRepo.list({
       search: input.search,
       muscle: input.muscle,
+      muscleRole: input.muscleRole,
       category: input.category,
       equipment: input.equipment,
       difficulty: input.difficulty,

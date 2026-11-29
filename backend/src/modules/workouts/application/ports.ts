@@ -1,11 +1,16 @@
 import type { Exercise, ExerciseProps } from '../domain/exercise.js';
+import type { MuscleRole, TaxonomyKind, TaxonomyTerm } from '../domain/exercise-taxonomy.js';
 import type { PersonalRecord } from '../domain/personal-record.js';
 import type { WorkoutPlan } from '../domain/workout-plan.js';
 import type { WorkoutSession } from '../domain/workout-session.js';
 
 export interface ExerciseFilter {
   search?: string;
+  /** A muscle group slug or display name (any case). */
   muscle?: string;
+  /** Restricts `muscle` to exercises where it is primary or secondary. Omitted = either role. */
+  muscleRole?: MuscleRole;
+  /** An equipment slug or display name (any case). */
   category?: string;
   equipment?: string;
   difficulty?: string;
@@ -20,6 +25,34 @@ export interface IExerciseRepository {
   update(id: string, patch: Partial<ExerciseProps>): Promise<Exercise | null>;
   softDelete(id: string): Promise<boolean>;
   countAll(): Promise<number>;
+}
+
+export interface TaxonomyTermPatch {
+  name?: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+/**
+ * Muscle group and equipment vocabularies. Writes that change a name must run inside a unit of work: a rename also
+ * rewrites the display copy on the exercises that use the term.
+ */
+export interface IExerciseTaxonomyRepository {
+  /**
+   * False until migration 0042 has been applied. Meanwhile lists are empty, lookups find nothing and management
+   * writes answer 503; exercise saves keep the names they are given (the pre-taxonomy behaviour).
+   */
+  isAvailable(): Promise<boolean>;
+  list(kind: TaxonomyKind, options: { includeInactive: boolean }): Promise<TaxonomyTerm[]>;
+  findById(kind: TaxonomyKind, id: string): Promise<TaxonomyTerm | null>;
+  /** Terms (active or not) whose slug or case-insensitive name matches one of `values`. */
+  findByNames(kind: TaxonomyKind, values: readonly string[]): Promise<TaxonomyTerm[]>;
+  /** Throws `TAXONOMY_TERM_EXISTS` (409) when the slug or name is taken. */
+  create(kind: TaxonomyKind, term: { slug: string; name: string; sortOrder: number }): Promise<TaxonomyTerm>;
+  /** Null when the term does not exist. Throws `TAXONOMY_TERM_EXISTS` (409) when the new name is taken. */
+  update(kind: TaxonomyKind, id: string, patch: TaxonomyTermPatch): Promise<TaxonomyTerm | null>;
+  /** 'in_use' when any exercise, including a soft-deleted one, still refers to the term. */
+  delete(kind: TaxonomyKind, id: string): Promise<'deleted' | 'in_use' | 'not_found'>;
 }
 
 export interface WorkoutPlanFilter {

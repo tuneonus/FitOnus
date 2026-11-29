@@ -13,12 +13,16 @@ import { Reveal } from '@/shared/components/ui/Reveal';
 import { showToast } from '@/shared/stores/toastStore';
 import { useWorkoutStore } from '../store/workoutStore';
 import { workoutApi } from '../api/workout-api';
-import { filterExercises } from '../utils/premium-workout';
+import {
+  equipmentFilterOptions,
+  exerciseFilterParams,
+  filterExercises,
+  muscleFilterOptions,
+} from '../utils/premium-workout';
 import { useTheme } from '@/hooks/use-theme';
 import { premium } from '@/shared/theme/premium';
 import { ExerciseImage } from '../components/exercise-image';
 
-const muscles = ['All', 'Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Full body'];
 export function ExerciseLibraryScreen() {
   const { colors } = useTheme();
   const { navigate, goBack } = useNavigation();
@@ -27,17 +31,33 @@ export function ExerciseLibraryScreen() {
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('All');
   const [equipment, setEquipment] = useState('All');
-  const library = useQuery({
-    queryKey: ['exercises', 'premium-library'],
-    queryFn: () => workoutApi.getExercises({ limit: 100 }),
+  // Chip values are taxonomy slugs (or names when the taxonomy is unavailable); 'All' means no filter.
+  const filtersActive = muscle !== 'All' || equipment !== 'All';
+  const taxonomy = useQuery({
+    queryKey: ['exercises', 'taxonomy'],
+    queryFn: () => workoutApi.getExerciseTaxonomy(),
     retry: 1,
+    staleTime: 5 * 60 * 1000,
   });
-  const catalog = library.data?.exercises ?? savedCatalog;
+  // Muscle and equipment filters run on the server, so they cover the whole library, not only the first page.
+  const library = useQuery({
+    queryKey: ['exercises', 'premium-library', muscle, equipment],
+    queryFn: () => workoutApi.getExercises({ limit: 100, ...exerciseFilterParams(muscle, equipment) }),
+    retry: 1,
+    // Keep the previous list on screen while a new filter loads instead of flashing the skeleton.
+    placeholderData: (previous) => previous,
+  });
   useEffect(() => {
-    if (library.data) useWorkoutStore.setState({ catalog: library.data.exercises });
-  }, [library.data]);
-  const equipmentOptions = ['All', ...new Set(catalog.map((exercise) => exercise.equipment))];
-  const results = filterExercises(catalog, query, muscle, equipment);
+    // Only the unfiltered list is the catalog other screens look exercises up in.
+    if (library.data && !library.isPlaceholderData && !filtersActive) {
+      useWorkoutStore.setState({ catalog: library.data.exercises });
+    }
+  }, [library.data, library.isPlaceholderData, filtersActive]);
+  // Offline or failed: filter the saved catalog locally with the same rule.
+  const source = library.data?.exercises ?? savedCatalog;
+  const muscleOptions = muscleFilterOptions(taxonomy.data, savedCatalog);
+  const equipmentOptions = equipmentFilterOptions(taxonomy.data, savedCatalog);
+  const results = filterExercises(source, query, muscle, equipment);
   const clear = () => {
     setQuery('');
     setMuscle('All');
@@ -83,13 +103,13 @@ export function ExerciseLibraryScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
       >
-        {muscles.map((value) => (
+        {muscleOptions.map((option) => (
           <Chip
             appearance="premium"
-            key={value}
-            selected={muscle === value}
-            label={value}
-            onPress={() => setMuscle(value)}
+            key={option.value}
+            selected={muscle === option.value}
+            label={option.label}
+            onPress={() => setMuscle(option.value)}
           />
         ))}
       </ScrollView>
@@ -99,13 +119,13 @@ export function ExerciseLibraryScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
       >
-        {equipmentOptions.map((value) => (
+        {equipmentOptions.map((option) => (
           <Chip
             appearance="premium"
-            key={value}
-            selected={equipment === value}
-            label={value}
-            onPress={() => setEquipment(value)}
+            key={option.value}
+            selected={equipment === option.value}
+            label={option.label}
+            onPress={() => setEquipment(option.value)}
           />
         ))}
       </ScrollView>
@@ -131,7 +151,7 @@ export function ExerciseLibraryScreen() {
             <Skeleton key={key} height={96} radius={premium.radius.card} />
           ))}
         </View>
-      ) : catalog.length === 0 ? (
+      ) : !filtersActive && source.length === 0 ? (
         <EmptyState
           appearance="premium"
           icon={Dumbbell}

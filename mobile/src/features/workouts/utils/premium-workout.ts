@@ -1,25 +1,84 @@
-import type { Exercise, WorkoutLog } from '../types/workout';
+import type { Exercise, ExerciseTaxonomy, ExerciseTaxonomyTerm, WorkoutLog } from '../types/workout';
 
+const filterKey = (value: string) =>
+  value.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+
+/**
+ * Local filtering, the same rule the server applies: the muscle chip matches a PRIMARY muscle and the equipment chip
+ * the exercise's equipment, each by taxonomy slug or by name (any case, `-`/`_` treated as spaces). Used for search
+ * and as the offline fallback over the saved catalog.
+ */
 export function filterExercises(
   exercises: Exercise[],
   query: string,
   muscle: string,
   equipment: string,
 ): Exercise[] {
-  const key = (value: string) =>
-    value.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
   return exercises.filter((exercise) => {
     const muscles = [
       exercise.muscle ?? '',
       exercise.primaryMuscle ?? '',
       ...(exercise.primaryMuscles ?? []),
+      ...(exercise.primaryMuscleSlugs ?? []),
     ];
+    const equipments = [exercise.equipment, exercise.equipmentSlug ?? ''];
     return (
-      key(exercise.name).includes(key(query)) &&
-      (muscle === 'All' || muscles.some((value) => key(value) === key(muscle))) &&
-      (equipment === 'All' || key(exercise.equipment) === key(equipment))
+      filterKey(exercise.name).includes(filterKey(query)) &&
+      (muscle === 'All' || muscles.some((value) => filterKey(value) === filterKey(muscle))) &&
+      (equipment === 'All' || equipments.some((value) => filterKey(value) === filterKey(equipment)))
     );
   });
+}
+
+export type FilterOption = { value: string; label: string };
+export const ALL_FILTER: FilterOption = { value: 'All', label: 'All' };
+
+/**
+ * Filter chips. From the managed taxonomy when it loaded: only terms some exercise uses, in the admin's order, by
+ * slug. Otherwise (offline, or a backend without the taxonomy) derived from the catalog itself, by name, so every
+ * chip offered can match something.
+ */
+function filterOptions(
+  terms: readonly ExerciseTaxonomyTerm[] | undefined,
+  catalogValues: readonly (string | undefined)[],
+): FilterOption[] {
+  if (terms && terms.length > 0) {
+    const used = terms.filter((term) => term.exerciseCount > 0);
+    return [ALL_FILTER, ...used.map((term) => ({ value: term.slug, label: term.name }))];
+  }
+  const seen = new Set<string>();
+  const options: FilterOption[] = [ALL_FILTER];
+  for (const value of catalogValues) {
+    if (!value || seen.has(filterKey(value))) continue;
+    seen.add(filterKey(value));
+    options.push({ value, label: value });
+  }
+  return options;
+}
+
+export function muscleFilterOptions(taxonomy: ExerciseTaxonomy | undefined, catalog: Exercise[]): FilterOption[] {
+  return filterOptions(
+    taxonomy?.muscleGroups,
+    catalog.map((exercise) => exercise.primaryMuscles?.[0] ?? exercise.muscle),
+  );
+}
+
+export function equipmentFilterOptions(taxonomy: ExerciseTaxonomy | undefined, catalog: Exercise[]): FilterOption[] {
+  return filterOptions(
+    taxonomy?.equipment,
+    catalog.map((exercise) => exercise.equipment),
+  );
+}
+
+/** Server-side filter parameters for the chosen chips ('All' = no filter). */
+export function exerciseFilterParams(
+  muscle: string,
+  equipment: string,
+): { muscle?: string; muscleRole?: 'primary'; equipment?: string } {
+  return {
+    ...(muscle !== 'All' ? { muscle, muscleRole: 'primary' as const } : {}),
+    ...(equipment !== 'All' ? { equipment } : {}),
+  };
 }
 
 /** Reject invalid input instead of silently turning an incomplete edit into a zero set. */

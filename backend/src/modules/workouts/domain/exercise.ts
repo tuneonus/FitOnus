@@ -1,3 +1,5 @@
+import type { EquipmentRef, ExerciseMuscleRef } from './exercise-taxonomy.js';
+
 export const EXERCISE_DIFFICULTIES = ['beginner', 'intermediate', 'advanced'] as const;
 export type ExerciseDifficulty = (typeof EXERCISE_DIFFICULTIES)[number];
 
@@ -11,6 +13,13 @@ export interface ExerciseProps {
   primaryMuscles: string[];
   secondaryMuscles: string[];
   equipment: string;
+  /**
+   * Taxonomy terms (migration 0042), primary first then secondary, each in order. Empty for an exercise that has no
+   * link rows yet (written by code older than 0042): `primaryMuscles`/`secondaryMuscles` then come from the text copy.
+   */
+  muscleGroups?: readonly ExerciseMuscleRef[];
+  /** The equipment term, or null when the exercise is not linked yet (then `equipment` is the text copy). */
+  equipmentRef?: EquipmentRef | null;
   category: string;
   difficulty: ExerciseDifficulty;
   isCompound: boolean;
@@ -36,6 +45,8 @@ export class Exercise {
   readonly primaryMuscles: readonly string[];
   readonly secondaryMuscles: readonly string[];
   readonly equipment: string;
+  readonly muscleGroups: readonly ExerciseMuscleRef[];
+  readonly equipmentRef: EquipmentRef | null;
   readonly category: string;
   readonly difficulty: ExerciseDifficulty;
   readonly isCompound: boolean;
@@ -58,6 +69,8 @@ export class Exercise {
     this.primaryMuscles = Object.freeze([...props.primaryMuscles]);
     this.secondaryMuscles = Object.freeze([...props.secondaryMuscles]);
     this.equipment = props.equipment;
+    this.muscleGroups = Object.freeze((props.muscleGroups ?? []).map((ref) => ({ ...ref })));
+    this.equipmentRef = props.equipmentRef ? { ...props.equipmentRef } : null;
     this.category = props.category;
     this.difficulty = props.difficulty;
     this.isCompound = props.isCompound;

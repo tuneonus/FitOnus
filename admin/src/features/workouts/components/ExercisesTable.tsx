@@ -75,7 +75,7 @@ export function ExercisesTable({
               <tr>
                 <th scope="col" className="pl-5">Exercise</th>
                 <th scope="col">Category</th>
-                <th scope="col">Primary muscle</th>
+                <th scope="col">Muscles</th>
                 <th scope="col">Equipment</th>
                 <th scope="col">Difficulty</th>
                 <th scope="col">Type</th>
@@ -121,6 +121,9 @@ export function ExercisesTable({
                       {ex.primaryMuscles && ex.primaryMuscles.length > 0
                         ? ex.primaryMuscles.join(', ')
                         : ex.primaryMuscle || '—'}
+                      {ex.secondaryMuscles && ex.secondaryMuscles.length > 0 && (
+                        <p className="text-xs normal-case text-ink-500">+ {ex.secondaryMuscles.join(', ')}</p>
+                      )}
                     </td>
                     <td className="capitalize text-ink-300">{ex.equipment}</td>
                     <td>

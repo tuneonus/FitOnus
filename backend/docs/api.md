@@ -48,14 +48,15 @@ Error:
 | 403    | `FORBIDDEN`, `ACCOUNT_DISABLED`, `REGISTRATION_DISABLED`                                                                                       |
 | 404    | `ROUTE_NOT_FOUND`, `USER_NOT_FOUND`, `SESSION_NOT_FOUND`, `NOT_FOUND`                                                                          |
 | 405    | `METHOD_NOT_ALLOWED` (with an `Allow` header)                                                                                                  |
-| 409    | `EMAIL_ALREADY_EXISTS`, `VERSION_CONFLICT`, `INVALID_STATE_TRANSITION`, `IDEMPOTENCY_REQUEST_IN_PROGRESS`, `CONFLICT`                          |
+| 409    | `EMAIL_ALREADY_EXISTS`, `VERSION_CONFLICT`, `INVALID_STATE_TRANSITION`, `IDEMPOTENCY_REQUEST_IN_PROGRESS`, `CONFLICT`, `TAXONOMY_TERM_EXISTS`, `TAXONOMY_TERM_IN_USE` |
 | 413    | `PAYLOAD_TOO_LARGE`                                                                                                                            |
-| 422    | `IDEMPOTENCY_KEY_REUSED`, `CANNOT_CHANGE_OWN_STATUS`, `INVALID_CREDENTIALS` (change-password)                                                  |
+| 422    | `IDEMPOTENCY_KEY_REUSED`, `CANNOT_CHANGE_OWN_STATUS`, `INVALID_CREDENTIALS` (change-password), `TAXONOMY_TERM_UNKNOWN`, `TAXONOMY_TERM_INACTIVE` |
 | 429    | `RATE_LIMITED` (with `RateLimit` / `RateLimit-Policy` headers)                                                                                 |
 | 500    | `INTERNAL_ERROR`                                                                                                                               |
 | 503    | `SERVICE_UNAVAILABLE`                                                                                                                          |
 
-Codes are stable: clients may branch on them. Add new codes; never rename existing ones.
+Codes are stable: clients may branch on them. Add new codes; never rename existing ones. The exercise taxonomy codes
+and endpoints are described in [exercise-taxonomy.md](exercise-taxonomy.md).
 
 ## Endpoints
 

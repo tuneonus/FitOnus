@@ -24,6 +24,13 @@ describe('Admin Exercise Library — Phase 3 Contract & Verification Tests', () 
     primaryMuscle: 'Chest',
     secondaryMuscles: ['Triceps', 'Shoulders'],
     equipment: 'Barbell',
+    muscleGroups: [
+      { id: '0b6a3f0e-6c1d-4f7e-9a51-2a8f6c1d0e01', slug: 'chest', name: 'Chest', role: 'primary' },
+      { id: '0b6a3f0e-6c1d-4f7e-9a51-2a8f6c1d0e02', slug: 'triceps', name: 'Triceps', role: 'secondary' },
+      { id: '0b6a3f0e-6c1d-4f7e-9a51-2a8f6c1d0e03', slug: 'shoulders', name: 'Shoulders', role: 'secondary' },
+    ],
+    equipmentId: '0b6a3f0e-6c1d-4f7e-9a51-2a8f6c1d0e10',
+    equipmentSlug: 'barbell',
     difficulty: 'intermediate',
     isCompound: true,
     instructions: [

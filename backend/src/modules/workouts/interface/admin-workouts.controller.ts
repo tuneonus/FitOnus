@@ -10,18 +10,27 @@ import type { AdminManageExerciseUseCase } from '../application/use-cases/admin-
 import type { AdminManageTemplateUseCase } from '../application/use-cases/admin-manage-template.js';
 import type { GetWorkoutStatsUseCase, WorkoutStatsView } from '../application/use-cases/get-workout-stats.js';
 import type { ListExercisesUseCase } from '../application/use-cases/list-exercises.js';
+import type {
+  ExerciseTaxonomyView,
+  GetExerciseTaxonomyUseCase,
+  ManageExerciseTaxonomyUseCase,
+} from '../application/use-cases/manage-exercise-taxonomy.js';
+import type { TaxonomyTerm } from '../domain/exercise-taxonomy.js';
 import type { UploadExerciseImageUseCase } from '../application/use-cases/upload-exercise-image.js';
 import type { UploadWorkoutCoverUseCase } from '../application/use-cases/upload-workout-cover.js';
 import type { ExerciseView, WorkoutPlanView } from '../application/workout-view.js';
 import {
   createAdminTemplateRequest,
   createExerciseAdminRequest,
+  createTaxonomyTermRequest,
   deleteAdminTemplateRequest,
   deleteExerciseAdminRequest,
+  deleteTaxonomyTermRequest,
   listAdminTemplatesRequest,
   listExercisesRequest,
   updateAdminTemplateRequest,
   updateExerciseAdminRequest,
+  updateTaxonomyTermRequest,
 } from './workouts.schemas.js';
 
 export interface WorkoutAdminUseCases {
@@ -31,6 +40,8 @@ export interface WorkoutAdminUseCases {
   uploadWorkoutCover: UploadWorkoutCoverUseCase;
   manageTemplate: AdminManageTemplateUseCase;
   getStats: GetWorkoutStatsUseCase;
+  getTaxonomy: GetExerciseTaxonomyUseCase;
+  manageTaxonomy: ManageExerciseTaxonomyUseCase;
 }
 
 export type WorkoutAdminController = ReturnType<typeof createWorkoutAdminController>;
@@ -109,6 +120,54 @@ export function createWorkoutAdminController(useCases: WorkoutAdminUseCases) {
         userAgent: req.get('user-agent'),
       });
       return { data, headers: ADMIN_NO_CACHE_HEADERS, message: 'Exercise updated successfully' };
+    },
+
+    listTaxonomy: async (): Promise<RouteResult<ExerciseTaxonomyView>> => {
+      const data = await useCases.getTaxonomy.execute({ includeInactive: true });
+      return { data, headers: ADMIN_NO_CACHE_HEADERS, message: 'Exercise taxonomy retrieved successfully' };
+    },
+
+    createTaxonomyTerm: async (req: Request): Promise<RouteResult<TaxonomyTerm>> => {
+      const actor = requireActor(req);
+      const { params, body } = getValidated(req, createTaxonomyTermRequest);
+      const data = await useCases.manageTaxonomy.create(params.kind, body, {
+        adminId: actor.userId,
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      return {
+        data,
+        status: 201,
+        headers: ADMIN_NO_CACHE_HEADERS,
+        message: 'Taxonomy term created successfully',
+      };
+    },
+
+    updateTaxonomyTerm: async (req: Request): Promise<RouteResult<TaxonomyTerm>> => {
+      const actor = requireActor(req);
+      const { params, body } = getValidated(req, updateTaxonomyTermRequest);
+      const data = await useCases.manageTaxonomy.update(params.kind, params.id, body, {
+        adminId: actor.userId,
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      return { data, headers: ADMIN_NO_CACHE_HEADERS, message: 'Taxonomy term updated successfully' };
+    },
+
+    deleteTaxonomyTerm: async (req: Request): Promise<RouteResult<{ success: boolean }>> => {
+      const actor = requireActor(req);
+      const { params } = getValidated(req, deleteTaxonomyTermRequest);
+      await useCases.manageTaxonomy.delete(params.kind, params.id, {
+        adminId: actor.userId,
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      return {
+        data: { success: true },
+        status: 204,
+        headers: ADMIN_NO_CACHE_HEADERS,
+        message: 'Taxonomy term deleted successfully',
+      };
     },
 
     deleteExercise: async (req: Request): Promise<RouteResult<{ success: boolean }>> => {

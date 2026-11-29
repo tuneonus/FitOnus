@@ -1,5 +1,6 @@
 import type { PublicImageUrlResolver } from '../../../shared/images/public-image-url.js';
 import type { Exercise, ExerciseDifficulty } from '../domain/exercise.js';
+import type { ExerciseMuscleRef } from '../domain/exercise-taxonomy.js';
 import {
   displayableExternalUrl,
   effectiveImageUrl,
@@ -20,6 +21,14 @@ export interface ExerciseView {
   primaryMuscles: string[];
   secondaryMuscles: string[];
   equipment: string;
+  /**
+   * The managed muscle-group terms, primary first (migration 0042). `primaryMuscles`/`secondaryMuscles` stay the
+   * names of the same terms, so older clients keep working. Empty for an exercise not linked yet.
+   */
+  muscleGroups: ExerciseMuscleRef[];
+  /** The managed equipment term, or null for an exercise not linked yet (then `equipment` is the stored text). */
+  equipmentId: string | null;
+  equipmentSlug: string | null;
   category: string;
   difficulty: ExerciseDifficulty;
   isCompound: boolean;
@@ -56,6 +65,9 @@ export function toExerciseView(
     primaryMuscles: [...exercise.primaryMuscles],
     secondaryMuscles: [...exercise.secondaryMuscles],
     equipment: exercise.equipment,
+    muscleGroups: exercise.muscleGroups.map((ref) => ({ ...ref })),
+    equipmentId: exercise.equipmentRef?.id ?? null,
+    equipmentSlug: exercise.equipmentRef?.slug ?? null,
     category: exercise.category,
     difficulty: exercise.difficulty,
     isCompound: exercise.isCompound,
