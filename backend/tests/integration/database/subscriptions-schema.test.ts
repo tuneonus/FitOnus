@@ -532,17 +532,20 @@ describe('AI allowance policies and adjustments (migration 0037)', () => {
     await rejectsWith(adjust('override', 10, new Date(Date.now() - 86_400_000)), CHECK);
   });
 
-  it('records each usage warning once per member, period and threshold', async () => {
+  it('records each usage warning once per member, plan, period and threshold', async () => {
     const userId = await member();
-    const warn = (threshold: number) =>
+    const warn = (threshold: number, planCode = 'free') =>
       db.pool.query(
-        `INSERT INTO ai_allowance_warning_deliveries (user_id, period, period_start, threshold)
-         VALUES ($1, 'weekly', ai_allowance_period_start('weekly', now()), $2)`,
-        [userId, threshold],
+        `INSERT INTO ai_allowance_warning_deliveries (user_id, period, period_start, plan_code, threshold)
+         VALUES ($1, 'weekly', ai_allowance_period_start('weekly', now()), $3, $2)`,
+        [userId, threshold, planCode],
       );
     await warn(80);
     await warn(90);
     await rejectsWith(warn(80), UNIQUE);
+    await warn(80, 'pro'); // a plan change in the window gets its own warnings (M07-C)
+    await rejectsWith(warn(80, 'pro'), UNIQUE);
+    await rejectsWith(warn(80, 'gold'), FOREIGN_KEY);
     await rejectsWith(warn(0), CHECK);
   });
 
@@ -550,7 +553,8 @@ describe('AI allowance policies and adjustments (migration 0037)', () => {
     const userId = await member();
     const warn = (period: string, start: string) =>
       db.pool.query(
-        `INSERT INTO ai_allowance_warning_deliveries (user_id, period, period_start, threshold) VALUES ($1, $2, $3, 80)`,
+        `INSERT INTO ai_allowance_warning_deliveries (user_id, period, period_start, plan_code, threshold)
+         VALUES ($1, $2, $3, 'free', 80)`,
         [userId, period, start],
       );
     await warn('weekly', '2026-11-23'); // Monday

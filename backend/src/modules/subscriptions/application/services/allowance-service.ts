@@ -32,10 +32,11 @@ export interface AllowanceRepository {
   /** Non-revoked adjustments of the member that may affect the given windows (ending after `from`). */
   listAdjustments(userId: string, from: Date): Promise<AllowanceAdjustment[]>;
   activeUnitWeight(action: AiAllowanceAction): Promise<number | null>;
-  /** Inserts crossings, ignoring ones already recorded; returns those this call recorded. */
+  /** Inserts crossings for the plan, ignoring ones already recorded; returns those this call recorded. */
   recordThresholdCrossings(
     userId: string,
     crossings: readonly AllowanceThresholdCrossing[],
+    planCode: string,
   ): Promise<AllowanceThresholdCrossing[]>;
 }
 
@@ -77,7 +78,8 @@ export class SubscriptionAllowanceService {
   recordThresholdCrossings(
     userId: string,
     crossings: readonly AllowanceThresholdCrossing[],
+    planCode: string,
   ): Promise<AllowanceThresholdCrossing[]> {
-    return this.repo.recordThresholdCrossings(userId, crossings);
+    return this.repo.recordThresholdCrossings(userId, crossings, planCode);
   }
 }

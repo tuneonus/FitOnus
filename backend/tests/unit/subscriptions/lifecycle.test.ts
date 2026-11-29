@@ -74,11 +74,11 @@ describe('lifecycle notices', () => {
   it('sends the highest threshold per member and window, and drops windows that have reset', () => {
     const notices = usageWarningNotices(
       [
-        { userId: 'a', period: 'weekly', periodStart: '2026-11-23', threshold: 80 },
-        { userId: 'a', period: 'weekly', periodStart: '2026-11-23', threshold: 90 },
-        { userId: 'a', period: 'weekly', periodStart: '2026-11-16', threshold: 100 },
-        { userId: 'a', period: 'monthly', periodStart: '2026-11-01', threshold: 100 },
-        { userId: 'b', period: 'weekly', periodStart: '2026-11-23', threshold: 80 },
+        { userId: 'a', period: 'weekly', periodStart: '2026-11-23', planCode: 'plus', threshold: 80 },
+        { userId: 'a', period: 'weekly', periodStart: '2026-11-23', planCode: 'plus', threshold: 90 },
+        { userId: 'a', period: 'weekly', periodStart: '2026-11-16', planCode: 'plus', threshold: 100 },
+        { userId: 'a', period: 'monthly', periodStart: '2026-11-01', planCode: 'plus', threshold: 100 },
+        { userId: 'b', period: 'weekly', periodStart: '2026-11-23', planCode: 'plus', threshold: 80 },
       ],
       now,
     );

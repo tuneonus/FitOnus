@@ -347,7 +347,7 @@ export class PgSubscriptionAdminRepository implements SubscriptionAdminRepositor
     }));
   }
 
-  async warnings(userId: string, periodStarts: readonly string[]): Promise<WarningRecord[]> {
+  async warnings(userId: string, periodStarts: readonly string[], planCode: string): Promise<WarningRecord[]> {
     if (periodStarts.length === 0) return [];
     const { rows } = await this.db.query<{
       period: AllowancePeriod;
@@ -357,9 +357,9 @@ export class PgSubscriptionAdminRepository implements SubscriptionAdminRepositor
     }>(
       `SELECT period, period_start::text AS period_start, threshold, delivered_at
          FROM ai_allowance_warning_deliveries
-        WHERE user_id = $1 AND period_start = ANY($2::date[])
+        WHERE user_id = $1 AND period_start = ANY($2::date[]) AND plan_code = $3
         ORDER BY period, period_start, threshold`,
-      [userId, periodStarts],
+      [userId, periodStarts, planCode],
     );
     return rows.map((r) => ({
       period: r.period,

@@ -227,7 +227,7 @@ export class CheckAndRecordAiQuotaUseCase {
 
   /**
    * Records every warning threshold (e.g. 80/90/100%) the member's usage has reached in each allowance window,
-   * once per member, period and threshold. `unitsRefunded` is what was given back after the charge (a cache hit).
+   * once per member, plan, period and threshold. `unitsRefunded` is what was given back after the charge (a cache hit).
    * Returns the crossings recorded by this call. Delivery (push/in-app) is a later phase.
    */
   async recordAllowanceWarnings(
@@ -237,7 +237,7 @@ export class CheckAndRecordAiQuotaUseCase {
     if (!this.allowance || !reservation.allowance) return [];
     const crossings = allowanceThresholdCrossings(reservation, unitsRefunded);
     if (crossings.length === 0) return [];
-    return this.allowance.recordThresholdCrossings(reservation.userId, crossings);
+    return this.allowance.recordThresholdCrossings(reservation.userId, crossings, reservation.allowance.planCode);
   }
 
   private assertFlagEnabled(

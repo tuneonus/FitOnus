@@ -134,6 +134,8 @@ export interface RecordedThresholdCrossing {
   period: AllowancePeriod;
   /** YYYY-MM-DD. */
   periodStart: string;
+  /** The plan whose limit was crossed. */
+  planCode: string;
   threshold: number;
 }
 

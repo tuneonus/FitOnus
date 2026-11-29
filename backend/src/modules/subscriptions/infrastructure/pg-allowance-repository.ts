@@ -66,19 +66,21 @@ export class PgAllowanceRepository implements AllowanceRepository {
   async recordThresholdCrossings(
     userId: string,
     crossings: readonly AllowanceThresholdCrossing[],
+    planCode: string,
   ): Promise<AllowanceThresholdCrossing[]> {
     if (crossings.length === 0) return [];
     const { rows } = await this.db.query<{ period: AllowancePeriod; period_start: string; threshold: number }>(
-      `INSERT INTO ai_allowance_warning_deliveries (user_id, period, period_start, threshold)
-       SELECT $1, c.period, c.period_start, c.threshold
+      `INSERT INTO ai_allowance_warning_deliveries (user_id, period, period_start, plan_code, threshold)
+       SELECT $1, c.period, c.period_start, $5, c.threshold
          FROM unnest($2::text[], $3::date[], $4::smallint[]) AS c(period, period_start, threshold)
-       ON CONFLICT (user_id, period, period_start, threshold) DO NOTHING
+       ON CONFLICT (user_id, period, period_start, plan_code, threshold) DO NOTHING
        RETURNING period, period_start::text AS period_start, threshold`,
       [
         userId,
         crossings.map((c) => c.period),
         crossings.map((c) => c.periodStart),
         crossings.map((c) => c.threshold),
+        planCode,
       ],
     );
     return rows.map((r) => ({ period: r.period, periodStart: r.period_start, threshold: r.threshold }));

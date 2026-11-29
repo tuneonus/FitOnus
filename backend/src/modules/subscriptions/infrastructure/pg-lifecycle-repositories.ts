@@ -188,9 +188,10 @@ export class PgSubscriptionLifecycleRepository implements SubscriptionLifecycleR
       user_id: string;
       period: AllowancePeriod;
       period_start: string;
+      plan_code: string;
       threshold: number;
     }>(
-      `SELECT user_id, period, to_char(period_start, 'YYYY-MM-DD') AS period_start, threshold
+      `SELECT user_id, period, to_char(period_start, 'YYYY-MM-DD') AS period_start, plan_code, threshold
          FROM ai_allowance_warning_deliveries
         WHERE notified_at IS NULL
         ORDER BY delivered_at
@@ -202,6 +203,7 @@ export class PgSubscriptionLifecycleRepository implements SubscriptionLifecycleR
       userId: r.user_id,
       period: r.period,
       periodStart: r.period_start,
+      planCode: r.plan_code,
       threshold: r.threshold,
     }));
   }
@@ -210,14 +212,16 @@ export class PgSubscriptionLifecycleRepository implements SubscriptionLifecycleR
     if (crossings.length === 0) return;
     await this.db.query(
       `UPDATE ai_allowance_warning_deliveries w SET notified_at = now()
-         FROM unnest($1::uuid[], $2::text[], $3::date[], $4::smallint[]) AS c(user_id, period, period_start, threshold)
+         FROM unnest($1::uuid[], $2::text[], $3::date[], $4::smallint[], $5::text[])
+              AS c(user_id, period, period_start, threshold, plan_code)
         WHERE w.user_id = c.user_id AND w.period = c.period AND w.period_start = c.period_start
-          AND w.threshold = c.threshold AND w.notified_at IS NULL`,
+          AND w.plan_code = c.plan_code AND w.threshold = c.threshold AND w.notified_at IS NULL`,
       [
         crossings.map((c) => c.userId),
         crossings.map((c) => c.period),
         crossings.map((c) => c.periodStart),
         crossings.map((c) => c.threshold),
+        crossings.map((c) => c.planCode),
       ],
     );
   }

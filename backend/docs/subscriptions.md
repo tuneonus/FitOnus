@@ -235,7 +235,7 @@ Per-member AI usage combines two sources:
 The response does not reconcile these two sources. A cache hit is a ledger request with no provider request, and one
 request can make several provider calls. `allowance.windows` shows the current UTC windows with `unitsUsed`,
 `unitsRemaining`, `percentUsed` and `resetsAt`. `allowance.warnings` lists the thresholds already recorded for those
-windows. Recorded warnings are delivered by the lifecycle pass below.
+windows on the member's current plan. Recorded warnings are delivered by the lifecycle pass below.
 
 Audit actions (`AuditAction` in `modules/admin/domain/admin-audit-log.ts`):
 
@@ -262,9 +262,12 @@ it. Each pass does the following:
    records `subscription_expiry_reminders (subscription_id, expires_at)` and queues "plan ends soon". An extension
    changes `expires_at`, so the new expiry gets its own reminder.
 3. **Usage warnings**: the AI quota records each threshold crossing (default 80/90/100%; a policy may set others) in
-   `ai_allowance_warning_deliveries`. The pass sends one notice per member and window for the highest new threshold,
-   skips windows that have already reset, and sets `notified_at` on every crossing it handled. Crossings recorded
-   before migration 0038 are marked as handled.
+   `ai_allowance_warning_deliveries`, once per member, plan, window and threshold (migration 0039), so a plan change
+   within a window gets the new plan's own warnings, and returning to an earlier plan does not repeat its warnings.
+   Before sending, the pass re-checks each crossing against the member's current plan and usage: crossings of another
+   plan, or thresholds no longer reached (e.g. "all used" on Free after an upgrade to Pro), are dropped. It sends one
+   notice per member and window for the highest remaining threshold, skips windows that have already reset, and sets
+   `notified_at` on every crossing it handled. Crossings recorded before migration 0038 are marked as handled.
 
 Notices are queued in the transaction that records them, so a notice is queued once. The queue is a
 `notification_campaigns` row with `origin = 'system'`, `category = 'subscription'`, `created_by = NULL` and audience

@@ -125,10 +125,14 @@ export interface AiAllowanceThresholdCrossing {
  */
 export interface AiAllowanceProvider {
   quote(userId: string, action: AiUsageActionType, now: Date): Promise<AiAllowanceQuote>;
-  /** Records threshold crossings once per member, period and threshold; returns the newly recorded ones. */
+  /**
+   * Records threshold crossings once per member, plan, period and threshold (`planCode` is the quote's plan, whose
+   * limit was crossed); returns the newly recorded ones.
+   */
   recordThresholdCrossings(
     userId: string,
     crossings: readonly AiAllowanceThresholdCrossing[],
+    planCode: string,
   ): Promise<AiAllowanceThresholdCrossing[]>;
 }
 

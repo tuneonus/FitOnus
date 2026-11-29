@@ -123,5 +123,6 @@ export interface SubscriptionAdminRepository {
   unitsInWindows(userId: string, windows: readonly { periodStart: string; periodEnd: string }[]): Promise<number[]>;
   /** Provider telemetry (tokens, cost) per feature for [from, to). */
   providerUsage(userId: string, from: Date, to: Date): Promise<ProviderUsageRow[]>;
-  warnings(userId: string, periodStarts: readonly string[]): Promise<WarningRecord[]>;
+  /** Recorded crossings of the given windows on the given (current) plan. */
+  warnings(userId: string, periodStarts: readonly string[], planCode: string): Promise<WarningRecord[]>;
 }

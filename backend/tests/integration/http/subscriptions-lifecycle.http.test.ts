@@ -1,5 +1,7 @@
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { markAiRequestDispatched } from '../../../src/shared/ai/ai-usage.js';
+import { isAppError } from '../../../src/shared/errors/app-error.js';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import {
   createTestContext,
   login,
@@ -367,9 +369,24 @@ describe('subscription lifecycle (M07-A) over HTTP (real container + PostgreSQL)
               to_char(ai_allowance_period_start('weekly', now() - interval '7 days'), 'YYYY-MM-DD') AS "lastWeek"`,
     );
     const { week, month, lastWeek } = thisWeek.rows[0]!;
+    // Warnings are re-checked against current usage before sending, so make the recorded thresholds true
+    // (TEST DATA: Free 10 units per week and per month, all 10 used today).
     await pool().query(
-      `INSERT INTO ai_allowance_warning_deliveries (user_id, period, period_start, threshold) VALUES
-         ($1, 'weekly', $2, 80), ($1, 'weekly', $2, 90), ($1, 'monthly', $3, 100), ($1, 'weekly', $4, 80)`,
+      `INSERT INTO ai_allowance_policies (plan_code, period, unit_limit) VALUES ('free', 'weekly', 10), ('free', 'monthly', 10)`,
+    );
+    await pool().query(
+      `INSERT INTO user_ai_usage (user_id, usage_date, action_type, request_count, allowance_units)
+       VALUES ($1, (now() AT TIME ZONE 'UTC')::date, 'coach_chat', 10, 10)`,
+      [member.id],
+    );
+    onTestFinished(async () => {
+      await pool().query(`DELETE FROM ai_allowance_policies WHERE plan_code = 'free'`);
+      await pool().query('DELETE FROM user_ai_usage WHERE user_id = $1', [member.id]);
+    });
+    await pool().query(
+      `INSERT INTO ai_allowance_warning_deliveries (user_id, period, period_start, plan_code, threshold) VALUES
+         ($1, 'weekly', $2, 'free', 80), ($1, 'weekly', $2, 'free', 90), ($1, 'monthly', $3, 'free', 100),
+         ($1, 'weekly', $4, 'free', 80)`,
       [member.id, week, month, lastWeek],
     );
     const summary = await runLifecycle();
@@ -398,5 +415,121 @@ describe('subscription lifecycle (M07-A) over HTTP (real container + PostgreSQL)
     } else {
       expect(await notices(member.id)).toHaveLength(1);
     }
+  });
+
+  // ------------------------------------------------------------------------------------------------ plan changes (M07-C)
+
+  describe('usage warnings across plan changes', () => {
+    /** TEST DATA allowances (weekly units); coach_chat costs 1 unit. */
+    const usePolicies = async (limits: Record<string, number>) => {
+      for (const [plan, limit] of Object.entries(limits)) {
+        await pool().query(`INSERT INTO ai_allowance_policies (plan_code, period, unit_limit) VALUES ($1, 'weekly', $2)`, [
+          plan,
+          limit,
+        ]);
+      }
+      onTestFinished(async () => {
+        await pool().query('DELETE FROM ai_allowance_policies');
+      });
+    };
+    const spend = async (userId: string, times = 1): Promise<string[]> => {
+      const outcomes: string[] = [];
+      for (let i = 0; i < times; i += 1) {
+        try {
+          await ctx.container.appSettings!.aiUsageGate.run({ userId, action: 'coach_chat' }, async () =>
+            markAiRequestDispatched(),
+          );
+          outcomes.push('ok');
+        } catch (error) {
+          if (!isAppError(error)) throw error;
+          outcomes.push(error.code);
+        }
+      }
+      return outcomes;
+    };
+    const titles = async (userId: string) => (await notices(userId)).map((n) => n.title);
+    const recorded = async (userId: string) =>
+      (
+        await pool().query<{ w: string }>(
+          `SELECT plan_code || ':' || threshold AS w FROM ai_allowance_warning_deliveries WHERE user_id = $1
+            ORDER BY plan_code, threshold`,
+          [userId],
+        )
+      ).rows.map((r) => r.w);
+    const ALL = 'You have used all of your weekly AI allowance';
+
+    it('warns again at 80/90% of the new plan after an upgrade in the same window', async () => {
+      await usePolicies({ free: 4, pro: 10 });
+      const user = await seedUser(pool());
+      expect(await spend(user.id, 5)).toEqual(['ok', 'ok', 'ok', 'ok', 'AI_ALLOWANCE_EXCEEDED']);
+      expect(await runLifecycle()).toMatchObject({ warningsProcessed: 3, usageWarnings: 1 });
+      expect(await titles(user.id)).toEqual([ALL]);
+
+      await api()
+        .post(`${ADMIN}/members/${user.id}/grant`)
+        .set(admin.auth)
+        .send({ planCode: 'pro', validity: { kind: 'monthly' } })
+        .expect(201);
+      expect(await spend(user.id, 4)).toEqual(['ok', 'ok', 'ok', 'ok']); // 8 of 10
+      expect(await recorded(user.id)).toEqual(['free:80', 'free:90', 'free:100', 'pro:80']);
+      expect((await runLifecycle()).usageWarnings).toBe(1);
+      expect(await spend(user.id)).toEqual(['ok']); // 9 of 10
+      expect((await runLifecycle()).usageWarnings).toBe(1);
+      expect(await titles(user.id)).toEqual([
+        ALL,
+        'You have used 80% of your weekly AI allowance',
+        'You have used 90% of your weekly AI allowance',
+      ]);
+
+      const view = await api().get(`${ADMIN}/members/${user.id}/ai-usage`).set(admin.auth);
+      expect(view.status).toBe(200);
+      // The administrator sees the current plan's crossings only.
+      expect(view.body.data.allowance.warnings.map((w: { threshold: number }) => w.threshold)).toEqual([80, 90]);
+    });
+
+    it('drops pending warnings of the previous plan after a downgrade and warns on the new plan', async () => {
+      await usePolicies({ plus: 9, pro: 10 });
+      const user = await seedUser(pool());
+      await api()
+        .post(`${ADMIN}/members/${user.id}/grant`)
+        .set(admin.auth)
+        .send({ planCode: 'pro', validity: { kind: 'monthly' } })
+        .expect(201);
+      expect(await spend(user.id, 8)).toEqual(Array(8).fill('ok')); // Pro 80% recorded, not yet notified
+
+      const down = await api()
+        .post(`${ADMIN}/members/${user.id}/change-plan`)
+        .set(admin.auth)
+        .send({ planCode: 'plus', reason: 'Downgrade' });
+      expect(down.status).toBe(200);
+      expect(down.body.data.direction).toBe('downgrade');
+      expect(await spend(user.id, 2)).toEqual(['ok', 'AI_ALLOWANCE_EXCEEDED']); // 9 of 9 on Plus
+
+      // Pro's 80% is stale; Plus's 80/90/100 collapse into one "all used" notice.
+      expect(await runLifecycle()).toMatchObject({ warningsProcessed: 4, usageWarnings: 1 });
+      expect(await titles(user.id)).toEqual([ALL]);
+    });
+
+    it('never repeats a warning across lifecycle runs or a return to an earlier plan', async () => {
+      await usePolicies({ free: 4, plus: 5 });
+      const user = await seedUser(pool());
+      expect(await spend(user.id, 4)).toEqual(Array(4).fill('ok')); // Free 100%
+      expect((await runLifecycle()).usageWarnings).toBe(1);
+      for (let i = 0; i < 3; i += 1) expect(await runLifecycle()).toMatchObject({ warningsProcessed: 0, usageWarnings: 0 });
+
+      await api()
+        .post(`${ADMIN}/members/${user.id}/grant`)
+        .set(admin.auth)
+        .send({ planCode: 'plus', validity: { kind: 'monthly' } })
+        .expect(201);
+      expect(await spend(user.id)).toEqual(['ok']); // Plus 5 of 5
+      expect((await runLifecycle()).usageWarnings).toBe(1);
+
+      // Back on Free in the same window: its warnings were already recorded, so nothing new is queued.
+      await api().post(`${ADMIN}/members/${user.id}/revoke`).set(admin.auth).send({ reason: 'Ended' }).expect(200);
+      expect(await spend(user.id)).toEqual(['AI_ALLOWANCE_EXCEEDED']);
+      expect((await runLifecycle()).usageWarnings).toBe(0);
+      expect(await titles(user.id)).toEqual([ALL, ALL]);
+    });
   });
 });

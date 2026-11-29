@@ -1,6 +1,12 @@
 import type { UnitOfWork } from '../../../../shared/application/unit-of-work.js';
 import { defaultPlanOf } from '../../domain/entitlement.js';
-import { EXPIRY_REMINDER_LEAD_MS, expiringSoonNotice, usageWarningNotices } from '../../domain/lifecycle.js';
+import type { AllowancePeriod } from '../../domain/allowance.js';
+import {
+  EXPIRY_REMINDER_LEAD_MS,
+  expiringSoonNotice,
+  usageWarningNotices,
+  type RecordedThresholdCrossing,
+} from '../../domain/lifecycle.js';
 import type {
   Clock,
   SubscriptionLifecycleRepository,
@@ -22,6 +28,15 @@ export interface LifecycleRunSummary {
 
 export const DEFAULT_LIFECYCLE_BATCH_SIZE = 100;
 
+/** The member's current plan and the thresholds their usage reaches now, per allowance window of that plan. */
+export type ReachedThresholds = (
+  userId: string,
+  now: Date,
+) => Promise<{
+  planCode: string;
+  windows: readonly { period: AllowancePeriod; periodStart: string; thresholdsReached: readonly number[] }[];
+}>;
+
 /**
  * One scheduled pass over the subscription lifecycle (Monetization M07-A):
  *   1. record elapsed subscriptions as expired and tell their members;
@@ -42,6 +57,11 @@ export class RunSubscriptionLifecycleUseCase {
       uow: UnitOfWork;
       clock?: Clock;
       batchSize?: number;
+      /**
+       * Re-checks each recorded crossing against the member's current plan before warning: a crossing recorded on
+       * another plan (e.g. "all used" on Free, then upgraded to Pro), or no longer reached, is dropped, not sent.
+       */
+      reachedThresholds?: ReachedThresholds;
     },
   ) {}
 
@@ -82,10 +102,29 @@ export class RunSubscriptionLifecycleUseCase {
     return this.deps.uow.run(async () => {
       const crossings = await this.deps.lifecycle.claimPendingWarnings(batch);
       if (crossings.length === 0) return { processed: 0, queued: 0 };
-      const notices = usageWarningNotices(crossings, this.now());
+      const now = this.now();
+      const notices = usageWarningNotices(await this.stillReached(crossings, now), now);
       for (const notice of notices) await this.deps.notices.enqueue(notice);
       await this.deps.lifecycle.markWarningsNotified(crossings);
       return { processed: crossings.length, queued: notices.length };
     });
+  }
+
+  private async stillReached(
+    crossings: readonly RecordedThresholdCrossing[],
+    now: Date,
+  ): Promise<RecordedThresholdCrossing[]> {
+    const check = this.deps.reachedThresholds;
+    if (!check) return [...crossings];
+    const live: RecordedThresholdCrossing[] = [];
+    for (const userId of new Set(crossings.map((c) => c.userId))) {
+      const { planCode, windows } = await check(userId, now);
+      for (const crossing of crossings) {
+        if (crossing.userId !== userId || crossing.planCode !== planCode) continue;
+        const window = windows.find((w) => w.period === crossing.period && w.periodStart === crossing.periodStart);
+        if (window?.thresholdsReached.includes(crossing.threshold)) live.push(crossing);
+      }
+    }
+    return live;
   }
 }

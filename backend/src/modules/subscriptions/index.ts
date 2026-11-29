@@ -53,7 +53,7 @@ import {
   ListMyAccessRequestsUseCase,
   RejectAccessRequestUseCase,
 } from './application/use-cases/access-requests.js';
-import { RunSubscriptionLifecycleUseCase } from './application/use-cases/run-lifecycle.js';
+import { RunSubscriptionLifecycleUseCase, type ReachedThresholds } from './application/use-cases/run-lifecycle.js';
 import {
   SubscriptionLifecycleWorker,
   type LifecycleWorkerLogger,
@@ -193,8 +193,24 @@ export function createSubscriptionsModule(deps: {
     expireElapsed: new ExpireElapsedSubscriptionsUseCase(repo, deps.uow, clock, deps.notices),
   };
 
+  const adminRepository = deps.adminRepository ?? new PgSubscriptionAdminRepository(deps.db);
+
   if (deps.notices && deps.lifecycle) {
+    // Same plan, policy and usage resolution as the AI quota and GET /me/ai-allowance.
+    const reachedThresholds: ReachedThresholds = async (userId, now) => {
+      const { planCode, windows } = await allowance.quote(userId, 'coach_chat', now);
+      const used = await adminRepository.unitsInWindows(userId, windows);
+      return {
+        planCode,
+        windows: windows.map((w, i) => ({
+          period: w.period,
+          periodStart: w.periodStart,
+          thresholdsReached: w.warningThresholds.filter((t) => (used[i] ?? 0) * 100 >= t * w.unitLimit),
+        })),
+      };
+    };
     const run = new RunSubscriptionLifecycleUseCase({
+      reachedThresholds,
       repo,
       lifecycle: new PgSubscriptionLifecycleRepository(deps.db),
       expireElapsed: module.expireElapsed,
@@ -223,8 +239,6 @@ export function createSubscriptionsModule(deps: {
     ...(deps.notices ? { notices: deps.notices } : {}),
     ...(deps.idempotency ? { idempotency: deps.idempotency } : {}),
   };
-
-  const adminRepository = deps.adminRepository ?? new PgSubscriptionAdminRepository(deps.db);
 
   if (deps.memberBasePath) {
     const memberDeps = { repo, reads: adminRepository, entitlements, allowance, clock };

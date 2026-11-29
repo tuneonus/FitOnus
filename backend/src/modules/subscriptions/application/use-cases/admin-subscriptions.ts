@@ -160,7 +160,7 @@ export class GetMemberAiUsageUseCase extends AdminUseCase {
     const quote = await this.deps.allowance.quote(userId, 'coach_chat', now);
     const [unitsUsed, warnings, daily, provider] = await Promise.all([
       this.deps.admin.unitsInWindows(userId, quote.windows),
-      this.deps.admin.warnings(userId, quote.windows.map((w) => w.periodStart)),
+      this.deps.admin.warnings(userId, quote.windows.map((w) => w.periodStart), quote.planCode),
       this.deps.admin.dailyLedger(userId, from, toExclusive),
       this.deps.admin.providerUsage(userId, dayStart(from), dayStart(toExclusive)),
     ]);
