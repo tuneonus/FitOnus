@@ -1,6 +1,6 @@
 import React from 'react';
 import { RefreshControl, Text, View } from 'react-native';
-import { Crown, Gauge, Gift, Receipt, Sparkles } from 'lucide-react-native';
+import { Crown, Gauge, Gift, Receipt, Send, Sparkles } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
 import {
   GlassButton,
@@ -15,7 +15,8 @@ import {
   GlassSectionHeader,
 } from '@/shared/components/glass';
 import { useNow } from '../hooks/use-now';
-import { useMySubscription } from '../hooks/use-subscription';
+import { useAccessRequests, useMySubscription } from '../hooks/use-subscription';
+import { pendingRequest } from '../utils/access-requests';
 import {
   billingPeriodLabel,
   formatFullDate,
@@ -40,6 +41,8 @@ export function SubscriptionScreen() {
   const { s, u, g } = useSubscriptionStyles();
   const { goBack, navigate } = useNavigation();
   const me = useMySubscription();
+  const requests = useAccessRequests();
+  const pending = pendingRequest(requests.items);
   const now = useNow();
 
   const links = (
@@ -71,6 +74,16 @@ export function SubscriptionScreen() {
           title: 'Billing History',
           subtitle: 'Payments and complimentary grants',
           onPress: () => navigate('billingHistory'),
+        },
+        {
+          key: 'requests',
+          icon: Send,
+          color: g.orange,
+          tint: '#4A2E12',
+          title: 'Plan Requests',
+          subtitle: pending ? `${pending.requestedPlan.name} request pending review` : 'Your requests for Plus and Pro',
+          badge: pending ? { text: 'Pending', tone: 'warn' } : undefined,
+          onPress: () => navigate('accessRequests'),
         },
       ]}
     />
@@ -168,7 +181,10 @@ export function SubscriptionScreen() {
       refreshControl={
         <RefreshControl
           refreshing={me.isRefetching}
-          onRefresh={() => void me.refetch()}
+          onRefresh={() => {
+            void me.refetch();
+            void requests.refetch();
+          }}
           tintColor={g.orange}
           colors={[g.orange]}
         />

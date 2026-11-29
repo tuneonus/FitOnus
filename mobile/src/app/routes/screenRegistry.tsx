@@ -70,6 +70,7 @@ import { AiUsageScreen } from '@/features/subscription/screens/AiUsageScreen';
 import { AiLimitReachedScreen } from '@/features/subscription/screens/AiLimitReachedScreen';
 import { SubscriptionScreen } from '@/features/subscription/screens/SubscriptionScreen';
 import { BillingHistoryScreen } from '@/features/subscription/screens/BillingHistoryScreen';
+import { AccessRequestsScreen } from '@/features/subscription/screens/AccessRequestsScreen';
 import { SubscriptionExpiredScreen } from '@/features/subscription/screens/SubscriptionExpiredScreen';
 import { ProgressPhotosScreen } from '@/features/progress/screens/ProgressPhotosScreen';
 import { ProgressPhotoViewerScreen } from '@/features/progress/screens/ProgressPhotoViewerScreen';
@@ -168,6 +169,7 @@ export const registry: Record<RouteName, React.ComponentType> = {
   aiLimitReached: AiLimitReachedScreen,
   subscription: SubscriptionScreen,
   billingHistory: BillingHistoryScreen,
+  accessRequests: AccessRequestsScreen,
   subscriptionExpired: SubscriptionExpiredScreen,
 
   // Progress photos (private)

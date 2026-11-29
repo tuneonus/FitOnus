@@ -111,3 +111,22 @@ export type BillingHistoryPage = { items: BillingRecord[]; nextCursor: string | 
 
 /** A member read either returned data or the endpoint is not deployed yet. */
 export type Availability<T> = { available: true; data: T } | { available: false };
+
+export type AccessRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+
+/** A member's request for a higher plan (M07-A, member view). */
+export type AccessRequest = {
+  id: string;
+  status: AccessRequestStatus;
+  requestedPlan: { code: string; name: string };
+  /** The plan the member had when asking. */
+  currentPlanCode: string;
+  message: string | null;
+  /** The administrator's reason, only when rejected. */
+  rejectionReason: string | null;
+  createdAt: string;
+  /** Approval, rejection or cancellation time. */
+  decidedAt: string | null;
+};
+
+export type AccessRequestList = { items: AccessRequest[] };

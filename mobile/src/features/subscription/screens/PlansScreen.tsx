@@ -9,10 +9,13 @@ import {
   GlassPill,
   GlassScreen,
   GlassSegmented,
+  GlassTextField,
 } from '@/shared/components/glass';
-import { PLAN_DISPLAY_ORDER, PLAN_PRESENTATION } from '../constants';
-import { useMySubscription, usePlans } from '../hooks/use-subscription';
+import { showToast } from '@/shared/stores/toastStore';
+import { ACCESS_REQUEST_MESSAGE_MAX, PLAN_DISPLAY_ORDER, PLAN_PRESENTATION } from '../constants';
+import { useAccessRequests, useCreateAccessRequest, useMySubscription, usePlans } from '../hooks/use-subscription';
 import type { BillingPeriod, PlanCode, SubscriptionPlan } from '../types/subscription';
+import { accessRequestErrorMessage, isRequestable, pendingRequest } from '../utils/access-requests';
 import {
   bestYearlySaving,
   formatInr,
@@ -108,9 +111,12 @@ function PlanCard({
 
 export function PlansScreen() {
   const { s, u, g } = useSubscriptionStyles();
-  const { goBack } = useNavigation();
-  const { plans, refetch, isRefetching, currentPlanCode } = usePlans();
+  const { goBack, navigate } = useNavigation();
+  const { plans, refetch, isRefetching, currentPlanCode, fromApi } = usePlans();
   const me = useMySubscription();
+  const requests = useAccessRequests();
+  const createRequest = useCreateAccessRequest();
+  const [message, setMessage] = useState('');
   const currentCode = (me.data?.available ? me.data.data.plan.code : currentPlanCode) as PlanCode | null;
 
   const ordered = useMemo(
@@ -127,11 +133,46 @@ export function PlansScreen() {
 
   const isCurrent = currentCode != null && selected === currentCode;
   const isFree = selectedPlan?.prices.length === 0;
-  const ctaTitle = isCurrent
-    ? 'Your current plan'
-    : isFree
-      ? 'Free is always included'
-      : `Request ${selectedPlan?.name ?? ''} Access`;
+  const currentTier = me.data?.available
+    ? me.data.data.plan.tierRank
+    : (plans.find((p) => p.code === currentCode)?.tierRank ?? null);
+  const pending = pendingRequest(requests.items);
+  // Requests need the real plan catalogue and the access-request API; the fallback catalogue is display only.
+  const requestsOn = fromApi && requests.available === true;
+  const upgrade = !!selectedPlan && isRequestable(selectedPlan, currentTier);
+  const canRequest = requestsOn && upgrade && !pending && !createRequest.isPending;
+
+  const ctaTitle = pending
+    ? `${pending.requestedPlan.name} Request Pending`
+    : isCurrent
+      ? 'Your current plan'
+      : isFree
+        ? 'Free is always included'
+        : !upgrade && currentTier != null
+          ? 'Included in your plan'
+          : createRequest.isPending
+            ? 'Sending Request…'
+            : `Request ${selectedPlan?.name ?? ''} Access`;
+  const footerNote = pending
+    ? 'The FitOnus team will review it and notify you. Tap to see or cancel it.'
+    : requestsOn || isCurrent || isFree
+      ? 'Plans are granted by the FitOnus team for now.'
+      : 'Access requests aren’t available yet. Plans are granted by the FitOnus team for now.';
+
+  const submit = () => {
+    if (!selectedPlan || !canRequest) return;
+    createRequest.mutate(
+      { planCode: selectedPlan.code, message },
+      {
+        onSuccess: (request) => {
+          setMessage('');
+          showToast({ message: `${request.requestedPlan.name} request sent. We’ll notify you when it’s reviewed.` });
+          navigate('accessRequests');
+        },
+        onError: (error) => showToast({ message: accessRequestErrorMessage(error, 'Couldn’t send your request. Please try again.') }),
+      },
+    );
+  };
 
   return (
     <GlassScreen
@@ -143,6 +184,7 @@ export function PlansScreen() {
           onRefresh={() => {
             void refetch();
             void me.refetch();
+            void requests.refetch();
           }}
           tintColor={g.orange}
           colors={[g.orange]}
@@ -150,17 +192,15 @@ export function PlansScreen() {
       }
       footer={
         <View>
-          {/* Disabled until the access-request endpoint exists (SUBSCRIPTION_ENDPOINTS.accessRequests). */}
+          {/* Enabled for an upgrade when the access-request API answers; a pending request opens its history. */}
           <GlassButton
             title={ctaTitle}
-            disabled
-            accessibilityLabel={isCurrent || isFree ? ctaTitle : `${ctaTitle}. Not available yet`}
+            variant={pending ? 'outline' : 'primary'}
+            disabled={!pending && !canRequest}
+            onPress={pending ? () => navigate('accessRequests') : submit}
+            accessibilityLabel={!pending && !canRequest && !isCurrent && !isFree && upgrade ? `${ctaTitle}. Not available yet` : ctaTitle}
           />
-          <Text style={s.footerNote}>
-            {isCurrent || isFree
-              ? 'Plans are granted by the FitOnus team for now.'
-              : 'Access requests aren’t available yet. Plans are granted by the FitOnus team for now.'}
-          </Text>
+          <Text style={s.footerNote}>{footerNote}</Text>
         </View>
       }
     >
@@ -185,6 +225,17 @@ export function PlansScreen() {
           />
         ))}
       </View>
+      {requestsOn && upgrade && !pending ? (
+        <GlassTextField
+          label="Note for the FitOnus team (optional)"
+          placeholder="Tell us how you’ll use more AI"
+          value={message}
+          onChangeText={setMessage}
+          maxLength={ACCESS_REQUEST_MESSAGE_MAX}
+          multiline
+          editable={!createRequest.isPending}
+        />
+      ) : null}
     </GlassScreen>
   );
 }

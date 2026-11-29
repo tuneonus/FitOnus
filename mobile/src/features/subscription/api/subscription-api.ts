@@ -1,6 +1,8 @@
 import { apiClient } from '@/services/api-client';
 import { SUBSCRIPTION_ENDPOINTS } from '../constants';
 import type {
+  AccessRequest,
+  AccessRequestList,
   AiUsage,
   Availability,
   BillingHistoryPage,
@@ -32,4 +34,22 @@ export const subscriptionApi = {
         ? `${SUBSCRIPTION_ENDPOINTS.billingHistory}?cursor=${encodeURIComponent(cursor)}`
         : SUBSCRIPTION_ENDPOINTS.billingHistory,
     ),
+  /** Latest 50 requests, newest first. */
+  getAccessRequests: () => read<AccessRequestList>(SUBSCRIPTION_ENDPOINTS.accessRequests),
+  /** One key per submission: a retried POST replays the first response instead of creating a second request. */
+  createAccessRequest: async (input: { planCode: string; message?: string }, idempotencyKey: string) => {
+    const message = input.message?.trim();
+    const res = await apiClient.post<Envelope<AccessRequest>>(
+      SUBSCRIPTION_ENDPOINTS.accessRequests,
+      message ? { planCode: input.planCode, message } : { planCode: input.planCode },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+    return res.data.data;
+  },
+  cancelAccessRequest: async (requestId: string) => {
+    const res = await apiClient.post<Envelope<AccessRequest>>(
+      `${SUBSCRIPTION_ENDPOINTS.accessRequests}/${encodeURIComponent(requestId)}/cancel`,
+    );
+    return res.data.data;
+  },
 };

@@ -7,6 +7,8 @@ export interface RemoteHandlerDeps {
   syncInbox: () => Promise<void>;
   /** Optimistically mark an already-loaded item as read in the store. */
   markReadLocally: (id: string) => void;
+  /** A `subscription` notice (plan change, request decision, allowance warning): re-read the entitlement. */
+  onSubscriptionNotice?: () => void;
 }
 
 const swallow = (promise: Promise<unknown>): void => {
@@ -19,12 +21,16 @@ const swallow = (promise: Promise<unknown>): void => {
  * Reactions to server pushes. Local reminders never get here (they carry no `notificationId`), which is what keeps
  * a reminder and a server message from being counted twice.
  */
-export function createRemoteHandlers({ api, syncInbox, markReadLocally }: RemoteHandlerDeps) {
+export function createRemoteHandlers({ api, syncInbox, markReadLocally, onSubscriptionNotice }: RemoteHandlerDeps) {
+  const refreshIfSubscription = (payload: RemotePushPayload) => {
+    if (payload.category === 'subscription') onSubscriptionNotice?.();
+  };
   return {
     /** The push arrived while the app was open: confirm receipt and show it in the inbox. */
     onReceived(payload: RemotePushPayload): void {
       swallow(api.confirmReceived(payload.notificationId));
       swallow(syncInbox());
+      refreshIfSubscription(payload);
     },
 
     /** The user tapped the push: it was clearly received, and they have now read it. */
@@ -34,6 +40,7 @@ export function createRemoteHandlers({ api, syncInbox, markReadLocally }: Remote
       swallow(api.confirmReceived(payload.notificationId));
       swallow(api.markRead(payload.notificationId));
       swallow(syncInbox());
+      refreshIfSubscription(payload);
     },
   };
 }

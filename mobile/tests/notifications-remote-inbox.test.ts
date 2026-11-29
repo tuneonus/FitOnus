@@ -167,7 +167,14 @@ describe('Inbox API client', () => {
   it('parses preferences defensively: anything not explicitly false counts as enabled', () => {
     const prefs = parsePreferences({ pushEnabled: false, categories: { announcements: false, challenges: 'no', extra: false } });
     assert.equal(prefs.pushEnabled, false);
-    assert.deepEqual(prefs.categories, { announcements: false, challenges: true, coach_insights: true, goal_updates: true });
+    // `subscription` is missing from the answer, so it counts as on (matching the server).
+    assert.deepEqual(prefs.categories, {
+      announcements: false,
+      challenges: true,
+      coach_insights: true,
+      goal_updates: true,
+      subscription: true,
+    });
     assert.throws(() => parsePreferences('nope'));
   });
 
@@ -187,6 +194,20 @@ describe('Remote destination allow-list and inbox mapping', () => {
     for (const bad of [null, undefined, '', 'login', 'settings', 'https://evil.example', '/admin', 'constructor', '__proto__', 'toString', 'hasOwnProperty']) {
       assert.equal(routeForRemoteDestination(bad), null, `${String(bad)} must not resolve`);
     }
+  });
+
+  it('routes the subscription notices (M07-A) to the subscription and AI usage screens', () => {
+    assert.equal(routeForRemoteDestination('subscription'), 'subscription');
+    assert.equal(routeForRemoteDestination('ai_usage'), 'aiUsage');
+    const row = parseRemoteNotification(remoteRow({ category: 'subscription', destination: 'subscription' }));
+    assert.ok(row, 'subscription rows are kept in the inbox');
+    const item = toAppNotification(row!, new Date());
+    assert.equal(item.kind, 'subscription');
+    assert.equal(item.actionRoute, 'subscription');
+    assert.deepEqual(destinationFromNotificationData({ notificationId: ID, category: 'subscription', destination: 'ai_usage' }), {
+      type: 'screen',
+      route: 'aiUsage',
+    });
   });
 
   it('never allow-lists auth, onboarding or account screens', () => {
@@ -354,6 +375,7 @@ describe('Remote handlers', () => {
       api: full,
       syncInbox: async () => void events.push('sync'),
       markReadLocally: (id) => void events.push(`local:${id}`),
+      onSubscriptionNotice: () => void events.push('entitlement'),
     });
     return { handlers, events };
   };
@@ -368,6 +390,14 @@ describe('Remote handlers', () => {
     const { handlers, events } = setup();
     handlers.onOpened({ notificationId: ID, destination: 'goals', category: null });
     assert.deepEqual(events, [`local:${ID}`, `received:${ID}`, `read:${ID}`, 'sync']);
+  });
+
+  it('a subscription notice, received or tapped, refreshes the entitlement; other categories do not', () => {
+    const { handlers, events } = setup();
+    handlers.onReceived({ notificationId: ID, destination: 'subscription', category: 'subscription' });
+    handlers.onOpened({ notificationId: ID, destination: 'subscription', category: 'subscription' });
+    handlers.onReceived({ notificationId: ID, destination: null, category: 'announcements' });
+    assert.equal(events.filter((e) => e === 'entitlement').length, 2);
   });
 
   it('server failures never throw into the notification listener', async () => {

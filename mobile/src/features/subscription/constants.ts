@@ -1,8 +1,7 @@
 import type { PlanCode, SubscriptionPlan } from './types/subscription';
 
 /**
- * Member API paths (M06, backend/docs/subscriptions.md). Change them here only.
- * `accessRequests` is not built on the backend and is not called: Request Access stays disabled until it exists.
+ * Member API paths (M06 and the M07-A access requests, backend/docs/subscriptions.md). Change them here only.
  */
 export const SUBSCRIPTION_ENDPOINTS = {
   me: '/subscriptions/me',
@@ -80,3 +79,6 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   meal_photo: 'Food Analysis',
   workout_generator: 'Workout Plan',
 };
+
+/** Longest note a member can attach to an access request (backend limit). */
+export const ACCESS_REQUEST_MESSAGE_MAX = 500;

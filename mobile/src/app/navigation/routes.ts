@@ -84,6 +84,7 @@ export type RouteName =
   | 'aiLimitReached'
   | 'subscription'
   | 'billingHistory'
+  | 'accessRequests'
   | 'subscriptionExpired'
   // progress photos (private)
   | 'progressPhotos'

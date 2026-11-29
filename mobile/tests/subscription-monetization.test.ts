@@ -14,6 +14,15 @@ import { apiClient } from '../src/services/api-client';
 import { normalizeMobileApiError } from '../src/services/error-normalizer';
 import { shouldRetryQuery } from '../src/providers/query-provider';
 import {
+  accessRequestErrorMessage,
+  accessRequestPill,
+  approvedSince,
+  isRequestable,
+  newIdempotencyKey,
+  pendingRequest,
+} from '../src/features/subscription/utils/access-requests';
+import type { AccessRequest } from '../src/features/subscription/types/subscription';
+import {
   bestYearlySaving,
   billingAmount,
   billingRecordTitle,
@@ -374,13 +383,99 @@ describe('member API contract (M06)', () => {
   });
 });
 
+describe('access requests (M07-A)', () => {
+  const request = (over: Partial<AccessRequest> = {}): AccessRequest => ({
+    id: 'r1',
+    status: 'pending',
+    requestedPlan: { code: 'plus', name: 'Plus' },
+    currentPlanCode: 'free',
+    message: null,
+    rejectionReason: null,
+    createdAt: '2026-11-28T09:00:00.000Z',
+    decidedAt: null,
+    ...over,
+  });
+  const envelope = (data: unknown) => Promise.resolve({ data: { success: true, data, message: 'OK' } });
+
+  it('lists, creates with an Idempotency-Key and cancels through the documented paths', async () => {
+    const originalGet = apiClient.get;
+    const originalPost = apiClient.post;
+    const calls: Array<{ url: string; body: unknown; headers: unknown }> = [];
+    apiClient.get = ((url: string) => (calls.push({ url, body: undefined, headers: undefined }), envelope({ items: [request()] }))) as typeof apiClient.get;
+    apiClient.post = ((url: string, body?: unknown, config?: { headers?: unknown }) => (
+      calls.push({ url, body, headers: config?.headers }), envelope(request({ status: 'cancelled' }))
+    )) as typeof apiClient.post;
+    try {
+      const list = await subscriptionApi.getAccessRequests();
+      assert.ok(list.available);
+      assert.equal(list.data.items.length, 1);
+      await subscriptionApi.createAccessRequest({ planCode: 'pro', message: '  ' }, 'ar-key-1234');
+      await subscriptionApi.createAccessRequest({ planCode: 'pro', message: ' More coaching ' }, 'ar-key-5678');
+      const cancelled = await subscriptionApi.cancelAccessRequest('r1');
+      assert.equal(cancelled.status, 'cancelled');
+    } finally {
+      apiClient.get = originalGet;
+      apiClient.post = originalPost;
+    }
+    assert.deepEqual(calls, [
+      { url: '/subscriptions/me/access-requests', body: undefined, headers: undefined },
+      { url: '/subscriptions/me/access-requests', body: { planCode: 'pro' }, headers: { 'Idempotency-Key': 'ar-key-1234' } },
+      { url: '/subscriptions/me/access-requests', body: { planCode: 'pro', message: 'More coaching' }, headers: { 'Idempotency-Key': 'ar-key-5678' } },
+      { url: '/subscriptions/me/access-requests/r1/cancel', body: undefined, headers: undefined },
+    ]);
+  });
+
+  it('treats a missing access-request route as not available yet', async () => {
+    const original = apiClient.get;
+    apiClient.get = (() => Promise.reject({ response: { status: 404 } })) as typeof apiClient.get;
+    try {
+      assert.deepEqual(await subscriptionApi.getAccessRequests(), { available: false });
+    } finally {
+      apiClient.get = original;
+    }
+  });
+
+  it('allows requests only for a higher, non-default plan', () => {
+    assert.equal(isRequestable({ tierRank: 1, isDefault: false }, 0), true);
+    assert.equal(isRequestable({ tierRank: 1, isDefault: false }, 1), false);
+    assert.equal(isRequestable({ tierRank: 1, isDefault: false }, 2), false);
+    assert.equal(isRequestable({ tierRank: 0, isDefault: true }, -1), false);
+    assert.equal(isRequestable({ tierRank: 2, isDefault: false }, null), false);
+  });
+
+  it('finds the pending request and detects approvals newer than the cached entitlement', () => {
+    const approved = request({ id: 'r2', status: 'approved', decidedAt: '2026-11-29T10:00:00.000Z' });
+    assert.equal(pendingRequest([approved, request()])?.id, 'r1');
+    assert.equal(pendingRequest([approved]), null);
+    assert.equal(approvedSince([approved], Date.parse('2026-11-29T09:00:00.000Z')), true);
+    assert.equal(approvedSince([approved], Date.parse('2026-11-29T11:00:00.000Z')), false);
+    assert.equal(approvedSince([approved], undefined), false);
+    assert.equal(approvedSince([request({ status: 'rejected', decidedAt: '2026-11-29T10:00:00.000Z' })], 1), false);
+  });
+
+  it('labels statuses and maps refusal reasons to member copy', () => {
+    assert.deepEqual(accessRequestPill('rejected'), { text: 'Declined', tone: 'neutral' });
+    assert.deepEqual(accessRequestPill('pending'), { text: 'Pending', tone: 'warn' });
+    const refusal = (reason: string) => ({ response: { status: 409, data: { error: { code: 'CONFLICT', details: { reason } } } } });
+    assert.match(accessRequestErrorMessage(refusal('request_pending'), 'x'), /already have a request/);
+    assert.match(accessRequestErrorMessage(refusal('provider_managed'), 'x'), /app store/);
+    assert.equal(accessRequestErrorMessage(new Error('offline'), 'Try again'), 'Try again');
+  });
+
+  it('builds idempotency keys the server accepts', () => {
+    const key = newIdempotencyKey(1_700_000_000_000, () => 0.5);
+    assert.match(key, /^[A-Za-z0-9_.:-]{8,255}$/);
+    assert.notEqual(newIdempotencyKey(), newIdempotencyKey());
+  });
+});
+
 describe('monetization screen wiring', () => {
   const read = (p: string) => readFileSync(join(SRC, p), 'utf8');
 
   it('registers every monetization route', () => {
     const routes = read('app/navigation/routes.ts');
     const registry = read('app/routes/screenRegistry.tsx');
-    for (const name of ['plans', 'aiUsage', 'aiLimitReached', 'subscription', 'billingHistory', 'subscriptionExpired']) {
+    for (const name of ['plans', 'aiUsage', 'aiLimitReached', 'subscription', 'billingHistory', 'subscriptionExpired', 'accessRequests']) {
       assert.match(routes, new RegExp(`\\| '${name}'`));
       assert.match(registry, new RegExp(`\\b${name}: `));
     }
@@ -391,11 +486,20 @@ describe('monetization screen wiring', () => {
     assert.doesNotMatch(read('app/AppShell.tsx'), /'(plans|aiUsage|aiLimitReached|subscription|billingHistory|subscriptionExpired)'/);
   });
 
-  it('keeps Request Access disabled with no support redirect', () => {
+  it('enables Request Access only for an upgrade with the real catalogue and API, with no support redirect', () => {
     const plans = read('features/subscription/screens/PlansScreen.tsx');
-    assert.match(plans, /<GlassButton[\s\S]*?\bdisabled\b/);
-    assert.doesNotMatch(plans, /openUrl|LEGAL_URLS|onPress=\{\(\) => void/);
-    assert.doesNotMatch(read('features/subscription/api/subscription-api.ts'), /accessRequests|\.post\(/);
+    assert.match(plans, /const requestsOn = fromApi && requests\.available === true;/);
+    assert.match(plans, /const canRequest = requestsOn && upgrade && !pending && !createRequest\.isPending;/);
+    assert.match(plans, /disabled=\{!pending && !canRequest\}/);
+    assert.match(plans, /navigate\('accessRequests'\)/);
+    assert.doesNotMatch(plans, /openUrl|LEGAL_URLS/);
+  });
+
+  it('links request history from Subscription and refreshes the entitlement on subscription notices', () => {
+    assert.match(read('features/subscription/screens/SubscriptionScreen.tsx'), /navigate\('accessRequests'\)/);
+    assert.match(read('features/subscription/screens/AccessRequestsScreen.tsx'), /cancel\.mutate\(request\.id/);
+    assert.match(read('features/notifications/components/NotificationBridge.tsx'), /onSubscriptionNotice: \(\) => void refreshEntitlement\(\)/);
+    assert.match(read('features/subscription/hooks/entitlement-refresh.ts'), /invalidateQueries\(\{ queryKey: \['subscription'\] \}\)/);
   });
 
   it('uses no payment SDKs', () => {

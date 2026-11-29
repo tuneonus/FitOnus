@@ -1,5 +1,8 @@
-/** Server categories a user can switch on or off (reminder categories are scheduled on the device). */
-export const SERVER_CATEGORIES = ['announcements', 'challenges', 'coach_insights', 'goal_updates'] as const;
+/**
+ * Server categories a user can switch on or off (reminder categories are scheduled on the device). `subscription`
+ * is sent only by the server: plan reminders, request decisions and AI allowance warnings.
+ */
+export const SERVER_CATEGORIES = ['announcements', 'challenges', 'coach_insights', 'goal_updates', 'subscription'] as const;
 export type ServerCategory = (typeof SERVER_CATEGORIES)[number];
 
 export interface RemoteNotification {
