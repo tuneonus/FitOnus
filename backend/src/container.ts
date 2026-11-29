@@ -241,13 +241,15 @@ export function createContainer(
   const { aiBackend } = assertAiBackendConfigured(config);
   const pythonAi = new PythonAiClient({ baseUrl: aiBackend.url, serviceSecret: aiBackend.serviceSecret });
 
-  // Monetization: entitlement and weighted AI allowances (M02/M03, used by the AI quota below) and the administrator
-  // subscription API (M04). Audit rows are written by the admin repository inside each change's transaction.
+  // Monetization: entitlement and weighted AI allowances (M02/M03, used by the AI quota below), the administrator
+  // subscription API (M04) and the member subscription API (M06). Audit rows are written by the admin repository
+  // inside each change's transaction.
   const subscriptions = createSubscriptionsModule({
     db: database,
     uow,
     audit: admin.repository,
     adminBasePath: `${API_PREFIX}/admin/subscriptions`,
+    memberBasePath: `${API_PREFIX}/subscriptions`,
   });
 
   const appSettings = createAppSettingsModule({
@@ -513,6 +515,7 @@ export function createContainer(
       notifications.memberRoutes,
       notifications.adminRoutes,
       ...(subscriptions.adminRoutes ? [subscriptions.adminRoutes] : []),
+      ...(subscriptions.memberRoutes ? [subscriptions.memberRoutes] : []),
       notifications.internalRoutes,
       ...(knowledge.adminRoutes ? [knowledge.adminRoutes] : []),
     ],

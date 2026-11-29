@@ -36,6 +36,13 @@ import { PgSubscriptionAdminRepository } from './infrastructure/pg-subscription-
 import { createSubscriptionsAdminController } from './interface/subscriptions-admin.controller.js';
 import { createSubscriptionsAdminRoutes } from './interface/subscriptions-admin.routes.js';
 import type { RouteGroup } from '../../shared/http/route.js';
+import {
+  GetMyAiAllowanceUseCase,
+  GetMyBillingHistoryUseCase,
+  GetMySubscriptionUseCase,
+  ListMemberPlansUseCase,
+} from './application/use-cases/member-subscriptions.js';
+import { createSubscriptionsMemberRoutes } from './interface/subscriptions-member.routes.js';
 
 export type { Entitlement } from './domain/entitlement.js';
 export type { AllowancePeriod, AllowanceWindow } from './domain/allowance.js';
@@ -104,11 +111,13 @@ export interface SubscriptionsModule {
   expireElapsed: ExpireElapsedSubscriptionsUseCase;
   /** Administrator API (M04); present when `adminBasePath` is given. */
   adminRoutes?: RouteGroup;
+  /** Member API (M06); present when `memberBasePath` is given. */
+  memberRoutes?: RouteGroup;
 }
 
 /**
  * Builds the module. `db` and `uow` MUST share one Database so repository calls join the use case's transaction.
- * The composition root passes `allowance` to the AI quota (M03) and mounts `adminRoutes` (M04). `audit` must write
+ * The composition root passes `allowance` to the AI quota (M03) and mounts `adminRoutes` (M04) and `memberRoutes` (M06). `audit` must write
  * through the same Database as `db`, so audit rows join the change's transaction.
  */
 export function createSubscriptionsModule(deps: {
@@ -121,6 +130,8 @@ export function createSubscriptionsModule(deps: {
   audit?: SubscriptionAuditPort;
   /** Mount path of the administrator API, e.g. /api/v1/admin/subscriptions. */
   adminBasePath?: string;
+  /** Mount path of the member API, e.g. /api/v1/subscriptions. */
+  memberBasePath?: string;
 }): SubscriptionsModule {
   const repo = deps.repository ?? new PgSubscriptionRepository(deps.db);
   const clock = deps.clock ?? (() => new Date());
@@ -143,10 +154,22 @@ export function createSubscriptionsModule(deps: {
     expireElapsed: new ExpireElapsedSubscriptionsUseCase(repo, deps.uow, clock),
   };
 
+  const adminRepository = deps.adminRepository ?? new PgSubscriptionAdminRepository(deps.db);
+
+  if (deps.memberBasePath) {
+    const memberDeps = { repo, reads: adminRepository, entitlements, allowance, clock };
+    module.memberRoutes = createSubscriptionsMemberRoutes(deps.memberBasePath, {
+      listPlans: new ListMemberPlansUseCase(memberDeps),
+      getMine: new GetMySubscriptionUseCase(memberDeps),
+      getMyAllowance: new GetMyAiAllowanceUseCase(memberDeps),
+      getMyBilling: new GetMyBillingHistoryUseCase(memberDeps),
+    });
+  }
+
   if (deps.adminBasePath) {
     const adminDeps = {
       repo,
-      admin: deps.adminRepository ?? new PgSubscriptionAdminRepository(deps.db),
+      admin: adminRepository,
       uow: deps.uow,
       entitlements,
       allowance,

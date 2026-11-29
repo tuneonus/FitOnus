@@ -112,6 +112,15 @@ export interface SubscriptionRepository {
   listSubscriptions(userId: string): Promise<Subscription[]>;
   listEvents(userId: string, limit: number): Promise<SubscriptionEvent[]>;
   listBillingRecords(userId: string, limit: number): Promise<BillingRecordView[]>;
+  /**
+   * One member's billing records, newest first (occurredAt DESC, id), with the plan's name, after the record
+   * `afterId`. Returns null when `afterId` is not one of this member's records.
+   */
+  listBillingRecordsPage(
+    userId: string,
+    limit: number,
+    afterId: string | null,
+  ): Promise<(BillingRecordView & { planName: string | null })[] | null>;
 }
 
 export type SubscriptionAuditAction =

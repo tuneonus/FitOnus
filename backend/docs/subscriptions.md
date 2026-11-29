@@ -14,6 +14,110 @@ weighted AI allowance. Migration `0037_create_subscriptions_and_ai_allowances.sq
 - Administrators can change only `manual` (complimentary) subscriptions. Store subscriptions will belong to their
   provider adapter.
 
+## Member API
+
+Mounted at `/api/v1/subscriptions` (Monetization M06) and listed in `/api/v1/openapi.json` under the "Subscriptions"
+tag. Every route needs a member session (`401` without one) and reads only the caller's own data: no route takes a
+user id. Responses use the standard envelope `{ success, data, message }`. Times are ISO 8601 UTC; dates are
+`YYYY-MM-DD` UTC days. Amounts are integer minor units (paise).
+
+### `GET /plans`
+
+Active plans in tier order (plus the caller's current plan if it has been retired), with active prices and the
+allowance configured for each period. `unitLimit: null` means the plan has no limit for that period; only the daily
+abuse limits apply. Limits come only from `ai_allowance_policies`; none are seeded.
+
+```ts
+{
+  currentPlanCode: string;
+  plans: {
+    code: string; name: string; description: string | null; tierRank: number; isDefault: boolean;
+    isCurrent: boolean;
+    prices: { billingPeriod: 'monthly' | 'yearly'; currency: string; amountMinor: number }[];
+    allowances: { period: 'weekly' | 'monthly'; unitLimit: number | null; warningThresholds: number[] }[]; // both periods
+  }[];
+}
+```
+
+### `GET /me`
+
+The entitlement resolved at request time, so expiry applies at `expiresAt` even before the expiry sweep runs.
+
+```ts
+{
+  asOf: string;                       // server time of the resolution
+  plan: { code; name; description; tierRank; isDefault };
+  source: 'subscription' | 'default';
+  isComplimentary: boolean;           // current access comes from an administrator grant
+  accessExpiresAt: string | null;     // null on the default plan
+  daysRemaining: number | null;       // whole days until accessExpiresAt, rounded up
+  subscription: null | {              // the live subscription, even when it grants no access
+    id: string; planCode: string;
+    status: 'active' | 'in_grace_period' | 'on_hold' | 'paused' | 'expired';
+    accessState: 'active' | 'grace_period' | 'not_started' | 'on_hold' | 'paused' | 'elapsed';
+    grantType: 'complimentary' | 'paid' | 'trial';
+    provider: 'manual' | 'revenuecat' | 'razorpay';
+    billingPeriod: 'monthly' | 'yearly' | 'custom';
+    startsAt: string; expiresAt: string; autoRenew: boolean; cancelledAt: string | null;
+  };
+}
+```
+
+A subscription past `expiresAt` that the sweep has not recorded yet is returned with `status: 'expired'` and
+`accessState: 'elapsed'`; it grants nothing, so `plan` is the default plan. Administrator notes and actor ids are not
+returned.
+
+### `GET /me/ai-allowance`
+
+Resolved by the same allowance service the AI quota enforces (plan policy, overrides and bonuses).
+
+```ts
+{
+  asOf: string;
+  planCode: string;
+  windows: {                          // always two entries: weekly, then monthly
+    period: 'weekly' | 'monthly';
+    periodStart: string; periodEnd: string;   // UTC days, [start, end)
+    resetsAt: string;                 // periodEnd at 00:00 UTC
+    unitLimit: number | null;         // null: no limit for this period (usage is still reported)
+    unitsUsed: number;
+    unitsRemaining: number | null;    // never negative
+    percentUsed: number | null;       // 0-100, one decimal; 100 for a 0-unit override
+    warningThresholds: number[];      // ascending; [] when unlimited
+    thresholdsReached: number[];      // thresholds the current usage has reached
+    exhausted: boolean;               // the next charged request would be refused (AI_ALLOWANCE_EXCEEDED)
+  }[];
+  featureWeights: { feature: 'coach_chat' | 'voice_meal' | 'meal_photo' | 'workout_generator'; units: number }[];
+  byFeature: { feature: string; requests: number; unitsUsed: number }[]; // current monthly window
+}
+```
+
+### `GET /me/billing-history?cursor=&limit=`
+
+Newest first. `limit` is 1-50 (default 20). Pass the previous page's `nextCursor` as `cursor`; `nextCursor` is
+`null` on the last page. A cursor that is not one of the caller's records answers `400 VALIDATION_FAILED`.
+Complimentary grants, extensions and plan changes appear as ₹0 `complimentary` records.
+
+```ts
+{
+  items: {
+    id: string;
+    recordType: 'payment' | 'refund' | 'complimentary' | 'adjustment';
+    status: string;
+    provider: 'manual' | 'revenuecat' | 'razorpay';
+    planCode: string | null; planName: string | null;
+    currency: string; amountMinor: number; taxMinor: number; refundedMinor: number;
+    periodStart: string | null; periodEnd: string | null;
+    description: string | null;
+    occurredAt: string;
+  }[];
+  nextCursor: string | null;
+}
+```
+
+The mobile client (`mobile/src/features/subscription/`) reads these paths. Its types are a subset of these
+responses. `/me/access-requests` is not built yet and answers `404`, which the client shows as "not available".
+
 ## Administrator API
 
 Mounted at `/api/v1/admin/subscriptions` and listed in `/api/v1/openapi.json` under the "Admin Subscriptions" tag.
@@ -74,18 +178,20 @@ advisory lock.
 
 ## Tests
 
-- Unit: `tests/unit/subscriptions/` covers domain rules and admin use-case validation, authorisation and audit
-  ordering.
+- Unit: `tests/unit/subscriptions/` covers domain rules, admin use-case validation, authorisation and audit
+  ordering, and member expiry states, allowance arithmetic and cursor handling.
 - Integration (needs PostgreSQL; see [development.md](development.md)):
   - `tests/integration/database/subscriptions-schema.test.ts`
   - `tests/integration/repositories/subscriptions.test.ts`
   - `tests/integration/repositories/ai-allowance.test.ts`
   - `tests/integration/http/subscriptions-admin.http.test.ts`, which covers every admin endpoint, its audit rows, and
     rollback when the audit insert fails
+  - `tests/integration/http/subscriptions-member.http.test.ts`, which covers the member API, own-data isolation,
+    expiry before the sweep and billing pagination
 
 ## Not built yet
 
-- Member read APIs (`/me/subscription`, `/plans`, `/me/ai-usage`)
+- Member access requests (`/subscriptions/me/access-requests`)
 - A scheduled expiry sweep
 - Warning delivery
 - Store/payment provider adapters (RevenueCat)

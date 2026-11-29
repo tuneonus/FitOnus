@@ -333,4 +333,36 @@ export class PgSubscriptionRepository implements SubscriptionRepository {
     );
     return rows.map(toBilling);
   }
+
+  async listBillingRecordsPage(
+    userId: string,
+    limit: number,
+    afterId: string | null,
+  ): Promise<(BillingRecordView & { planName: string | null })[] | null> {
+    // The cursor row is looked up under the same user_id, so another member's record id is never a valid cursor.
+    // Comparing against the stored occurred_at keeps microsecond precision, which a client timestamp would lose.
+    if (afterId !== null) {
+      const { rowCount } = await this.db.query(`SELECT 1 FROM billing_records WHERE id = $1 AND user_id = $2`, [
+        afterId,
+        userId,
+      ]);
+      if (!rowCount) return null;
+    }
+    const { rows } = await this.db.query<BillingRow & { plan_name: string | null }>(
+      `SELECT b.id, b.subscription_id, b.plan_code, b.record_type, b.status, b.provider, b.currency, b.amount_minor,
+              b.tax_minor, b.refunded_minor, b.period_start, b.period_end, b.description, b.occurred_at,
+              p.name AS plan_name
+         FROM billing_records b
+         LEFT JOIN subscription_plans p ON p.code = b.plan_code
+        WHERE b.user_id = $1
+          AND ($3::uuid IS NULL OR EXISTS (
+                SELECT 1 FROM billing_records c
+                 WHERE c.id = $3::uuid AND c.user_id = $1
+                   AND (b.occurred_at < c.occurred_at OR (b.occurred_at = c.occurred_at AND b.id > c.id))))
+        ORDER BY b.occurred_at DESC, b.id
+        LIMIT $2`,
+      [userId, limit, afterId],
+    );
+    return rows.map((row) => ({ ...toBilling(row), planName: row.plan_name }));
+  }
 }
