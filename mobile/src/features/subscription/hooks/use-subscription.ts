@@ -35,7 +35,8 @@ export function usePlans() {
     retry,
   });
   const fromApi = query.data?.available ? query.data.data.plans : null;
-  return { ...query, plans: fromApi ?? APPROVED_PLAN_CATALOGUE, fromApi: fromApi != null };
+  const currentPlanCode = query.data?.available ? (query.data.data.currentPlanCode ?? null) : null;
+  return { ...query, plans: fromApi ?? APPROVED_PLAN_CATALOGUE, fromApi: fromApi != null, currentPlanCode };
 }
 
 export function useAiUsage() {

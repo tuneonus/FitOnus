@@ -5,7 +5,7 @@ import type {
   Availability,
   BillingHistoryPage,
   MemberSubscription,
-  SubscriptionPlan,
+  PlansResponse,
 } from '../types/subscription';
 
 import { isNotDeployed } from '../utils/api-availability';
@@ -24,7 +24,7 @@ async function read<T>(path: string): Promise<Availability<T>> {
 
 export const subscriptionApi = {
   getMySubscription: () => read<MemberSubscription>(SUBSCRIPTION_ENDPOINTS.me),
-  getPlans: () => read<{ plans: SubscriptionPlan[] }>(SUBSCRIPTION_ENDPOINTS.plans),
+  getPlans: () => read<PlansResponse>(SUBSCRIPTION_ENDPOINTS.plans),
   getAiUsage: () => read<AiUsage>(SUBSCRIPTION_ENDPOINTS.aiUsage),
   getBillingHistory: (cursor?: string | null) =>
     read<BillingHistoryPage>(

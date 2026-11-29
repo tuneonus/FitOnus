@@ -1,9 +1,7 @@
 /**
- * Member subscription and AI allowance shapes.
- *
- * These mirror the contract proposed to the Monetization backend owner (M01 schema, M06 member APIs). The member
- * endpoints do not exist yet; until they do, every read resolves to `{ available: false }` and the screens show an
- * explicit "not available yet" state instead of mock data.
+ * Member subscription and AI allowance shapes: a subset of the M06 member API (backend/docs/subscriptions.md).
+ * A backend without these routes answers 404, which reads resolve to `{ available: false }`; the screens then show
+ * an explicit "not available yet" state instead of mock data.
  */
 
 export type PlanCode = 'free' | 'plus' | 'pro';
@@ -21,6 +19,7 @@ export type PlanAllowance = {
   period: AllowancePeriod;
   /** Weighted units per window; null when the plan has no policy for this window. */
   unitLimit: number | null;
+  warningThresholds?: number[] | undefined;
 };
 
 export type SubscriptionPlan = {
@@ -31,21 +30,35 @@ export type SubscriptionPlan = {
   isDefault: boolean;
   prices: PlanPrice[];
   allowances?: PlanAllowance[] | undefined;
+  isCurrent?: boolean | undefined;
 };
 
-export type SubscriptionStatus = 'active' | 'in_grace_period' | 'on_hold' | 'paused' | 'expired' | 'revoked' | 'superseded';
+export type PlansResponse = { currentPlanCode?: string | undefined; plans: SubscriptionPlan[] };
+
+export type SubscriptionStatus = 'active' | 'in_grace_period' | 'on_hold' | 'paused' | 'expired';
+
+/** Why the live subscription does or does not grant access at `asOf`; `elapsed` is past expiry but not yet swept. */
+export type AccessState = 'active' | 'grace_period' | 'not_started' | 'on_hold' | 'paused' | 'elapsed';
 
 export type MemberSubscription = {
+  asOf?: string | undefined;
   plan: { code: PlanCode; name: string; tierRank: number };
-  /** Null when the member is on the default (Free) plan. */
+  source?: 'subscription' | 'default' | undefined;
+  isComplimentary?: boolean | undefined;
+  /** Null on the default plan. */
+  accessExpiresAt?: string | null | undefined;
+  daysRemaining?: number | null | undefined;
+  /** The live subscription, even when it grants no access; null when there is none (revoked or never granted). */
   subscription: null | {
     status: SubscriptionStatus;
+    accessState?: AccessState | undefined;
     grantType: 'complimentary' | 'paid' | 'trial';
     provider: 'manual' | 'revenuecat' | 'razorpay';
     billingPeriod: BillingPeriod | 'custom';
     startsAt: string;
     expiresAt: string;
     autoRenew: boolean;
+    cancelledAt?: string | null | undefined;
   };
 };
 
@@ -58,12 +71,19 @@ export type AllowanceWindow = {
   unitLimit: number | null;
   unitsUsed: number;
   unitsRemaining: number | null;
+  /** Server verdict: the next charged request would be refused (AI_ALLOWANCE_EXCEEDED). */
+  exhausted?: boolean | undefined;
+  warningThresholds?: number[] | undefined;
+  thresholdsReached?: number[] | undefined;
 };
 
-export type FeatureUsage = { feature: string; label?: string | undefined; unitsUsed: number };
+export type FeatureUsage = { feature: string; label?: string | undefined; requests?: number | undefined; unitsUsed: number };
 
 export type AiUsage = {
+  asOf?: string | undefined;
+  planCode?: string | undefined;
   windows: AllowanceWindow[];
+  featureWeights?: { feature: string; units: number }[] | undefined;
   byFeature: FeatureUsage[] | null;
 };
 
@@ -71,13 +91,15 @@ export type AiUsage = {
 export type BillingRecord = {
   id: string;
   recordType: 'payment' | 'refund' | 'complimentary' | 'adjustment';
-  status: 'pending' | 'succeeded' | 'failed' | 'refunded' | 'partially_refunded' | 'void';
+  /** Free text on the server; unknown values render as "Void". */
+  status: 'pending' | 'succeeded' | 'failed' | 'refunded' | 'partially_refunded' | 'void' | (string & {});
   provider: 'manual' | 'revenuecat' | 'razorpay';
-  planCode: PlanCode | null;
-  planName?: string | undefined;
+  planCode: string | null;
+  planName?: string | null | undefined;
   billingPeriod?: BillingPeriod | 'custom' | null | undefined;
   currency: string;
   amountMinor: number;
+  taxMinor?: number | undefined;
   refundedMinor?: number | undefined;
   periodStart: string | null;
   periodEnd: string | null;

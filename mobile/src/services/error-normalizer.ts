@@ -16,6 +16,8 @@ export interface NormalizedError {
   isRateLimit: boolean;
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 export function normalizeMobileApiError(
   error: unknown,
   fallbackMessage = 'An unexpected error occurred.'
@@ -121,6 +123,26 @@ export function normalizeMobileApiError(
       code: 'AI_UNAVAILABLE',
       tone: 'warning',
       retryAfterSeconds,
+      isNetworkError: false,
+      isTimeout: false,
+      isRateLimit: true,
+    };
+  }
+
+  // 3a. Weekly/monthly subscription AI allowance used up (M03); distinct from the daily AI_QUOTA_EXCEEDED.
+  if (code === 'AI_ALLOWANCE_EXCEEDED') {
+    const d = (typeof details === 'object' && details !== null ? details : {}) as { period?: unknown; resetsAt?: unknown };
+    const period = d.period === 'weekly' || d.period === 'monthly' ? `${d.period} ` : '';
+    const reset = typeof d.resetsAt === 'string' ? new Date(d.resetsAt) : null;
+    const resetText =
+      reset && !Number.isNaN(reset.getTime())
+        ? ` It resets on ${reset.getDate()} ${SHORT_MONTHS[reset.getMonth()]}.`
+        : '';
+    return {
+      userMessage: `You've used your ${period}AI allowance.${resetText} You can upgrade your plan for more.`,
+      status: status || 429,
+      code: 'AI_ALLOWANCE_EXCEEDED',
+      tone: 'warning',
       isNetworkError: false,
       isTimeout: false,
       isRateLimit: true,

@@ -1,8 +1,8 @@
 import type { PlanCode, SubscriptionPlan } from './types/subscription';
 
 /**
- * Member API paths: the user's provisional candidates, not yet built or approved (M06). Change them here only.
- * `accessRequests` is not called: the Request Access action stays disabled until the endpoint exists.
+ * Member API paths (M06, backend/docs/subscriptions.md). Change them here only.
+ * `accessRequests` is not built on the backend and is not called: Request Access stays disabled until it exists.
  */
 export const SUBSCRIPTION_ENDPOINTS = {
   me: '/subscriptions/me',

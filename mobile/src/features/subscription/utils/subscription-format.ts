@@ -69,7 +69,9 @@ export function warningLevel(percent: number | null): WarningLevel | null {
   return level;
 }
 
-export function isExhausted(w: Pick<AllowanceWindow, 'unitLimit' | 'unitsUsed'>): boolean {
+/** The server's `exhausted` verdict when present (it is what AI_ALLOWANCE_EXCEEDED enforces), else used ≥ limit. */
+export function isExhausted(w: Pick<AllowanceWindow, 'unitLimit' | 'unitsUsed' | 'exhausted'>): boolean {
+  if (typeof w.exhausted === 'boolean') return w.exhausted;
   return w.unitLimit != null && w.unitsUsed >= w.unitLimit;
 }
 
@@ -158,25 +160,30 @@ export function daysLeft(expiresAt: string, now: number = Date.now()): number | 
 }
 
 /**
- * Whether the member's access has ended. Readers compare expires_at with now (the expiry sweep only records the
- * transition), so a live row past its expiry counts as ended.
+ * Whether the member's access has ended. The server reports a live row past its expiry as `accessState: 'elapsed'`
+ * before the sweep records it; the local clock also ends access at expires_at while a screen stays open.
  */
 export function hasEnded(sub: LiveSubscription, now: number = Date.now()): boolean {
-  return sub.status === 'expired' || sub.status === 'revoked' || sub.status === 'superseded' || daysLeft(sub.expiresAt, now) == null;
+  return sub.status === 'expired' || sub.accessState === 'elapsed' || daysLeft(sub.expiresAt, now) == null;
 }
 
-/** Only active and grace-period subscriptions grant access, and only before they expire. */
+/** A subscription whose start is still ahead (`accessState: 'not_started'`). */
+export function notStarted(sub: LiveSubscription, now: number = Date.now()): boolean {
+  return Date.parse(sub.startsAt) > now;
+}
+
+/** Only active and grace-period subscriptions grant access, and only between their start and expiry. */
 export function grantsAccess(sub: LiveSubscription, now: number = Date.now()): boolean {
-  return (sub.status === 'active' || sub.status === 'in_grace_period') && !hasEnded(sub, now);
+  return (sub.status === 'active' || sub.status === 'in_grace_period') && !hasEnded(sub, now) && !notStarted(sub, now);
 }
 
 /** Status pill and detail line for a subscription. */
 export function subscriptionStatus(sub: LiveSubscription, now: number = Date.now()): { label: string; tone: StatusTone; detail: string } {
   const until = formatResetDate(sub.expiresAt);
-  if (sub.status === 'revoked') return { label: 'Revoked', tone: 'warn', detail: 'Access was removed by the FitOnus team' };
   if (hasEnded(sub, now)) return { label: 'Expired', tone: 'warn', detail: `Ended ${until}` };
   if (sub.status === 'on_hold') return { label: 'On hold', tone: 'warn', detail: 'Access is on hold' };
   if (sub.status === 'paused') return { label: 'Paused', tone: 'neutral', detail: 'Access is paused' };
+  if (notStarted(sub, now)) return { label: 'Scheduled', tone: 'neutral', detail: `Starts ${formatResetDate(sub.startsAt)}` };
   if (sub.status === 'in_grace_period') return { label: 'Grace period', tone: 'warn', detail: `Access until ${until}` };
   const left = daysLeft(sub.expiresAt, now);
   if (left != null && left <= 7) {

@@ -9,6 +9,10 @@ import {
   SUBSCRIPTION_ENDPOINTS,
 } from '../src/features/subscription/constants';
 import { isNotDeployed } from '../src/features/subscription/utils/api-availability';
+import { subscriptionApi } from '../src/features/subscription/api/subscription-api';
+import { apiClient } from '../src/services/api-client';
+import { normalizeMobileApiError } from '../src/services/error-normalizer';
+import { shouldRetryQuery } from '../src/providers/query-provider';
 import {
   bestYearlySaving,
   billingAmount,
@@ -18,6 +22,7 @@ import {
   daysLeft,
   grantsAccess,
   hasEnded,
+  notStarted,
   subscriptionStatus,
   featureLabel,
   formatCountdown,
@@ -110,6 +115,12 @@ describe('allowance usage', () => {
     assert.equal(usagePercent(win({ unitLimit: 50, unitsUsed: 70 })), 100);
   });
 
+  it('prefers the server exhausted verdict over local arithmetic', () => {
+    assert.equal(isExhausted(win({ unitLimit: 100, unitsUsed: 98, exhausted: true })), true);
+    assert.equal(isExhausted(win({ unitLimit: 100, unitsUsed: 100, exhausted: false })), false);
+    assert.equal(isExhausted(win({ unitLimit: null, unitsUsed: 500, exhausted: false })), false);
+  });
+
   it('prefers the server remaining value and never goes negative', () => {
     assert.equal(remainingUnits(win({ unitLimit: 100, unitsUsed: 40 })), 60);
     assert.equal(remainingUnits(win({ unitLimit: 100, unitsUsed: 40, unitsRemaining: 55 })), 55);
@@ -185,8 +196,18 @@ describe('subscription status', () => {
     assert.equal(subscriptionStatus(sub({ grantType: 'complimentary' }), NOW).label, 'Complimentary');
     assert.equal(subscriptionStatus(sub({ expiresAt: '2026-11-30T09:00:00Z' }), NOW).label, 'Expires soon');
     assert.equal(subscriptionStatus(sub({ expiresAt: '2026-11-30T09:00:00Z' }), NOW).detail, 'Ends in 3 days');
-    assert.equal(subscriptionStatus(sub({ status: 'revoked' }), NOW).label, 'Revoked');
     assert.equal(daysLeft('2026-11-26T00:00:00Z', NOW), null);
+  });
+
+  it('follows the server access state: elapsed ends access, not_started is scheduled', () => {
+    const elapsed = sub({ status: 'expired', accessState: 'elapsed', expiresAt: '2026-11-26T00:00:00Z' });
+    assert.equal(hasEnded(elapsed, NOW), true);
+    assert.equal(subscriptionStatus(elapsed, NOW).label, 'Expired');
+    assert.equal(hasEnded(sub({ accessState: 'elapsed' }), NOW), true);
+    const later = sub({ accessState: 'not_started', startsAt: '2026-12-01T00:00:00Z' });
+    assert.equal(notStarted(later, NOW), true);
+    assert.equal(grantsAccess(later, NOW), false);
+    assert.deepEqual(subscriptionStatus(later, NOW), { label: 'Scheduled', tone: 'neutral', detail: 'Starts 1 Dec' });
   });
 });
 
@@ -233,7 +254,7 @@ describe('member API availability', () => {
     assert.equal(isNotDeployed(null), false);
   });
 
-  it('keeps every provisional member path in one place', () => {
+  it('keeps every member path in one place', () => {
     assert.deepEqual(SUBSCRIPTION_ENDPOINTS, {
       me: '/subscriptions/me',
       plans: '/subscriptions/plans',
@@ -241,6 +262,115 @@ describe('member API availability', () => {
       billingHistory: '/subscriptions/me/billing-history',
       accessRequests: '/subscriptions/me/access-requests',
     });
+  });
+});
+
+describe('member API contract (M06)', () => {
+  const ok = (data: unknown) => Promise.resolve({ data: { success: true, data, message: 'OK' } });
+  const withGet = async <T>(impl: (url: string) => Promise<unknown>, run: () => Promise<T>): Promise<T> => {
+    const original = apiClient.get;
+    apiClient.get = impl as typeof apiClient.get;
+    try {
+      return await run();
+    } finally {
+      apiClient.get = original;
+    }
+  };
+
+  it('reads /me with an elapsed subscription as ended on the default plan', async () => {
+    const body = {
+      asOf: '2026-11-27T09:00:00.000Z',
+      plan: { code: 'free', name: 'Free', description: null, tierRank: 0, isDefault: true },
+      source: 'default',
+      isComplimentary: false,
+      accessExpiresAt: null,
+      daysRemaining: null,
+      subscription: {
+        id: 's1', planCode: 'plus', status: 'expired', accessState: 'elapsed', grantType: 'complimentary',
+        provider: 'manual', billingPeriod: 'custom', startsAt: '2026-10-01T00:00:00.000Z',
+        expiresAt: '2026-11-26T00:00:00.000Z', autoRenew: false, cancelledAt: null,
+      },
+    };
+    const res = await withGet((url) => (assert.equal(url, '/subscriptions/me'), ok(body)), subscriptionApi.getMySubscription);
+    assert.ok(res.available);
+    assert.equal(res.data.plan.code, 'free');
+    assert.equal(hasEnded(res.data.subscription!, NOW), true);
+  });
+
+  it('reads plans with currentPlanCode and unlimited allowances', async () => {
+    const body = {
+      currentPlanCode: 'plus',
+      plans: [
+        { ...plan('plus'), isCurrent: true, allowances: [
+          { period: 'weekly', unitLimit: 100, warningThresholds: [80, 90, 100] },
+          { period: 'monthly', unitLimit: null, warningThresholds: [] },
+        ] },
+      ],
+    };
+    const res = await withGet(() => ok(body), subscriptionApi.getPlans);
+    assert.ok(res.available);
+    assert.equal(res.data.currentPlanCode, 'plus');
+    assert.equal(res.data.plans[0]!.allowances!.filter((a) => a.unitLimit != null).length, 1);
+  });
+
+  it('reads the allowance and honours the server exhausted flag in the binding window', async () => {
+    const body = {
+      asOf: '2026-11-27T09:00:00.000Z',
+      planCode: 'plus',
+      windows: [
+        { period: 'weekly', periodStart: '2026-11-23', periodEnd: '2026-11-30', resetsAt: '2026-11-30T00:00:00.000Z',
+          unitLimit: 100, unitsUsed: 100, unitsRemaining: 0, percentUsed: 100, warningThresholds: [80, 90, 100],
+          thresholdsReached: [80, 90, 100], exhausted: true },
+        { period: 'monthly', periodStart: '2026-11-01', periodEnd: '2026-12-01', resetsAt: '2026-12-01T00:00:00.000Z',
+          unitLimit: null, unitsUsed: 140, unitsRemaining: null, percentUsed: null, warningThresholds: [],
+          thresholdsReached: [], exhausted: false },
+      ],
+      featureWeights: [{ feature: 'coach_chat', units: 1 }],
+      byFeature: [{ feature: 'coach_chat', requests: 40, unitsUsed: 40 }],
+    };
+    const res = await withGet((url) => (assert.equal(url, '/subscriptions/me/ai-allowance'), ok(body)), subscriptionApi.getAiUsage);
+    assert.ok(res.available);
+    assert.equal(bindingWindow(res.data.windows)?.period, 'weekly');
+    assert.equal(remainingUnits(res.data.windows[1]!), null);
+    assert.equal(featureLabel(res.data.byFeature![0]!), 'AI Coach (Chat)');
+  });
+
+  it('pages billing history by an encoded cursor until nextCursor is null', async () => {
+    const urls: string[] = [];
+    const record = { id: 'r1', recordType: 'complimentary', status: 'succeeded', provider: 'manual', planCode: 'plus',
+      planName: null, currency: 'INR', amountMinor: 0, taxMinor: 0, refundedMinor: 0, periodStart: null, periodEnd: null,
+      description: null, occurredAt: '2026-11-20T00:00:00.000Z' };
+    const get = (url: string) => {
+      urls.push(url);
+      return ok(url.includes('cursor=') ? { items: [record], nextCursor: null } : { items: [record], nextCursor: 'a/b c' });
+    };
+    const first = await withGet(get, () => subscriptionApi.getBillingHistory(null));
+    assert.ok(first.available);
+    const second = await withGet(get, () => subscriptionApi.getBillingHistory(first.data.nextCursor));
+    assert.ok(second.available);
+    assert.equal(second.data.nextCursor, null);
+    assert.deepEqual(urls, ['/subscriptions/me/billing-history', '/subscriptions/me/billing-history?cursor=a%2Fb%20c']);
+    assert.equal(billingRecordTitle(second.data.items[0]!), 'Plus · Complimentary');
+  });
+
+  it('surfaces a 400 bad cursor as a failure, not as "not available"', async () => {
+    const err = { response: { status: 400, data: { error: { code: 'VALIDATION_FAILED' } } } };
+    await assert.rejects(withGet(() => Promise.reject(err), () => subscriptionApi.getBillingHistory('x')));
+  });
+
+  it('maps AI_ALLOWANCE_EXCEEDED to a non-retried allowance message with the reset day', () => {
+    const n = normalizeMobileApiError({
+      response: {
+        status: 429,
+        data: { error: { code: 'AI_ALLOWANCE_EXCEEDED', message: 'x', details: { period: 'weekly', resetsAt: '2026-11-30T12:00:00.000Z' } } },
+      },
+    });
+    assert.equal(n.code, 'AI_ALLOWANCE_EXCEEDED');
+    assert.equal(n.isRateLimit, true);
+    assert.match(n.userMessage, /weekly AI allowance\. It resets on 30 Nov\./);
+    assert.equal(shouldRetryQuery(0, { normalized: n }), false);
+    const daily = normalizeMobileApiError({ response: { status: 429, data: { error: { code: 'AI_QUOTA_EXCEEDED' } } } });
+    assert.equal(daily.code, 'AI_QUOTA_EXCEEDED');
   });
 });
 

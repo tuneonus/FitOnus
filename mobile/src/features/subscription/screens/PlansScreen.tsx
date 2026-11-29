@@ -109,9 +109,9 @@ function PlanCard({
 export function PlansScreen() {
   const { s, u, g } = useSubscriptionStyles();
   const { goBack } = useNavigation();
-  const { plans, refetch, isRefetching } = usePlans();
+  const { plans, refetch, isRefetching, currentPlanCode } = usePlans();
   const me = useMySubscription();
-  const currentCode: PlanCode | null = me.data?.available ? me.data.data.plan.code : null;
+  const currentCode = (me.data?.available ? me.data.data.plan.code : currentPlanCode) as PlanCode | null;
 
   const ordered = useMemo(
     () => PLAN_DISPLAY_ORDER.map((code) => plans.find((p) => p.code === code)).filter((p): p is SubscriptionPlan => !!p),

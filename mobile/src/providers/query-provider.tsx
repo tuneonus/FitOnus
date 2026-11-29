@@ -28,7 +28,11 @@ export const shouldRetryQuery = (failureCount: number, error: unknown): boolean 
   }
 
   // Never retry quota exhaustion or rate limits
-  if (err?.normalized?.isRateLimit || err?.normalized?.code === 'AI_QUOTA_EXCEEDED') {
+  if (
+    err?.normalized?.isRateLimit ||
+    err?.normalized?.code === 'AI_QUOTA_EXCEEDED' ||
+    err?.normalized?.code === 'AI_ALLOWANCE_EXCEEDED'
+  ) {
     return false;
   }
 

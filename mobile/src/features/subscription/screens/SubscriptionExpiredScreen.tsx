@@ -50,12 +50,7 @@ export function SubscriptionExpiredScreen() {
       );
     } else {
       const complimentary = sub.grantType === 'complimentary';
-      const title =
-        sub.status === 'revoked'
-          ? 'Your plan access was removed'
-          : complimentary
-            ? 'Your complimentary access has ended'
-            : 'Your subscription has ended';
+      const title = complimentary ? 'Your complimentary access has ended' : 'Your subscription has ended';
       const changes = [
         'AI features use the Free plan’s allowance',
         'Your workouts, meals and progress are kept',
