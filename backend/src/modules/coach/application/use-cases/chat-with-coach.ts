@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { currentAiRequestContext, type AiUsageGate } from '../../../../shared/ai/ai-usage.js';
+import { currentAiRequestContext, markAiResponseFromCache, type AiUsageGate } from '../../../../shared/ai/ai-usage.js';
 import { AppError, isAppError } from '../../../../shared/errors/app-error.js';
 import type { Logger } from '../../../../shared/logging/logger.js';
 import type { KnowledgeService } from '../../../knowledge/index.js';
@@ -138,6 +138,8 @@ export class ChatWithCoachUseCase {
         : null;
     const gateContext = currentAiRequestContext();
     if (gateContext) gateContext.providerUsage = undefined; // so the usage read below is this generation's
+    // A cache hit keeps its request charge but costs no subscription allowance units.
+    if (cacheLookup?.kind === 'hit') markAiResponseFromCache();
     const response =
       cacheLookup?.kind === 'hit' ? cacheLookup.response : await this.generate(trimmedMessage, assembled);
     if (cacheLookup?.kind === 'miss' && this.semanticCache) {

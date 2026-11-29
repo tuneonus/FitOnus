@@ -125,6 +125,7 @@ class InMemoryAppSettingsRepo implements AppSettingsRepository {
     return { allowed: true as const, usageDate: '2026-11-12', actionCount: 1, totalCount: 1 };
   }
   async releaseAiUsage() {}
+  async refundAllowanceUnits() {}
 
   // Gemini Ports
   async getGeminiConfig(): Promise<GeminiConfigRecord> {

@@ -2,7 +2,7 @@ import type { SqlExecutor } from '../../database/transaction.js';
 import type { AiUsageGate } from '../../shared/ai/ai-usage.js';
 import type { UnitOfWork } from '../../shared/application/unit-of-work.js';
 import type { RouteGroup } from '../../shared/http/route.js';
-import type { AdminAuditLoggerPort } from './application/ports.js';
+import type { AdminAuditLoggerPort, AiAllowanceProvider } from './application/ports.js';
 import { GetAppSettingsUseCase } from './application/use-cases/get-app-settings.js';
 import { UpdateAppSettingsUseCase } from './application/use-cases/update-app-settings.js';
 import { GetPublicAppConfigUseCase } from './application/use-cases/get-public-app-config.js';
@@ -71,6 +71,8 @@ export interface CreateAppSettingsModuleOptions {
   fallbackModel?: string;
   /** Shared AI burst counters (Redis) when configured; the in-process store otherwise. */
   aiRateLimitStore?: AiRateLimitStore;
+  /** Subscription AI allowances (the subscriptions module). Omitted: only the daily limits apply. */
+  aiAllowance?: AiAllowanceProvider;
 }
 
 export function createAppSettingsModule(options: CreateAppSettingsModuleOptions): AppSettingsModule {
@@ -82,7 +84,7 @@ export function createAppSettingsModule(options: CreateAppSettingsModuleOptions)
     auditLogger: options.auditLogger,
   });
   const getPublicAppConfig = new GetPublicAppConfigUseCase(repository);
-  const checkAndRecordAiQuota = new CheckAndRecordAiQuotaUseCase(repository);
+  const checkAndRecordAiQuota = new CheckAndRecordAiQuotaUseCase(repository, options.aiAllowance);
   // Per-user burst limiter: Redis-backed (exact across instances) when configured, otherwise in-memory (see
   // shared/ai/ai-rate-limit.ts for the multi-instance limitation of the in-memory store).
   const aiUsageGate = new AiUsageGateService(

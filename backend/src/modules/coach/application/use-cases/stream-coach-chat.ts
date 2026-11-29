@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { AiUsageGate } from '../../../../shared/ai/ai-usage.js';
+import { markAiResponseFromCache, type AiUsageGate } from '../../../../shared/ai/ai-usage.js';
 import { PythonAiError } from '../../../../shared/ai/python-ai-client.js';
 import { toPublicAiError } from '../../../../shared/ai/python-ai-errors.js';
 import {
@@ -207,6 +207,7 @@ export class StreamCoachChatUseCase {
     });
 
     if (cacheLookup?.kind === 'hit') {
+      markAiResponseFromCache(); // keeps the request charge, refunds the subscription allowance units
       return this.serveCachedAnswer({
         requestId,
         userId,

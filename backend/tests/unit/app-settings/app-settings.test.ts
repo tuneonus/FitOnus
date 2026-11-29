@@ -236,6 +236,9 @@ class InMemoryAppSettingsRepository implements AppSettingsRepository {
     this.usage.set(key, Math.max(0, (this.usage.get(key) ?? 0) - 1));
   }
 
+  // These tests configure no subscription allowance, so there are never allowance units to refund.
+  async refundAllowanceUnits(): Promise<void> {}
+
   // Gemini Ports
   async getGeminiConfig(): Promise<any> {
     return {

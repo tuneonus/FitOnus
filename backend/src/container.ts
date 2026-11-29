@@ -43,6 +43,7 @@ import {
   type PushSender,
 } from './modules/notifications/index.js';
 import { createAppSettingsModule, type AppSettingsModule } from './modules/app-settings/index.js';
+import { createSubscriptionsModule } from './modules/subscriptions/index.js';
 import { createKnowledgeModule, type KnowledgeModule } from './modules/knowledge/index.js';
 import type { RouteGroup } from './shared/http/route.js';
 import { IdempotencyService } from './shared/idempotency/idempotency.js';
@@ -240,6 +241,15 @@ export function createContainer(
   const { aiBackend } = assertAiBackendConfigured(config);
   const pythonAi = new PythonAiClient({ baseUrl: aiBackend.url, serviceSecret: aiBackend.serviceSecret });
 
+  // Monetization: entitlement and weighted AI allowances (M02/M03, used by the AI quota below) and the administrator
+  // subscription API (M04). Audit rows are written by the admin repository inside each change's transaction.
+  const subscriptions = createSubscriptionsModule({
+    db: database,
+    uow,
+    audit: admin.repository,
+    adminBasePath: `${API_PREFIX}/admin/subscriptions`,
+  });
+
   const appSettings = createAppSettingsModule({
     adminBasePath: `${API_PREFIX}/admin/application-settings`,
     adminAiBasePath: `${API_PREFIX}/admin/ai`,
@@ -251,6 +261,7 @@ export function createContainer(
     fallbackApiKey: config.gemini.apiKey,
     fallbackModel: config.gemini.fallbackModel,
     ...(redis ? { aiRateLimitStore: new RedisAiRateLimitStore(redis) } : {}),
+    aiAllowance: subscriptions.allowance,
   });
 
   const workouts = createWorkoutsModule({
@@ -501,6 +512,7 @@ export function createContainer(
       ...(coach.internalToolsRoutes ? [coach.internalToolsRoutes] : []),
       notifications.memberRoutes,
       notifications.adminRoutes,
+      ...(subscriptions.adminRoutes ? [subscriptions.adminRoutes] : []),
       notifications.internalRoutes,
       ...(knowledge.adminRoutes ? [knowledge.adminRoutes] : []),
     ],

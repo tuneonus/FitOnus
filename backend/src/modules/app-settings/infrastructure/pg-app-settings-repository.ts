@@ -20,7 +20,7 @@ import type {
   GeminiUsageEvent,
   GeminiUsageSummary,
 } from '../domain/gemini-config.js';
-import type { AppSettingsRepository } from '../application/ports.js';
+import type { AiAllowanceWindowUsage, AppSettingsRepository } from '../application/ports.js';
 
 interface AppSettingRow {
   key: string;
@@ -75,6 +75,11 @@ function getTypedSetting<K extends AppSettingKey>(
   const found = map.get(key);
   return (found as AppSettingValueMap[K] | undefined) ?? fallback;
 }
+
+/** Today's UTC day. AI usage days are UTC days; CURRENT_DATE would follow the session time zone. */
+const UTC_TODAY_SQL = `(now() AT TIME ZONE 'UTC')::date`;
+/** The given UTC day parameter, or today's UTC day when it is NULL. */
+const usageDaySql = (param: string): string => `COALESCE(${param}::date, ${UTC_TODAY_SQL})`;
 
 export class PgAppSettingsRepository implements AppSettingsRepository {
   /**
@@ -232,7 +237,7 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
          COALESCE(SUM(request_count), 0)::int AS today_total_requests,
          COUNT(DISTINCT user_id)::int AS today_active_ai_users
        FROM user_ai_usage
-       WHERE usage_date = CURRENT_DATE`,
+       WHERE usage_date = ${UTC_TODAY_SQL}`,
     );
 
     const breakdownRes = await this.db.query<{
@@ -243,7 +248,7 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
          action_type,
          COALESCE(SUM(request_count), 0)::int AS total
        FROM user_ai_usage
-       WHERE usage_date = CURRENT_DATE
+       WHERE usage_date = ${UTC_TODAY_SQL}
        GROUP BY action_type`,
     );
 
@@ -272,7 +277,7 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
     const res = await this.db.query<{ request_count: number }>(
       `SELECT request_count
        FROM user_ai_usage
-       WHERE user_id = $1 AND usage_date = CURRENT_DATE AND action_type = $2`,
+       WHERE user_id = $1 AND usage_date = ${UTC_TODAY_SQL} AND action_type = $2`,
       [userId, actionType],
     );
     return res.rows[0]?.request_count ?? 0;
@@ -280,20 +285,24 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
 
   async reserveAiUsage(input: AiUsageReserveInput): Promise<AiUsageReserveResult> {
     const { userId, actionType, actionLimit, totalLimit } = input;
+    const units = input.allowance?.units ?? 0;
+    const windows = input.allowance?.windows ?? [];
     return this.uow.run(async () => {
       // Serialises every reservation of this user. The lock is released at COMMIT/ROLLBACK. The
       // counts below are read AFTER the lock is held (each statement of a READ COMMITTED
       // transaction gets a fresh snapshot), so no concurrent reservation can slip between the
-      // read and the increment.
+      // read and the increment: neither a daily request limit nor an allowance window can be overspent.
       await this.db.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`ai_usage:${userId}`]);
 
+      // Usage days are UTC days: the caller passes the day computed from its clock; the fallback is the
+      // database's UTC day (not the session-time-zone date).
       const { rows } = await this.db.query<{ action_count: number; total_count: number; usage_date: string }>(
         `SELECT COALESCE(SUM(request_count) FILTER (WHERE action_type = $2), 0)::int AS action_count,
                 COALESCE(SUM(request_count), 0)::int AS total_count,
-                CURRENT_DATE::text AS usage_date
+                ${usageDaySql('$3')}::text AS usage_date
            FROM user_ai_usage
-          WHERE user_id = $1 AND usage_date = CURRENT_DATE`,
-        [userId, actionType],
+          WHERE user_id = $1 AND usage_date = ${usageDaySql('$3')}`,
+        [userId, actionType, input.usageDate ?? null],
       );
       const current = rows[0]!;
       const snapshot = {
@@ -305,19 +314,48 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
       if (current.action_count >= actionLimit) return { allowed: false, reason: 'action_limit', ...snapshot };
       if (current.total_count >= totalLimit) return { allowed: false, reason: 'total_limit', ...snapshot };
 
+      // Allowance windows (weekly and/or monthly), each the sum of charged units over its UTC days. One
+      // statement for all windows; it range-scans the ledger's primary key (user_id, usage_date, action_type).
+      let windowUsage: AiAllowanceWindowUsage[] = [];
+      if (windows.length > 0) {
+        const used = await this.db.query<{ ord: string; units_used: number }>(
+          `SELECT w.ord, COALESCE(SUM(u.allowance_units), 0)::int AS units_used
+             FROM unnest($2::date[], $3::date[]) WITH ORDINALITY AS w(period_start, period_end, ord)
+             LEFT JOIN user_ai_usage u
+               ON u.user_id = $1 AND u.usage_date >= w.period_start AND u.usage_date < w.period_end
+            GROUP BY w.ord
+            ORDER BY w.ord`,
+          [userId, windows.map((w) => w.periodStart), windows.map((w) => w.periodEnd)],
+        );
+        windowUsage = windows.map((w, i) => ({
+          period: w.period,
+          periodStart: w.periodStart,
+          periodEnd: w.periodEnd,
+          unitLimit: w.unitLimit,
+          unitsUsed: used.rows[i]?.units_used ?? 0,
+        }));
+        // A feature weighted 0 costs nothing, so no allowance refuses it.
+        const exhausted = units > 0 ? windowUsage.find((w) => w.unitsUsed + units > w.unitLimit) : undefined;
+        if (exhausted) return { allowed: false, reason: 'allowance_limit', ...snapshot, window: exhausted };
+      }
+
       const updated = await this.db.query<{ request_count: number }>(
-        `INSERT INTO user_ai_usage (user_id, usage_date, action_type, request_count, updated_at)
-         VALUES ($1, CURRENT_DATE, $2, 1, NOW())
+        `INSERT INTO user_ai_usage (user_id, usage_date, action_type, request_count, allowance_units, updated_at)
+         VALUES ($1, $3::date, $2, 1, $4, NOW())
          ON CONFLICT (user_id, usage_date, action_type)
-         DO UPDATE SET request_count = user_ai_usage.request_count + 1, updated_at = NOW()
+         DO UPDATE SET request_count = user_ai_usage.request_count + 1,
+                       allowance_units = user_ai_usage.allowance_units + EXCLUDED.allowance_units,
+                       updated_at = NOW()
          RETURNING request_count`,
-        [userId, actionType],
+        [userId, actionType, snapshot.usageDate, units],
       );
       return {
         allowed: true,
         usageDate: snapshot.usageDate,
         actionCount: updated.rows[0]!.request_count,
         totalCount: snapshot.totalCount + 1,
+        unitsCharged: units,
+        allowanceWindows: windowUsage.map((w) => ({ ...w, unitsUsed: w.unitsUsed + units })),
       };
     });
   }
@@ -326,14 +364,32 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
     userId: string;
     actionType: AiUsageActionType;
     usageDate: string;
+    units?: number;
   }): Promise<void> {
     // A single atomic decrement needs no advisory lock: it can only lower a counter, so a
     // concurrent reservation that read the old value errs on the side of rejecting.
     await this.db.query(
       `UPDATE user_ai_usage
-          SET request_count = GREATEST(request_count - 1, 0), updated_at = NOW()
+          SET request_count = GREATEST(request_count - 1, 0),
+              allowance_units = GREATEST(allowance_units - $4, 0),
+              updated_at = NOW()
         WHERE user_id = $1 AND usage_date = $2::date AND action_type = $3`,
-      [input.userId, input.usageDate, input.actionType],
+      [input.userId, input.usageDate, input.actionType, input.units ?? 0],
+    );
+  }
+
+  async refundAllowanceUnits(input: {
+    userId: string;
+    actionType: AiUsageActionType;
+    usageDate: string;
+    units: number;
+  }): Promise<void> {
+    // Same reasoning as releaseAiUsage: a lone decrement can only make a concurrent check stricter.
+    await this.db.query(
+      `UPDATE user_ai_usage
+          SET allowance_units = GREATEST(allowance_units - $4, 0), updated_at = NOW()
+        WHERE user_id = $1 AND usage_date = $2::date AND action_type = $3`,
+      [input.userId, input.usageDate, input.actionType, input.units],
     );
   }
 

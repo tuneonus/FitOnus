@@ -26,6 +26,9 @@ export interface AiUsageRequest {
  * - If the provider request was dispatched, the unit is consumed even when the provider fails or
  *   times out: the call may still be billed by the provider and refunding would let a caller
  *   retry failing requests indefinitely.
+ * - Subscription allowance units (weighted per feature) are charged with the request. A response
+ *   served from the semantic cache (`markAiResponseFromCache`) keeps its request charge (daily abuse
+ *   limits) but gets its allowance units back: cache hits cost no allowance.
  *
  * Application quotas bound usage per user per day. They are not a substitute for a hard spending
  * cap configured with the AI provider.
@@ -43,6 +46,8 @@ export interface AiRequestContext {
   readonly action: AiUsageAction;
   /** Set once the provider request is actually sent; decides refund vs. consume on failure. */
   dispatched: boolean;
+  /** Set when the response is served from the semantic cache; its allowance units are refunded. */
+  servedFromCache?: boolean;
   /**
    * Provider-reported usage of the last successful AI call made for this request (set by `callPythonAi`). Lets a
    * use case learn which model answered and what it cost without changing every adapter's return type.
@@ -70,6 +75,12 @@ export const currentAiRequestContext = (): AiRequestContext | undefined => stora
 export function markAiRequestDispatched(): void {
   const context = storage.getStore();
   if (context) context.dispatched = true;
+}
+
+/** Call when the response is answered from the semantic cache; a no-op outside the AI usage gate. */
+export function markAiResponseFromCache(): void {
+  const context = storage.getStore();
+  if (context) context.servedFromCache = true;
 }
 
 /** Provider adapters call this after a successful call; a no-op outside the AI usage gate. */

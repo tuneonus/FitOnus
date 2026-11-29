@@ -16,6 +16,8 @@ export const PERMISSIONS = [
   'admin:stats',
   'notifications:read',
   'notifications:send',
+  'subscriptions:read',
+  'subscriptions:manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -31,6 +33,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'admin:stats',
     'notifications:read',
     'notifications:send',
+    'subscriptions:read',
+    'subscriptions:manage',
   ],
   member: [],
 };

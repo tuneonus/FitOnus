@@ -103,6 +103,7 @@ class MockAppSettingsRepo {
     return { allowed: true as const, usageDate: '2026-11-14', actionCount: 1, totalCount: 1 };
   }
   async releaseAiUsage() {}
+  async refundAllowanceUnits() {}
   async recordGeminiUsage() {}
   async getGeminiUsageEvents() {
     return { items: [], total: 0 };

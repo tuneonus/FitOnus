@@ -97,6 +97,7 @@ const SAFE_ERROR_MESSAGE_BY_CODE: Readonly<Record<string, string>> = {
   FEATURE_DISABLED: 'Streaming AI Coach is currently disabled.',
   RATE_LIMITED: 'Too many requests. Please slow down and try again shortly.',
   AI_QUOTA_EXCEEDED: 'Daily AI Coach limit reached. Please try again tomorrow.',
+  AI_ALLOWANCE_EXCEEDED: 'You have used your AI allowance for this period. It resets soon, or you can upgrade your plan.',
   PROVIDER_RATE_LIMITED:
     'The AI Coach is experiencing high demand right now. Please wait a moment and try again.',
   PROVIDER_QUOTA_EXHAUSTED: 'Daily AI Coach capacity has been reached. Please check back tomorrow.',

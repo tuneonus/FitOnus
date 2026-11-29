@@ -4,7 +4,13 @@ import type {
   AiUsageActionType,
   FeatureFlagsSettingValue,
 } from '../../domain/app-setting.js';
-import type { AppSettingsRepository } from '../ports.js';
+import type {
+  AiAllowanceProvider,
+  AiAllowanceQuote,
+  AiAllowanceThresholdCrossing,
+  AiAllowanceWindowUsage,
+  AppSettingsRepository,
+} from '../ports.js';
 
 export interface CheckAiQuotaInput {
   userId: string;
@@ -23,6 +29,12 @@ export interface CheckAiQuotaResult {
   /** Units used across all AI actions today, including the one just reserved. */
   totalUsage: number;
   totalLimit: number;
+  /** Subscription allowance units charged with this request (0 when no allowance applies). */
+  unitsCharged: number;
+  /** Post-charge usage of each enforced allowance window (empty when the plan has no allowance policy). */
+  allowanceWindows: AiAllowanceWindowUsage[];
+  /** The member's plan and the warning thresholds per window, for recording warnings after the request. */
+  allowance: AiAllowanceQuote | null;
 }
 
 /** Applied when a setting row is missing, so a missing row can never mean "unlimited". */
@@ -64,6 +76,9 @@ const DISABLED_MESSAGE: Readonly<Record<AiUsageActionType, string>> = {
 
 const DAY_MS = 86_400_000;
 
+/** The UTC calendar day of an instant (YYYY-MM-DD). */
+export const utcDay = (instant: Date): string => instant.toISOString().slice(0, 10);
+
 /** A stored limit that is not a non-negative integer falls back to the default, never to "unlimited". */
 const limitOrDefault = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : fallback;
@@ -76,9 +91,17 @@ const limitOrDefault = (value: unknown, fallback: number): number =>
  * - `dailyGlobalLimit` is the cap on the TOTAL AI operations one user may perform per UTC day across
  *   all AI features ("Max total AI ops / user / day" in the admin panel). It is not a platform-wide cap.
  * - The limit check and the increment are one atomic repository operation (`reserveAiUsage`).
+ * - Usage days are UTC days.
+ * - When an allowance provider is wired, the member's subscription allowance (weekly and/or monthly windows of
+ *   weighted units) is enforced in the same atomic reservation, after the daily limits. Exhaustion is reported as
+ *   AI_ALLOWANCE_EXCEEDED, distinct from the daily AI_QUOTA_EXCEEDED.
  */
 export class CheckAndRecordAiQuotaUseCase {
-  constructor(private readonly repo: AppSettingsRepository) {}
+  constructor(
+    private readonly repo: AppSettingsRepository,
+    private readonly allowance?: AiAllowanceProvider,
+    private readonly clock: () => Date = () => new Date(),
+  ) {}
 
   /** Throws FEATURE_DISABLED when the feature is switched off. Reads settings only; charges nothing. */
   async assertEnabled(actionType: AiUsageActionType): Promise<void> {
@@ -103,9 +126,50 @@ export class CheckAndRecordAiQuotaUseCase {
     );
     const totalLimit = limitOrDefault(limits.dailyGlobalLimit, DEFAULT_AI_LIMITS.dailyGlobalLimit);
 
-    const reserved = await this.repo.reserveAiUsage({ userId, actionType, actionLimit, totalLimit });
+    const now = this.clock();
+    const quote = this.allowance ? await this.allowance.quote(userId, actionType, now) : null;
+    const reserved = await this.repo.reserveAiUsage({
+      userId,
+      actionType,
+      actionLimit,
+      totalLimit,
+      usageDate: utcDay(now),
+      ...(quote && quote.windows.length > 0
+        ? {
+            allowance: {
+              units: quote.unitWeight,
+              windows: quote.windows.map(({ period, periodStart, periodEnd, unitLimit }) => ({
+                period,
+                periodStart,
+                periodEnd,
+                unitLimit,
+              })),
+            },
+          }
+        : {}),
+    });
 
     if (!reserved.allowed) {
+      if (reserved.reason === 'allowance_limit') {
+        const { window } = reserved;
+        const resetsAt = `${window.periodEnd}T00:00:00.000Z`;
+        throw new AppError(
+          'rate_limited',
+          'AI_ALLOWANCE_EXCEEDED',
+          `Your ${window.period} AI allowance (${window.unitLimit} units) has been used. It resets at ${resetsAt}.`,
+          {
+            scope: 'allowance',
+            period: window.period,
+            planCode: quote?.planCode ?? null,
+            action: actionType,
+            unitLimit: window.unitLimit,
+            unitsUsed: window.unitsUsed,
+            unitsRequired: quote?.unitWeight ?? 0,
+            periodStart: window.periodStart,
+            resetsAt,
+          },
+        );
+      }
       const resetsAt = new Date(Date.parse(`${reserved.usageDate}T00:00:00Z`) + DAY_MS).toISOString();
       if (reserved.reason === 'action_limit') {
         throw new AppError(
@@ -132,16 +196,48 @@ export class CheckAndRecordAiQuotaUseCase {
       remaining: Math.max(0, actionLimit - reserved.actionCount),
       totalUsage: reserved.totalCount,
       totalLimit,
+      unitsCharged: reserved.unitsCharged ?? 0,
+      allowanceWindows: reserved.allowanceWindows ?? [],
+      allowance: quote,
     };
   }
 
   /** Refunds a reservation (used only when the request failed before reaching the provider). */
-  async release(reservation: Pick<CheckAiQuotaResult, 'userId' | 'actionType' | 'usageDate'>): Promise<void> {
+  async release(
+    reservation: Pick<CheckAiQuotaResult, 'userId' | 'actionType' | 'usageDate'> & { unitsCharged?: number },
+  ): Promise<void> {
     await this.repo.releaseAiUsage({
       userId: reservation.userId,
       actionType: reservation.actionType,
       usageDate: reservation.usageDate,
+      ...(reservation.unitsCharged ? { units: reservation.unitsCharged } : {}),
     });
+  }
+
+  /** Gives back the allowance units of a response served from the semantic cache; the request stays charged. */
+  async refundAllowance(reservation: CheckAiQuotaResult): Promise<void> {
+    if (reservation.unitsCharged <= 0) return;
+    await this.repo.refundAllowanceUnits({
+      userId: reservation.userId,
+      actionType: reservation.actionType,
+      usageDate: reservation.usageDate,
+      units: reservation.unitsCharged,
+    });
+  }
+
+  /**
+   * Records every warning threshold (e.g. 80/90/100%) the member's usage has reached in each allowance window,
+   * once per member, period and threshold. `unitsRefunded` is what was given back after the charge (a cache hit).
+   * Returns the crossings recorded by this call. Delivery (push/in-app) is a later phase.
+   */
+  async recordAllowanceWarnings(
+    reservation: CheckAiQuotaResult,
+    unitsRefunded = 0,
+  ): Promise<AiAllowanceThresholdCrossing[]> {
+    if (!this.allowance || !reservation.allowance) return [];
+    const crossings = allowanceThresholdCrossings(reservation, unitsRefunded);
+    if (crossings.length === 0) return [];
+    return this.allowance.recordThresholdCrossings(reservation.userId, crossings);
   }
 
   private assertFlagEnabled(
@@ -156,4 +252,25 @@ export class CheckAndRecordAiQuotaUseCase {
       });
     }
   }
+}
+
+/** The thresholds each window's final usage has reached (usage / limit, in percent). */
+export function allowanceThresholdCrossings(
+  reservation: CheckAiQuotaResult,
+  unitsRefunded = 0,
+): AiAllowanceThresholdCrossing[] {
+  const crossings: AiAllowanceThresholdCrossing[] = [];
+  for (const usage of reservation.allowanceWindows) {
+    const used = Math.max(0, usage.unitsUsed - unitsRefunded);
+    if (usage.unitLimit <= 0 || used <= 0) continue;
+    const quoted = reservation.allowance?.windows.find(
+      (w) => w.period === usage.period && w.periodStart === usage.periodStart,
+    );
+    for (const threshold of quoted?.warningThresholds ?? []) {
+      if (used * 100 >= threshold * usage.unitLimit) {
+        crossings.push({ period: usage.period, periodStart: usage.periodStart, threshold });
+      }
+    }
+  }
+  return crossings;
 }

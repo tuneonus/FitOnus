@@ -31,15 +31,30 @@ export class AiUsageGateService implements AiUsageGate {
     const reservation = await this.quota.execute({ userId: request.userId, actionType: request.action });
 
     const context: AiRequestContext = { userId: request.userId, action: request.action, dispatched: false };
+    let result: T;
     try {
-      return await runWithAiRequestContext(context, work);
+      result = await runWithAiRequestContext(context, work);
     } catch (error) {
       if (!context.dispatched) {
-        // Failed before the provider was called: nothing was spent, so give the unit back. A failed
-        // refund only errs on the side of keeping the charge, so it must not mask the real error.
+        // Failed before the provider was called: nothing was spent, so give the request and its allowance units
+        // back. A failed refund only errs on the side of keeping the charge, so it must not mask the real error.
         await this.quota.release(reservation).catch(() => undefined);
+      } else {
+        await this.quota.recordAllowanceWarnings(reservation).catch(() => undefined);
       }
       throw error;
     }
+
+    // A semantic-cache hit keeps its request charge (daily abuse limits) but costs no allowance units.
+    let unitsRefunded = 0;
+    if (context.servedFromCache && reservation.unitsCharged > 0) {
+      unitsRefunded = await this.quota
+        .refundAllowance(reservation)
+        .then(() => reservation.unitsCharged)
+        .catch(() => 0);
+    }
+    // Usage warnings are best effort: recording one must never fail the member's request.
+    await this.quota.recordAllowanceWarnings(reservation, unitsRefunded).catch(() => undefined);
+    return result;
   }
 }
