@@ -1,7 +1,8 @@
 # Subscriptions and AI allowances
 
 The `subscriptions` module (`src/modules/subscriptions/`) owns plans, member subscriptions, entitlements and the
-weighted AI allowance. Migration `0037_create_subscriptions_and_ai_allowances.sql` creates its tables.
+weighted AI allowance. Migration `0037_create_subscriptions_and_ai_allowances.sql` creates its tables;
+`0038_create_subscription_access_requests_and_lifecycle_notices.sql` adds access requests and lifecycle notices.
 
 - **Entitlement** is always resolved on the server from `user_subscriptions` at read time. A subscription stops
   granting access at `expires_at` even before the expiry sweep (`ExpireElapsedSubscriptionsUseCase`) records it.
@@ -116,7 +117,47 @@ Complimentary grants, extensions and plan changes appear as ₹0 `complimentary`
 ```
 
 The mobile client (`mobile/src/features/subscription/`) reads these paths. Its types are a subset of these
-responses. `/me/access-requests` is not built yet and answers `404`, which the client shows as "not available".
+responses.
+
+### Access requests (M07-A)
+
+A member asks an administrator for a higher plan. At most one request is `pending` per member: a partial unique index
+(`subscription_access_requests_one_pending_idx`) enforces it, and the check runs under the member's subscription
+lock, so concurrent submissions cannot both succeed. `POST` accepts an `Idempotency-Key` header (8-255 characters of
+`A-Za-z0-9_-.:`): a retry with the same key and body replays the first response with `Idempotent-Replayed: true`;
+the same key with a different body answers `422 IDEMPOTENCY_KEY_REUSED`.
+
+```ts
+// AccessRequest (member view)
+{
+  id: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  requestedPlan: { code: string; name: string };
+  currentPlanCode: string;            // the plan the member had when asking
+  message: string | null;
+  rejectionReason: string | null;     // the administrator's reason, only when rejected
+  createdAt: string;
+  decidedAt: string | null;           // approval, rejection or cancellation time
+}
+```
+
+| Method | Path                                         | Body                                     | Success                    |
+| ------ | -------------------------------------------- | ---------------------------------------- | -------------------------- |
+| GET    | `/me/access-requests`                        | none                                     | 200 `{ items: AccessRequest[] }`, latest 50, newest first |
+| POST   | `/me/access-requests`                        | `{ planCode, message? }` (message ≤ 500) | 201 `AccessRequest`        |
+| POST   | `/me/access-requests/:requestId/cancel`      | none                                     | 200 `AccessRequest`        |
+
+Errors for `POST /me/access-requests`:
+
+- `400 VALIDATION_FAILED` for a malformed body or an unknown field.
+- `422 INVALID_STATE_TRANSITION` with `reason: 'plan_not_requestable'` when the plan is unknown, retired or the
+  default plan.
+- `409 CONFLICT` with `reason: 'not_an_upgrade'` when the plan is not above the caller's current plan.
+- `409 CONFLICT` with `reason: 'request_pending'` (and `requestId` when known) while a request is pending.
+- `409 INVALID_STATE_TRANSITION` with `reason: 'provider_managed'` when a store subscription grants the current plan.
+
+Cancelling answers `404` for a missing or another member's request, and `409 INVALID_STATE_TRANSITION`
+(`reason: 'not_pending'`) once it is decided.
 
 ## Administrator API
 
@@ -143,10 +184,40 @@ change rolls back. Request bodies are strict: unknown fields fail with `400 VALI
 | DELETE | `/plans/:planCode/allowances/:period`               | manage | Removes the limit for that period                                                  |
 | GET    | `/feature-weights`                                  | read   | Current and historical weights                                                     |
 | PUT    | `/feature-weights/:action`                          | manage | `{ units }` (0-1000), applies from the next request                                |
+| GET    | `/access-requests`                                  | read   | `?status=pending\|approved\|rejected\|cancelled\|all` (default `pending`), `cursor`, `limit` (1-50, default 20) |
+| POST   | `/access-requests/:requestId/approve`               | manage | `{ validity, note? }`; `Idempotency-Key` optional                                  |
+| POST   | `/access-requests/:requestId/reject`                | manage | `{ reason }` (required, shown to the member); `Idempotency-Key` optional           |
 
 `validity` takes one of these forms: `{ kind: 'monthly' }`, `{ kind: 'yearly' }`, `{ kind: 'days', days }`, or
 `{ kind: 'until', expiresAt }`. `period` is `weekly` or `monthly`. Each grant, extension and plan change writes a
 ₹0 `complimentary` billing record.
+
+Access-request review (M07-A):
+
+```ts
+// GET /access-requests -> { items: AdminAccessRequest[]; nextCursor: string | null }   (newest first)
+// approve / reject     -> { request: AdminAccessRequest; subscription: null | { id; planCode; startsAt; expiresAt } }
+AdminAccessRequest = {
+  id: string; userId: string; member: { email: string; displayName: string };
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  requestedPlan: { code: string; name: string }; currentPlanCode: string; message: string | null;
+  decidedBy: string | null; decisionNote: string | null; subscriptionId: string | null;
+  createdAt: string; decidedAt: string | null; updatedAt: string;
+}
+```
+
+- **Approve** grants the requested plan as a complimentary subscription for `validity` from now. When the member
+  already has a complimentary subscription on a lower plan, it is upgraded instead (the M04 change-plan rule:
+  superseded, then replaced). The grant or plan change, its event and ₹0 billing record, its own audit row
+  (`subscription.grant` or `subscription.change_plan`), the `subscription.access_request_approve` audit row, the
+  decision and the member's notice commit in one transaction; any failure rolls all of it back. `note` is internal
+  (stored as the grant note and the decision note).
+- Approve answers `409 CONFLICT` (`already_on_plan`) when the member already has the requested plan or a higher one,
+  and `409 INVALID_STATE_TRANSITION` (`provider_managed`) when a store manages their subscription. Approving or
+  rejecting a decided request answers `409 INVALID_STATE_TRANSITION` (`not_pending`). An unknown id answers `404`.
+- **Reject** records `reason`, writes `subscription.access_request_reject` and notifies the member. The push says
+  only that the request was declined; the reason is shown in the app with the request.
+- A cursor that is not a request id answers `400 VALIDATION_FAILED`.
 
 Adjustment rules:
 
@@ -164,7 +235,7 @@ Per-member AI usage combines two sources:
 The response does not reconcile these two sources. A cache hit is a ledger request with no provider request, and one
 request can make several provider calls. `allowance.windows` shows the current UTC windows with `unitsUsed`,
 `unitsRemaining`, `percentUsed` and `resetsAt`. `allowance.warnings` lists the thresholds already recorded for those
-windows. Warning delivery to members is not implemented yet.
+windows. Recorded warnings are delivered by the lifecycle pass below.
 
 Audit actions (`AuditAction` in `modules/admin/domain/admin-audit-log.ts`):
 
@@ -172,14 +243,57 @@ Audit actions (`AuditAction` in `modules/admin/domain/admin-audit-log.ts`):
 - `subscription.allowance_policy_set` and `subscription.allowance_policy_remove`
 - `subscription.feature_weight_set`
 - `subscription.allowance_adjustment_create` and `subscription.allowance_adjustment_revoke`
+- `subscription.access_request_approve` and `subscription.access_request_reject`
 
 Policy and weight changes keep the previous row as inactive history and serialise per key with a transaction-scoped
 advisory lock.
 
+## Lifecycle pass and member notices (M07-A)
+
+`SubscriptionLifecycleWorker` runs `RunSubscriptionLifecycleUseCase` in the API process every
+`SUBSCRIPTION_LIFECYCLE_INTERVAL_MS` (default 60 000, 10 000-3 600 000) when `SUBSCRIPTION_LIFECYCLE_ENABLED` is true
+(the default). It follows the notification dispatcher's pattern: one pass at a time per process, stopped on shutdown.
+Each step is a transaction over at most 100 rows claimed with `FOR UPDATE SKIP LOCKED`, so several instances can run
+it. Each pass does the following:
+
+1. **Expiry sweep**: records elapsed live subscriptions as `expired` (event `expired`, actor `system`) and queues the
+   "plan has ended" notice. An expiry recorded lazily by an administrator operation sends no notice.
+2. **Expiry reminder**: for `active`, non-renewing subscriptions that end within 3 days and lasted longer than 3 days,
+   records `subscription_expiry_reminders (subscription_id, expires_at)` and queues "plan ends soon". An extension
+   changes `expires_at`, so the new expiry gets its own reminder.
+3. **Usage warnings**: the AI quota records each threshold crossing (default 80/90/100%; a policy may set others) in
+   `ai_allowance_warning_deliveries`. The pass sends one notice per member and window for the highest new threshold,
+   skips windows that have already reset, and sets `notified_at` on every crossing it handled. Crossings recorded
+   before migration 0038 are marked as handled.
+
+Notices are queued in the transaction that records them, so a notice is queued once. The queue is a
+`notification_campaigns` row with `origin = 'system'`, `category = 'subscription'`, `created_by = NULL` and audience
+`users = [member]`, due now. The existing dispatcher fans it out to the inbox and to push and retries it like an
+administrator campaign. The dispatcher is woken after a pass that queued notices. System campaigns do not appear in
+the administrator campaign console and cannot be cancelled from it. Without FCM configured no dispatcher runs, so
+notices stay queued.
+
+| Notice | Title (example) | Destination |
+| --- | --- | --- |
+| Usage 80/90% | `You have used 90% of your weekly AI allowance` | `ai_usage` |
+| Usage 100% | `You have used all of your monthly AI allowance` | `ai_usage` |
+| Ends soon | `Your Plus plan ends soon` | `subscription` |
+| Ended | `Your Plus plan has ended` | `subscription` |
+| Request approved / declined | `Your Pro request was approved` / `... was declined` | `subscription` |
+
+The notification category `subscription` is server-only: administrator campaigns cannot use it, and members can
+switch it off in their notification preferences like any other category. Destination keys `subscription` and
+`ai_usage` were added to the allow-list.
+
+Mobile follow-up (not part of M07-A): the app's inbox parser keeps only the four original categories and its
+destination map lacks `subscription` and `ai_usage`, so these notices arrive as pushes but are not listed in the inbox
+or routed on tap until the app adds them.
+
 ## Tests
 
 - Unit: `tests/unit/subscriptions/` covers domain rules, admin use-case validation, authorisation and audit
-  ordering, and member expiry states, allowance arithmetic and cursor handling.
+  ordering, member expiry states, allowance arithmetic, cursor handling, and the access-request and notice rules
+  (`lifecycle.test.ts`).
 - Integration (needs PostgreSQL; see [development.md](development.md)):
   - `tests/integration/database/subscriptions-schema.test.ts`
   - `tests/integration/repositories/subscriptions.test.ts`
@@ -188,10 +302,11 @@ advisory lock.
     rollback when the audit insert fails
   - `tests/integration/http/subscriptions-member.http.test.ts`, which covers the member API, own-data isolation,
     expiry before the sweep and billing pagination
+  - `tests/integration/http/subscriptions-lifecycle.http.test.ts`, which covers access requests (duplicates,
+    concurrency, idempotency, cancellation), approve/reject with audit rows and rollback, review permissions and
+    paging, and the lifecycle pass (expiry, reminders, usage warnings, inbox delivery)
 
 ## Not built yet
 
-- Member access requests (`/subscriptions/me/access-requests`)
-- A scheduled expiry sweep
-- Warning delivery
 - Store/payment provider adapters (RevenueCat)
+- Mobile inbox and tap routing for the `subscription` category (see the mobile follow-up above)

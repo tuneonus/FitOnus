@@ -11,6 +11,7 @@ import {
   AUDIENCE_TYPES,
   CAMPAIGN_STATUSES,
   DELIVERY_STATUSES,
+  ADMIN_CATEGORIES,
   NOTIFICATION_DESTINATIONS,
   PREFERENCE_CATEGORIES,
   SERVER_CATEGORIES,
@@ -149,7 +150,8 @@ const campaignContentShape = {
     .min(1)
     .max(500)
     .refine((value) => !hasControlCharacters(value, true), 'Must not contain control characters'),
-  category: z.enum(SERVER_CATEGORIES),
+  // Subscription notices are server-only: an administrator campaign cannot use that category.
+  category: z.enum(ADMIN_CATEGORIES),
   // A closed key list, never a route or URL: the app decides what each key opens.
   destination: z.enum(NOTIFICATION_DESTINATIONS).nullable().default(null),
   // The key the upload endpoint returned, never a URL: there is no field through which an external address can

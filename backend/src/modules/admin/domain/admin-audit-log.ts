@@ -24,7 +24,9 @@ export type AuditAction =
   | 'subscription.allowance_policy_remove'
   | 'subscription.feature_weight_set'
   | 'subscription.allowance_adjustment_create'
-  | 'subscription.allowance_adjustment_revoke';
+  | 'subscription.allowance_adjustment_revoke'
+  | 'subscription.access_request_approve'
+  | 'subscription.access_request_reject';
 
 export interface AdminAuditLog {
   id: string;

@@ -59,6 +59,8 @@ import {
 export { FcmHttpV1Sender, classifyFcmError } from './infrastructure/fcm-push-sender.js';
 export type { NotificationImageStore, PushMessage, PushSender, PushSendResult } from './application/ports.js';
 export { NotificationDispatcher } from './application/services/notification-dispatcher.js';
+export type { SystemNotice, SystemNotificationOutbox } from './application/ports.js';
+export { PgSystemNotificationOutbox } from './infrastructure/pg-system-notification-outbox.js';
 
 export interface NotificationsModule {
   memberRoutes: RouteGroup;

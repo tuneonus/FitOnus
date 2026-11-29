@@ -36,7 +36,12 @@ const route = (spec: Spec): AnyRouteSpec => defineRoute({ ...spec, tags });
  * Member subscription API (Monetization M06), mounted at /api/v1/subscriptions. Every route reads only the caller's
  * own data: there is no user id in any path or query.
  */
-export function createSubscriptionsMemberRoutes(basePath: string, u: SubscriptionsMemberUseCases): RouteGroup {
+export function createSubscriptionsMemberRoutes(
+  basePath: string,
+  u: SubscriptionsMemberUseCases,
+  /** Access requests (M07-A), built by `memberAccessRequestRoutes`. */
+  extraRoutes: readonly AnyRouteSpec[] = [],
+): RouteGroup {
   return {
     basePath,
     routes: [
@@ -100,6 +105,7 @@ export function createSubscriptionsMemberRoutes(basePath: string, u: Subscriptio
           return { data: presentMyBillingHistory(page), message: 'Billing history retrieved' };
         },
       }),
+      ...extraRoutes,
     ],
   };
 }

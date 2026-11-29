@@ -24,7 +24,7 @@ interface PlanRow {
   is_active: boolean;
 }
 
-interface SubscriptionRow {
+export interface SubscriptionRow {
   id: string;
   user_id: string;
   plan_code: string;
@@ -84,7 +84,7 @@ interface BillingRow {
   occurred_at: Date;
 }
 
-const SUBSCRIPTION_COLUMNS = `id, user_id, plan_code, price_id, billing_period, grant_type, provider, store,
+export const SUBSCRIPTION_COLUMNS = `id, user_id, plan_code, price_id, billing_period, grant_type, provider, store,
   provider_subscription_id, status, starts_at, expires_at, auto_renew, cancelled_at, ended_at, revoked_at, revoked_by,
   revoke_reason, granted_by, grant_note, replaces_subscription_id, created_at, updated_at`;
 

@@ -37,7 +37,12 @@ const route = (spec: Spec): AnyRouteSpec => defineRoute({ ...spec, tags });
  * Administrator subscription API (Monetization M04), mounted at /api/v1/admin/subscriptions.
  * Reads need `subscriptions:read`; writes need `subscriptions:manage` and are audited in admin_audit_logs.
  */
-export function createSubscriptionsAdminRoutes(basePath: string, c: SubscriptionsAdminController): RouteGroup {
+export function createSubscriptionsAdminRoutes(
+  basePath: string,
+  c: SubscriptionsAdminController,
+  /** Access-request review (M07-A), built by `adminAccessRequestRoutes`. */
+  extraRoutes: readonly AnyRouteSpec[] = [],
+): RouteGroup {
   return {
     basePath,
     routes: [
@@ -233,6 +238,7 @@ export function createSubscriptionsAdminRoutes(basePath: string, c: Subscription
         errorStatuses: [401, 403, 422],
         handler: c.setWeight,
       }),
+      ...extraRoutes,
     ],
   };
 }

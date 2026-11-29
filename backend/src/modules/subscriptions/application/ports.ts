@@ -9,6 +9,12 @@ import type {
   SubscriptionProvider,
   SubscriptionStatus,
 } from '../domain/subscription.js';
+import type {
+  AccessRequest,
+  AccessRequestStatus,
+  LifecycleNotice,
+  RecordedThresholdCrossing,
+} from '../domain/lifecycle.js';
 
 export type Clock = () => Date;
 
@@ -132,7 +138,9 @@ export type SubscriptionAuditAction =
   | 'subscription.allowance_policy_remove'
   | 'subscription.feature_weight_set'
   | 'subscription.allowance_adjustment_create'
-  | 'subscription.allowance_adjustment_revoke';
+  | 'subscription.allowance_adjustment_revoke'
+  | 'subscription.access_request_approve'
+  | 'subscription.access_request_reject';
 
 /** Where the admin request came from, for the audit log. */
 export interface RequestMeta {
@@ -153,4 +161,66 @@ export interface SubscriptionAuditPort {
     ipAddress?: string | null;
     userAgent?: string | null;
   }): Promise<unknown>;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Lifecycle (Monetization M07-A)
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface AccessRequestRecord extends AccessRequest {
+  requestedPlanName: string;
+  member: { email: string; displayName: string };
+}
+
+export interface AccessRequestRepository {
+  /** Returns null when the member already has a pending request (partial unique index). Inside a unit of work only. */
+  insert(input: {
+    userId: string;
+    requestedPlanCode: string;
+    currentPlanCode: string;
+    message: string | null;
+  }): Promise<AccessRequestRecord | null>;
+  findPending(userId: string): Promise<AccessRequestRecord | null>;
+  /** `forUpdate` row-locks the request until the transaction ends. */
+  findById(id: string, options?: { forUpdate?: boolean }): Promise<AccessRequestRecord | null>;
+  /** The member's requests, newest first. */
+  listForMember(userId: string, limit: number): Promise<AccessRequestRecord[]>;
+  /**
+   * Requests newest first (createdAt DESC, id DESC), optionally of one status, after the request `afterId`.
+   * Returns null when `afterId` does not exist.
+   */
+  list(query: { status: AccessRequestStatus | null; limit: number; afterId: string | null }): Promise<
+    AccessRequestRecord[] | null
+  >;
+  /** Moves a pending request to a final status; null when it is no longer pending (or not the member's). */
+  decide(
+    id: string,
+    patch: {
+      status: Exclude<AccessRequestStatus, 'pending'>;
+      decidedBy: string | null;
+      decisionNote: string | null;
+      subscriptionId: string | null;
+      /** Restricts the change to this member's request (member cancellation). */
+      userId?: string;
+    },
+  ): Promise<AccessRequestRecord | null>;
+}
+
+/** Reads and markers for the scheduled lifecycle run. Claims row-lock and skip rows another worker holds. */
+export interface SubscriptionLifecycleRepository {
+  /**
+   * Active, non-renewing subscriptions expiring in (now, until] that have no reminder for their current expiry and
+   * lasted longer than the reminder lead (a short grant is not told at once that it ends soon).
+   */
+  claimExpiringSoon(now: Date, until: Date, leadMs: number, limit: number): Promise<Subscription[]>;
+  /** Returns false when this subscription and expiry already had a reminder. */
+  recordExpiryReminder(subscriptionId: string, expiresAt: Date): Promise<boolean>;
+  /** Recorded allowance threshold crossings not yet handed to notifications, oldest first. */
+  claimPendingWarnings(limit: number): Promise<RecordedThresholdCrossing[]>;
+  markWarningsNotified(crossings: readonly RecordedThresholdCrossing[]): Promise<void>;
+}
+
+/** Queues a member notice in the caller's transaction (the notifications module's system outbox). */
+export interface SubscriptionNoticePort {
+  enqueue(notice: LifecycleNotice): Promise<void>;
 }

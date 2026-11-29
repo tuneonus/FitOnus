@@ -8,8 +8,10 @@ import type {
   CampaignStatus,
   DeliveryCounts,
   DeliveryStatus,
+  NotificationDestination,
   PreferenceCategory,
   ServerCategory,
+  SystemCategory,
 } from '../domain/notification-policy.js';
 
 // ---------------------------------------------------------------- push provider
@@ -241,6 +243,24 @@ export interface DispatchRepository {
   finish(campaignId: string, status: CampaignStatus, lastError: string | null): Promise<void>;
   /** Gives the lease back so another tick can pick the campaign up (deliveries waiting for a retry). */
   releaseLease(campaignId: string): Promise<void>;
+}
+
+// ---------------------------------------------------------------- system notices
+
+/** A server-generated notification for one member (subscription lifecycle, M07). */
+export interface SystemNotice {
+  userId: string;
+  category: SystemCategory;
+  /** At most 100 characters. */
+  title: string;
+  /** At most 500 characters. */
+  body: string;
+  destination: NotificationDestination | null;
+}
+
+export interface SystemNotificationOutbox {
+  /** Queues the notice for the dispatcher. Joins the caller's transaction. */
+  enqueue(notice: SystemNotice): Promise<void>;
 }
 
 // ---------------------------------------------------------------- images

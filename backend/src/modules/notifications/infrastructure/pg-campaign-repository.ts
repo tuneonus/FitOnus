@@ -165,9 +165,11 @@ export class PgCampaignRepository implements CampaignRepository {
   }
 
   async findById(id: string): Promise<CampaignRecord | null> {
-    const { rows } = await this.db.query<CampaignRow>('SELECT * FROM notification_campaigns WHERE id = $1', [
-      id,
-    ]);
+    // System notices (origin 'system', M07) belong to the server: the console can neither see nor cancel them.
+    const { rows } = await this.db.query<CampaignRow>(
+      "SELECT * FROM notification_campaigns WHERE id = $1 AND origin = 'admin'",
+      [id],
+    );
     return rows[0] ? toCampaign(rows[0]) : null;
   }
 
@@ -175,12 +177,13 @@ export class PgCampaignRepository implements CampaignRepository {
     const status = query.status ?? null;
     const [items, total] = await Promise.all([
       this.db.query<CampaignRow>(
-        `SELECT * FROM notification_campaigns WHERE ($1::text IS NULL OR status = $1::text)
+        `SELECT * FROM notification_campaigns WHERE origin = 'admin' AND ($1::text IS NULL OR status = $1::text)
           ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
         [status, query.limit, offsetOf(query)],
       ),
       this.db.query<{ count: number }>(
-        `SELECT count(*)::int AS count FROM notification_campaigns WHERE ($1::text IS NULL OR status = $1::text)`,
+        `SELECT count(*)::int AS count FROM notification_campaigns
+          WHERE origin = 'admin' AND ($1::text IS NULL OR status = $1::text)`,
         [status],
       ),
     ]);
@@ -228,7 +231,7 @@ export class PgCampaignRepository implements CampaignRepository {
     const { rows } = await this.db.query<CampaignRow>(
       `UPDATE notification_campaigns SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2,
               version = version + 1, updated_at = now()
-        WHERE id = $1 AND status IN ('draft', 'scheduled') RETURNING *`,
+        WHERE id = $1 AND origin = 'admin' AND status IN ('draft', 'scheduled') RETURNING *`,
       [id, adminId],
     );
     return rows[0] ? toCampaign(rows[0]) : null;

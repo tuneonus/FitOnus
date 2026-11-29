@@ -106,6 +106,9 @@ const appSchema = databaseSchema.extend({
   NOTIFICATIONS_MAX_ATTEMPTS: integer(4, 1, 10),
   // Enables POST /api/v1/internal/notifications/dispatch for an external scheduler. Unset = endpoint disabled.
   NOTIFICATIONS_DISPATCH_SECRET: z.string().optional(),
+  // Subscription lifecycle pass (M07-A): expiry sweep, "ends soon" reminders and AI allowance usage warnings.
+  SUBSCRIPTION_LIFECYCLE_ENABLED: booleanString('true'),
+  SUBSCRIPTION_LIFECYCLE_INTERVAL_MS: integer(60_000, 10_000, 3_600_000),
   // Cloudflare R2 public media bucket (notification images). All five must be set together, or none: unset keeps
   // image uploads off and notifications work exactly as before (text only).
   R2_ACCOUNT_ID: z.string().optional(),
@@ -200,6 +203,8 @@ export type AppConfig = {
   /** Outbound e-mail. `none` means no delivery channel is configured, so password reset stays disabled. */
   email: EmailConfig;
   notifications: NotificationsConfig;
+  /** Runs the subscription lifecycle pass in this process every `intervalMs` when enabled. */
+  subscriptions: { lifecycle: { enabled: boolean; intervalMs: number } };
   media: MediaConfig;
   rateLimit: { windowMs: number; max: number; authMax: number };
   idempotency: { ttlSeconds: number; leaseSeconds: number };
@@ -568,6 +573,12 @@ export function loadConfig(env: Env = process.env): AppConfig {
     },
     email: toEmailConfig(parsed),
     notifications: toNotificationsConfig(parsed, serviceAccount),
+    subscriptions: {
+      lifecycle: {
+        enabled: parsed.SUBSCRIPTION_LIFECYCLE_ENABLED,
+        intervalMs: parsed.SUBSCRIPTION_LIFECYCLE_INTERVAL_MS,
+      },
+    },
     media: { r2, heicEnabled: parsed.IMAGE_HEIC_ENABLED, privateMedia: privateMedia.config },
     rateLimit: {
       windowMs: parsed.RATE_LIMIT_WINDOW_MS,

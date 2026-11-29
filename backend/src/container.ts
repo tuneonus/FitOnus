@@ -39,11 +39,12 @@ import {
 import {
   createNotificationsModule,
   FcmHttpV1Sender,
+  PgSystemNotificationOutbox,
   type NotificationsModule,
   type PushSender,
 } from './modules/notifications/index.js';
 import { createAppSettingsModule, type AppSettingsModule } from './modules/app-settings/index.js';
-import { createSubscriptionsModule } from './modules/subscriptions/index.js';
+import { createSubscriptionsModule, type SubscriptionsModule } from './modules/subscriptions/index.js';
 import { createKnowledgeModule, type KnowledgeModule } from './modules/knowledge/index.js';
 import type { RouteGroup } from './shared/http/route.js';
 import { IdempotencyService } from './shared/idempotency/idempotency.js';
@@ -79,6 +80,7 @@ export interface Container {
   lifecycle: { isShuttingDown: () => boolean; beginShutdown: () => void };
   appSettings?: AppSettingsModule;
   notifications?: NotificationsModule;
+  subscriptions?: SubscriptionsModule;
   /** The private member-photo storage and its deletion worker; null when R2_PRIVATE_* is not configured. */
   privateMedia?: PrivateMedia | null;
   knowledge?: KnowledgeModule;
@@ -244,10 +246,21 @@ export function createContainer(
   // Monetization: entitlement and weighted AI allowances (M02/M03, used by the AI quota below), the administrator
   // subscription API (M04) and the member subscription API (M06). Audit rows are written by the admin repository
   // inside each change's transaction.
+  // M07-A: access requests, and lifecycle notices queued as system notifications for the push dispatcher. The
+  // dispatcher is built further down; the worker wakes it after a pass that queued notices.
+  const systemNotices = new PgSystemNotificationOutbox(database);
+  let wakeDispatcher: () => void = () => undefined;
   const subscriptions = createSubscriptionsModule({
     db: database,
     uow,
     audit: admin.repository,
+    idempotency,
+    notices: { enqueue: (notice) => systemNotices.enqueue({ ...notice, category: 'subscription' }) },
+    lifecycle: {
+      intervalMs: config.subscriptions.lifecycle.intervalMs,
+      logger,
+      onNoticesQueued: () => wakeDispatcher(),
+    },
     adminBasePath: `${API_PREFIX}/admin/subscriptions`,
     memberBasePath: `${API_PREFIX}/subscriptions`,
   });
@@ -486,6 +499,7 @@ export function createContainer(
     images: publicImages,
     logger,
   });
+  wakeDispatcher = () => notifications.dispatcher?.kick();
 
   return {
     database,
@@ -524,6 +538,7 @@ export function createContainer(
     lifecycle,
     appSettings,
     notifications,
+    subscriptions,
     privateMedia,
     knowledge,
     coach,

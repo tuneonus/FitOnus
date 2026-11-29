@@ -43,8 +43,31 @@ import {
   ListMemberPlansUseCase,
 } from './application/use-cases/member-subscriptions.js';
 import { createSubscriptionsMemberRoutes } from './interface/subscriptions-member.routes.js';
+import type { IdempotencyService } from '../../shared/idempotency/idempotency.js';
+import type { SubscriptionNoticePort } from './application/ports.js';
+import {
+  ApproveAccessRequestUseCase,
+  CancelMyAccessRequestUseCase,
+  CreateMyAccessRequestUseCase,
+  ListAccessRequestsUseCase,
+  ListMyAccessRequestsUseCase,
+  RejectAccessRequestUseCase,
+} from './application/use-cases/access-requests.js';
+import { RunSubscriptionLifecycleUseCase } from './application/use-cases/run-lifecycle.js';
+import {
+  SubscriptionLifecycleWorker,
+  type LifecycleWorkerLogger,
+} from './application/services/lifecycle-worker.js';
+import {
+  PgAccessRequestRepository,
+  PgSubscriptionLifecycleRepository,
+} from './infrastructure/pg-lifecycle-repositories.js';
+import { adminAccessRequestRoutes, memberAccessRequestRoutes } from './interface/subscriptions-access-requests.js';
 
 export type { Entitlement } from './domain/entitlement.js';
+export type { LifecycleNotice, LifecycleNoticeDestination } from './domain/lifecycle.js';
+export type { LifecycleRunSummary } from './application/use-cases/run-lifecycle.js';
+export { RunSubscriptionLifecycleUseCase, SubscriptionLifecycleWorker };
 export type { AllowancePeriod, AllowanceWindow } from './domain/allowance.js';
 export { resolveAllowanceWindows, utcPeriodBounds } from './domain/allowance.js';
 export type {
@@ -70,6 +93,7 @@ export type {
   RequestMeta,
   SubscriptionAuditAction,
   SubscriptionAuditPort,
+  SubscriptionNoticePort,
   SubscriptionRepository,
 } from './application/ports.js';
 export type { SubscriptionAdminRepository } from './application/admin-ports.js';
@@ -113,6 +137,8 @@ export interface SubscriptionsModule {
   adminRoutes?: RouteGroup;
   /** Member API (M06); present when `memberBasePath` is given. */
   memberRoutes?: RouteGroup;
+  /** Scheduled lifecycle pass (M07-A); present when a notice port is given. The composition root starts it. */
+  lifecycleWorker?: SubscriptionLifecycleWorker;
 }
 
 /**
@@ -132,6 +158,19 @@ export function createSubscriptionsModule(deps: {
   adminBasePath?: string;
   /** Mount path of the member API, e.g. /api/v1/subscriptions. */
   memberBasePath?: string;
+  /** Makes access-request writes retryable with an Idempotency-Key. */
+  idempotency?: IdempotencyService;
+  /**
+   * Queues member notices (expiry, expiry reminders, usage warnings, request decisions) in the caller's transaction.
+   * Without it no notices are sent and no lifecycle worker is built (the expiry sweep can still be run directly).
+   */
+  notices?: SubscriptionNoticePort;
+  lifecycle?: {
+    intervalMs: number;
+    batchSize?: number;
+    logger?: LifecycleWorkerLogger;
+    onNoticesQueued?: () => void;
+  };
 }): SubscriptionsModule {
   const repo = deps.repository ?? new PgSubscriptionRepository(deps.db);
   const clock = deps.clock ?? (() => new Date());
@@ -151,7 +190,38 @@ export function createSubscriptionsModule(deps: {
     extend: new ExtendSubscriptionUseCase(managed),
     changePlan: new ChangeSubscriptionPlanUseCase(managed),
     revoke: new RevokeSubscriptionUseCase(managed),
-    expireElapsed: new ExpireElapsedSubscriptionsUseCase(repo, deps.uow, clock),
+    expireElapsed: new ExpireElapsedSubscriptionsUseCase(repo, deps.uow, clock, deps.notices),
+  };
+
+  if (deps.notices && deps.lifecycle) {
+    const run = new RunSubscriptionLifecycleUseCase({
+      repo,
+      lifecycle: new PgSubscriptionLifecycleRepository(deps.db),
+      expireElapsed: module.expireElapsed,
+      notices: deps.notices,
+      uow: deps.uow,
+      clock,
+      ...(deps.lifecycle.batchSize ? { batchSize: deps.lifecycle.batchSize } : {}),
+    });
+    module.lifecycleWorker = new SubscriptionLifecycleWorker({
+      run,
+      intervalMs: deps.lifecycle.intervalMs,
+      ...(deps.lifecycle.logger ? { logger: deps.lifecycle.logger } : {}),
+      ...(deps.lifecycle.onNoticesQueued ? { onNoticesQueued: deps.lifecycle.onNoticesQueued } : {}),
+    });
+  }
+
+  const accessRequestDeps = {
+    repo,
+    requests: new PgAccessRequestRepository(deps.db),
+    uow: deps.uow,
+    entitlements,
+    grant: module.grant,
+    changePlan: module.changePlan,
+    clock,
+    ...(deps.audit ? { audit: deps.audit } : {}),
+    ...(deps.notices ? { notices: deps.notices } : {}),
+    ...(deps.idempotency ? { idempotency: deps.idempotency } : {}),
   };
 
   const adminRepository = deps.adminRepository ?? new PgSubscriptionAdminRepository(deps.db);
@@ -163,7 +233,14 @@ export function createSubscriptionsModule(deps: {
       getMine: new GetMySubscriptionUseCase(memberDeps),
       getMyAllowance: new GetMyAiAllowanceUseCase(memberDeps),
       getMyBilling: new GetMyBillingHistoryUseCase(memberDeps),
-    });
+    }, memberAccessRequestRoutes(
+      {
+        create: new CreateMyAccessRequestUseCase(accessRequestDeps),
+        list: new ListMyAccessRequestsUseCase(accessRequestDeps),
+        cancel: new CancelMyAccessRequestUseCase(accessRequestDeps),
+      },
+      ['Subscriptions'],
+    ));
   }
 
   if (deps.adminBasePath) {
@@ -194,7 +271,18 @@ export function createSubscriptionsModule(deps: {
       listWeights: new ListFeatureWeightsUseCase(adminDeps),
       setWeight: new SetFeatureWeightUseCase(adminDeps),
     });
-    module.adminRoutes = createSubscriptionsAdminRoutes(deps.adminBasePath, controller);
+    module.adminRoutes = createSubscriptionsAdminRoutes(
+      deps.adminBasePath,
+      controller,
+      adminAccessRequestRoutes(
+        {
+          list: new ListAccessRequestsUseCase(accessRequestDeps),
+          approve: new ApproveAccessRequestUseCase(accessRequestDeps),
+          reject: new RejectAccessRequestUseCase(accessRequestDeps),
+        },
+        ['Admin Subscriptions'],
+      ),
+    );
   }
   return module;
 }

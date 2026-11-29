@@ -97,6 +97,8 @@ function main(): void {
   if (config.notifications.dispatcher.enabled) container.notifications?.dispatcher?.start();
   // Removes the private photos that members deleted (and those of deleted accounts) from the private bucket.
   if (container.privateMedia?.purgeEnabled) container.privateMedia.purger.start();
+  // Records subscription expiries and queues lifecycle notices (expiry, reminders, AI usage warnings).
+  if (config.subscriptions.lifecycle.enabled) container.subscriptions?.lifecycleWorker?.start();
   // Starts background memory extraction worker loop.
   container.coach?.memoryWorker?.start();
   const server = http.createServer(app);
@@ -125,6 +127,7 @@ function main(): void {
       container.notifications?.dispatcher?.stop() ?? Promise.resolve(),
       container.privateMedia?.purger.stop() ?? Promise.resolve(),
       container.coach?.memoryWorker?.stop() ?? Promise.resolve(),
+      container.subscriptions?.lifecycleWorker?.stop() ?? Promise.resolve(),
     ]);
 
     server.close((error) => {
