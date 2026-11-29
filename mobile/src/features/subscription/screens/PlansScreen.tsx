@@ -24,6 +24,8 @@ import {
   priceFor,
 } from '../utils/subscription-format';
 import { useSubscriptionStyles } from './subscription.styles';
+import { classifyPurchaseError, isPaidPlan } from '../billing/billing-logic';
+import { usePlanPackage, usePurchasePlan, useRestorePurchases } from '../billing/use-billing';
 
 const PLAN_ICON: Record<PlanCode, { icon: LucideIcon; color: string; tint: string }> = {
   pro: { icon: Crown, color: '#FFB21E', tint: '#4A2E12' },
@@ -142,8 +144,20 @@ export function PlansScreen() {
   const upgrade = !!selectedPlan && isRequestable(selectedPlan, currentTier);
   const canRequest = requestsOn && upgrade && !pending && !createRequest.isPending;
 
+  // M08-A: in a development build with a Test Store key, an upgrade is bought instead of requested. The plan itself
+  // only changes when the backend reports it.
+  const store = usePlanPackage(selected, period);
+  const purchase = usePurchasePlan();
+  const restore = useRestorePurchases();
+  const storeBusy = purchase.isPending || restore.isPending;
+  const buyable = store.enabled && !!store.pkg && upgrade && !pending;
+
   const ctaTitle = pending
     ? `${pending.requestedPlan.name} Request Pending`
+    : buyable
+      ? purchase.isPending
+        ? 'Opening Store…'
+        : `Subscribe to ${selectedPlan?.name ?? ''} · ${store.pkg?.product.priceString ?? ''}`
     : isCurrent
       ? 'Your current plan'
       : isFree
@@ -155,6 +169,8 @@ export function PlansScreen() {
             : `Request ${selectedPlan?.name ?? ''} Access`;
   const footerNote = pending
     ? 'The FitOnus team will review it and notify you. Tap to see or cancel it.'
+    : store.enabled
+      ? 'Test Store purchase: no real payment. Your plan changes once FitOnus confirms it.'
     : requestsOn || isCurrent || isFree
       ? 'Plans are granted by the FitOnus team for now.'
       : 'Access requests aren’t available yet. Plans are granted by the FitOnus team for now.';
@@ -172,6 +188,40 @@ export function PlansScreen() {
         onError: (error) => showToast({ message: accessRequestErrorMessage(error, 'Couldn’t send your request. Please try again.') }),
       },
     );
+  };
+
+  const buy = () => {
+    if (!buyable || storeBusy || !isPaidPlan(selected)) return;
+    purchase.mutate(
+      { plan: selected, period },
+      {
+        onSuccess: (outcome) => {
+          if (outcome === 'confirmed') {
+            showToast({ message: `You’re on ${selectedPlan?.name ?? 'your new plan'} now.` });
+            navigate('subscription');
+          } else {
+            showToast({ message: 'Purchase received. Your plan will update once FitOnus confirms it.' });
+          }
+        },
+        onError: (error) => showToast({ message: classifyPurchaseError(error).message }),
+      },
+    );
+  };
+
+  const restorePurchases = () => {
+    if (storeBusy) return;
+    restore.mutate(undefined, {
+      onSuccess: (outcome) =>
+        showToast({
+          message:
+            outcome === 'nothing_to_restore'
+              ? 'No purchases to restore for this account.'
+              : outcome === 'confirmed'
+                ? 'Purchases restored.'
+                : 'Purchases restored. Your plan will update once FitOnus confirms it.',
+        }),
+      onError: (error) => showToast({ message: classifyPurchaseError(error).message }),
+    });
   };
 
   return (
@@ -196,11 +246,19 @@ export function PlansScreen() {
           <GlassButton
             title={ctaTitle}
             variant={pending ? 'outline' : 'primary'}
-            disabled={!pending && !canRequest}
-            onPress={pending ? () => navigate('accessRequests') : submit}
+            disabled={buyable ? storeBusy : !pending && !canRequest}
+            onPress={pending ? () => navigate('accessRequests') : buyable ? buy : submit}
             accessibilityLabel={!pending && !canRequest && !isCurrent && !isFree && upgrade ? `${ctaTitle}. Not available yet` : ctaTitle}
           />
           <Text style={s.footerNote}>{footerNote}</Text>
+          {store.enabled ? (
+            <GlassButton
+              title={restore.isPending ? 'Restoring…' : 'Restore Purchases'}
+              variant="ghost"
+              disabled={storeBusy}
+              onPress={restorePurchases}
+            />
+          ) : null}
         </View>
       }
     >
@@ -225,7 +283,7 @@ export function PlansScreen() {
           />
         ))}
       </View>
-      {requestsOn && upgrade && !pending ? (
+      {requestsOn && upgrade && !pending && !buyable ? (
         <GlassTextField
           label="Note for the FitOnus team (optional)"
           placeholder="Tell us how you’ll use more AI"

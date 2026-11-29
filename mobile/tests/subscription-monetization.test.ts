@@ -490,7 +490,8 @@ describe('monetization screen wiring', () => {
     const plans = read('features/subscription/screens/PlansScreen.tsx');
     assert.match(plans, /const requestsOn = fromApi && requests\.available === true;/);
     assert.match(plans, /const canRequest = requestsOn && upgrade && !pending && !createRequest\.isPending;/);
-    assert.match(plans, /disabled=\{!pending && !canRequest\}/);
+    // Without a Test Store purchase (M08-A) the access-request rule is unchanged.
+    assert.match(plans, /disabled=\{buyable \? storeBusy : !pending && !canRequest\}/);
     assert.match(plans, /navigate\('accessRequests'\)/);
     assert.doesNotMatch(plans, /openUrl|LEGAL_URLS/);
   });
@@ -502,7 +503,8 @@ describe('monetization screen wiring', () => {
     assert.match(read('features/subscription/hooks/entitlement-refresh.ts'), /invalidateQueries\(\{ queryKey: \['subscription'\] \}\)/);
   });
 
-  it('uses no payment SDKs', () => {
+  // M08-A: the RevenueCat SDK is isolated in billing/revenuecat-client.ts; screens and the API layer never import it.
+  it('keeps payment SDKs out of screens and the API layer', () => {
     const files = [
       'features/subscription/screens/PlansScreen.tsx',
       'features/subscription/screens/AiUsageScreen.tsx',
@@ -514,6 +516,7 @@ describe('monetization screen wiring', () => {
       'features/subscription/components/UpgradeSheet.tsx',
       'features/subscription/api/subscription-api.ts',
     ];
-    for (const f of files) assert.doesNotMatch(read(f), /revenuecat|razorpay|react-native-purchases/i, f);
+    for (const f of files) assert.doesNotMatch(read(f), /razorpay|react-native-purchases/i, f);
+    assert.match(read('features/subscription/billing/revenuecat-client.ts'), /from 'react-native-purchases'/);
   });
 });
