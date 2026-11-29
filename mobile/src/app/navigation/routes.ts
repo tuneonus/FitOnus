@@ -78,6 +78,13 @@ export type RouteName =
   | 'privacy'
   | 'account'
   | 'changePassword'
+  // monetization
+  | 'plans'
+  | 'aiUsage'
+  | 'aiLimitReached'
+  | 'subscription'
+  | 'billingHistory'
+  | 'subscriptionExpired'
   // progress photos (private)
   | 'progressPhotos'
   | 'progressPhoto'

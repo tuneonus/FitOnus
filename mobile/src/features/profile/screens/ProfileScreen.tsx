@@ -37,6 +37,7 @@ import { fitnessGoals } from '../../onboarding/constants/options';
 import { useProfile } from '../hooks/use-profile';
 import { AvatarEditorSheet } from '../components/avatar-editor-sheet';
 import { MemberAvatar } from '../components/member-avatar';
+import { SubscriptionCard } from '../../subscription/components/SubscriptionCard';
 import { useProfileStyles } from './profile.styles';
 
 
@@ -302,6 +303,8 @@ export function ProfileScreen() {
               </React.Fragment>
             ))}
           </View>
+
+          <SubscriptionCard />
 
           <GlassList rows={preferences} />
           <GlassList rows={integrations} />

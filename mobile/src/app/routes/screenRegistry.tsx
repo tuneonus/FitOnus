@@ -65,6 +65,12 @@ import { LanguageScreen } from '@/features/settings/screens/LanguageScreen';
 import { PrivacyScreen } from '@/features/settings/screens/PrivacyScreen';
 import { AccountScreen } from '@/features/settings/screens/AccountScreen';
 import { ChangePasswordScreen } from '@/features/settings/screens/ChangePasswordScreen';
+import { PlansScreen } from '@/features/subscription/screens/PlansScreen';
+import { AiUsageScreen } from '@/features/subscription/screens/AiUsageScreen';
+import { AiLimitReachedScreen } from '@/features/subscription/screens/AiLimitReachedScreen';
+import { SubscriptionScreen } from '@/features/subscription/screens/SubscriptionScreen';
+import { BillingHistoryScreen } from '@/features/subscription/screens/BillingHistoryScreen';
+import { SubscriptionExpiredScreen } from '@/features/subscription/screens/SubscriptionExpiredScreen';
 import { ProgressPhotosScreen } from '@/features/progress/screens/ProgressPhotosScreen';
 import { ProgressPhotoViewerScreen } from '@/features/progress/screens/ProgressPhotoViewerScreen';
 import { PhotoComparisonScreen } from '@/features/progress/screens/PhotoComparisonScreen';
@@ -155,6 +161,14 @@ export const registry: Record<RouteName, React.ComponentType> = {
   privacy: PrivacyScreen,
   account: AccountScreen,
   changePassword: ChangePasswordScreen,
+
+  // Monetization
+  plans: PlansScreen,
+  aiUsage: AiUsageScreen,
+  aiLimitReached: AiLimitReachedScreen,
+  subscription: SubscriptionScreen,
+  billingHistory: BillingHistoryScreen,
+  subscriptionExpired: SubscriptionExpiredScreen,
 
   // Progress photos (private)
   progressPhotos: ProgressPhotosScreen,
