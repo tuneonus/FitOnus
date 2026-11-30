@@ -37,6 +37,28 @@ export const isValidHeight = (cm: number) => Number.isFinite(cm) && cm >= 120 &&
 export const isValidWeight = (kg: number) => Number.isFinite(kg) && kg >= 35 && kg <= 220;
 
 /**
+ * Typical starting values for the height and weight steppers, by the gender chosen on About you, so the member
+ * adjusts from a sensible number instead of typing from empty. Shown on screen and confirmed with Continue; a value
+ * already on the profile always wins.
+ */
+export function startingMeasurements(sex: ProfileSetup['sex']): { heightCm: number; weightKg: number } {
+  if (sex === 'male') return { heightCm: 175, weightKg: 75 };
+  if (sex === 'female') return { heightCm: 160, weightKg: 60 };
+  return { heightCm: 170, weightKg: 70 };
+}
+
+/** The store values to show on Body & goal: the member's own where valid, otherwise the starting values. */
+export function bodyGoalStartingValues(
+  s: Pick<ProfileSetup, 'sex' | 'heightCm' | 'weightKg'>,
+): { heightCm: number; weightKg: number } {
+  const start = startingMeasurements(s.sex);
+  return {
+    heightCm: isValidHeight(s.heightCm) ? s.heightCm : start.heightCm,
+    weightKg: isValidWeight(s.weightKg) ? s.weightKg : start.weightKg,
+  };
+}
+
+/**
  * Whether a screen's required answers are complete. Nothing is pre-filled with a guess: date of birth and goal start
  * empty, because both change the calorie target. The minimum age is the server's policy and is checked there.
  */

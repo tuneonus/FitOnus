@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -154,6 +154,11 @@ export function MeasurementInput({
   const [focused, setFocused] = useState(false);
   const [touched, setTouched] = useState(false);
   const valid = Number.isFinite(value) && value >= min && value <= max;
+  // Follow values set from outside (starting values, a loaded profile); a cleared field (NaN) is left as typed.
+  useEffect(() => {
+    if (Number.isFinite(value) && value > 0 && Number(draft.replace(',', '.')) !== value) setDraft(String(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
   const adjust = (amount: number) => {
     const next = Math.min(
       max,

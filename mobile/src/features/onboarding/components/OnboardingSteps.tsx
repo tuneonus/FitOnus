@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { CalendarDays, ChevronDown, Dumbbell, Sprout, Trophy } from 'lucide-react-native';
 import { BottomSheet } from '@/shared/components/ui/BottomSheet';
@@ -9,7 +9,7 @@ import { useProfileSetupStore, type ProfileSetup } from '../store/profileSetupSt
 import { experienceLevels, fitnessGoals, workoutPlaces } from '../constants/options';
 import { useTheme } from '@/hooks/use-theme';
 import { MeasurementInput, SetupChoice, SetupNote, SetupPill } from './OnboardingControls';
-import { isValidBirthday } from '../utils/onboarding';
+import { bodyGoalStartingValues, isValidBirthday } from '../utils/onboarding';
 import { formatBirthday, type CalendarDate } from '../utils/birthday-calendar';
 import { BirthdayCalendar } from './BirthdayCalendar';
 
@@ -113,7 +113,17 @@ export function AboutYouStep() {
 
 /** Screen 2 of 3: height, weight and the main goal. Together these set the daily calorie and protein targets. */
 export function BodyGoalStep() {
-  const { heightCm, weightKg, goal, update } = useProfileSetupStore();
+  const { sex, goal, update } = useProfileSetupStore();
+  // Start the steppers at the member's saved values, or typical ones for their gender (computed once on entry).
+  const heightCm = useProfileSetupStore((s) => s.heightCm);
+  const weightKg = useProfileSetupStore((s) => s.weightKg);
+  useEffect(() => {
+    const { heightCm: h, weightKg: w } = useProfileSetupStore.getState();
+    const start = bodyGoalStartingValues({ sex, heightCm: h, weightKg: w });
+    if (start.heightCm !== h || start.weightKg !== w) update(start);
+    // Only on entry: afterwards the member's own edits (including clearing a field) are kept.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <View style={styles.screen}>
       <View style={styles.measureRow}>

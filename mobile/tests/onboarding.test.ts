@@ -202,3 +202,30 @@ describe('date-of-birth calendar', async () => {
     assert.equal(cal.formatBirthday({ year: 1997, month: 3, day: 14 }), '14 March 1997');
   });
 });
+
+describe('Body & goal starting values', async () => {
+  const { startingMeasurements, bodyGoalStartingValues } = await import(
+    '../src/features/onboarding/utils/onboarding.ts'
+  );
+
+  it('starts height and weight at typical values for the chosen gender', () => {
+    assert.deepEqual(startingMeasurements('male'), { heightCm: 175, weightKg: 75 });
+    assert.deepEqual(startingMeasurements('female'), { heightCm: 160, weightKg: 60 });
+    assert.deepEqual(startingMeasurements('unspecified'), { heightCm: 170, weightKg: 70 });
+  });
+
+  it('keeps a member’s own valid values and only fills missing or out-of-range ones', () => {
+    assert.deepEqual(bodyGoalStartingValues({ sex: 'female', heightCm: 0, weightKg: NaN }), {
+      heightCm: 160,
+      weightKg: 60,
+    });
+    assert.deepEqual(bodyGoalStartingValues({ sex: 'female', heightCm: 182, weightKg: 0 }), {
+      heightCm: 182,
+      weightKg: 60,
+    });
+    assert.deepEqual(bodyGoalStartingValues({ sex: 'male', heightCm: 168, weightKg: 64.5 }), {
+      heightCm: 168,
+      weightKg: 64.5,
+    });
+  });
+});
