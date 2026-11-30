@@ -7,6 +7,7 @@ import { Toggle } from '@/shared/components/ui/Toggle';
 import { Button } from '@/shared/components/ui/Button';
 import { ListGroup, ListRow } from '@/shared/components/ui/ListRow';
 import { showToast } from '@/shared/stores/toastStore';
+import { DATA_EXPORT_ENABLED, WEARABLES_ENABLED } from '@/shared/constants/featureFlags';
 import { useTheme } from '@/hooks/use-theme';
 import { useSettingsStore } from '@/shared/stores/settingsStore';
 import { useUpdateSettings } from '@/features/profile/hooks/use-settings';
@@ -112,11 +113,13 @@ export function PrivacyScreen() {
         {/* Links & Export */}
         <View style={{ gap: 12 }}>
           <ListGroup>
-            <ListRow
-              title="Health permissions"
-              subtitle="Choose which data types FitOnus can read"
-              onPress={() => navigate('healthIntegration')}
-            />
+            {WEARABLES_ENABLED && (
+              <ListRow
+                title="Health permissions"
+                subtitle="Choose which data types FitOnus can read"
+                onPress={() => navigate('healthIntegration')}
+              />
+            )}
             <ListRow
               title="AI memory"
               subtitle="View, edit or delete what the coach remembers"
@@ -130,16 +133,18 @@ export function PrivacyScreen() {
             />
           </ListGroup>
 
-          <Button
-            fullWidth
-            variant="outline"
-            icon={Download}
-            onPress={() => {
-              showToast({ message: 'Self-service data export is planned for a future compliance release.' });
-            }}
-          >
-            Export my data
-          </Button>
+          {DATA_EXPORT_ENABLED && (
+            <Button
+              fullWidth
+              variant="outline"
+              icon={Download}
+              onPress={() => {
+                showToast({ message: 'Self-service data export is planned for a future compliance release.' });
+              }}
+            >
+              Export my data
+            </Button>
+          )}
         </View>
     </Screen>
   );

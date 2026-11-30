@@ -14,7 +14,13 @@ import {
 import { GlassChip, GlassHeader, GlassSegmented } from '@/shared/components/glass';
 import type { TimeRange } from '@/shared/types/health';
 import { type MetricKey, progressMetrics } from '../constants/progress-metrics';
+import { SLEEP_RECOVERY_ENABLED } from '@/shared/constants/featureFlags';
 import { useProgressStyles } from '../screens/progress.styles';
+
+/** Sleep and recovery have no data source while their feature is off. */
+const visibleMetrics = (Object.keys(progressMetrics) as MetricKey[]).filter(
+  (key) => SLEEP_RECOVERY_ENABLED || (key !== 'sleep' && key !== 'recovery'),
+);
 
 export const METRIC_ICONS: Record<MetricKey, LucideIcon> = {
   weight: Scale,
@@ -56,7 +62,7 @@ export function MetricChips({ value, onChange }: { value: MetricKey; onChange: (
   const { s } = useProgressStyles();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipsBleed} contentContainerStyle={s.chips}>
-      {(Object.keys(progressMetrics) as MetricKey[]).map((key) => (
+      {visibleMetrics.map((key) => (
         <GlassChip
           key={key}
           label={progressMetrics[key].label}

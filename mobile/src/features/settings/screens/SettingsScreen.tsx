@@ -95,12 +95,14 @@ export function SettingsScreen() {
         <View style={styles.sectionBlock}>
           <Text style={[styles.sectionHeading, { color: colors.muted }]}>Health & data</Text>
           <ListGroup>
-            <ListRow
-              icon={HeartPulse}
-              title="Health permissions"
-              subtitle="Apple Health / Health Connect"
-              onPress={() => navigate('healthIntegration')}
-            />
+            {WEARABLES_ENABLED && (
+              <ListRow
+                icon={HeartPulse}
+                title="Health permissions"
+                subtitle="Apple Health / Health Connect"
+                onPress={() => navigate('healthIntegration')}
+              />
+            )}
             {WEARABLES_ENABLED && (
               <ListRow
                 icon={Watch}

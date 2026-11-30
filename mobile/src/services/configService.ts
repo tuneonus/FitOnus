@@ -73,7 +73,7 @@ export const DEFAULT_PUBLIC_APP_CONFIG: PublicAppConfig = {
   support: {
     email: BRAND.supportEmail,
     website: BRAND.urls.support,
-    contactInfo: '+1 (800) 555-ONUS',
+    contactInfo: '',
   },
   legal: {
     privacyPolicyUrl: BRAND.urls.privacy,

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { RouteName } from '../navigation/routes';
-import { WEARABLES_ENABLED } from '@/shared/constants/featureFlags';
+import { SLEEP_RECOVERY_ENABLED, WEARABLES_ENABLED } from '@/shared/constants/featureFlags';
 import { SplashScreen } from '@/features/auth/screens/SplashScreen';
 import { WelcomeScreen } from '@/features/auth/screens/WelcomeScreen';
 import { LoginScreen } from '@/features/auth/screens/LoginScreen';
@@ -149,7 +149,7 @@ export const registry: Record<RouteName, React.ComponentType> = {
   // System, Profile & Settings (49-61)
   notifications: NotificationsScreen,
   notificationPreferences: NotificationPreferencesScreen,
-  healthIntegration: HealthIntegrationScreen,
+  healthIntegration: WEARABLES_ENABLED ? HealthIntegrationScreen : () => null,
   appleWatch: WEARABLES_ENABLED ? AppleWatchScreen : () => null,
   wearOs: WEARABLES_ENABLED ? WearOsScreen : () => null,
   profile: ProfileScreen,

@@ -6,6 +6,7 @@ import type { DailySummary } from '@/features/dashboard/api/dashboard-repository
 import { useHomeStyles } from '../screens/home.styles';
 import { type HomeNutrition, progressRatio } from '../utils/home-overview';
 import { CardSheen, GlassBar } from '@/shared/components/glass';
+import { SLEEP_RECOVERY_ENABLED } from '@/shared/constants/featureFlags';
 
 /** Default daily step target shown until a personal step goal exists. */
 const STEP_GOAL = 8000;
@@ -49,14 +50,16 @@ export function DailyStats({
         <Text style={styles.statUnit}>{waterGoal === null ? 'No goal set' : `of ${litres(waterGoal)} L`}</Text>
         <GlassBar value={progressRatio(water, waterGoal)} color={g.blue} style={styles.statBar} />
       </Tile>
-      <Tile
-        title="Sleep"
-        icon={<Moon size={u(15)} color={g.purple} fill={g.purple} />}
-        onPress={() => navigate('sleep')}
-      >
-        <Text style={styles.statValue}>{sleep ?? '—'}</Text>
-        <Text style={styles.sleepCaption}>{sleep ? 'Last night' : 'No data yet'}</Text>
-      </Tile>
+      {SLEEP_RECOVERY_ENABLED && (
+        <Tile
+          title="Sleep"
+          icon={<Moon size={u(15)} color={g.purple} fill={g.purple} />}
+          onPress={() => navigate('sleep')}
+        >
+          <Text style={styles.statValue}>{sleep ?? '—'}</Text>
+          <Text style={styles.sleepCaption}>{sleep ? 'Last night' : 'No data yet'}</Text>
+        </Tile>
+      )}
     </View>
   );
 }
