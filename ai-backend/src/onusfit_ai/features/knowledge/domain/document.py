@@ -2,8 +2,8 @@
 
 from typing import Literal
 
-from onusfit_ai.shared.config.brand import PRODUCT_NAME
 from onusfit_ai.shared.contracts._base import ContractModel
+from onusfit_ai.shared.contracts.brand import PRODUCT_NAME
 
 KnowledgeCategory = Literal["fitness", "nutrition", "recovery", "app_guide"]
 

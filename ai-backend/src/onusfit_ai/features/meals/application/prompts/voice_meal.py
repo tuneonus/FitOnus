@@ -4,7 +4,7 @@ tests/fixtures/voice_meal/prompt_cases.json is verified by tests/test_voice_meal
 bump PROMPT_VERSION and regenerate the fixtures whenever the prompt text changes.
 """
 
-from onusfit_ai.shared.config.brand import PRODUCT_NAME
+from onusfit_ai.shared.contracts.brand import PRODUCT_NAME
 
 PROMPT_VERSION = "voice_meal_v2_multimodal_hardened"
 

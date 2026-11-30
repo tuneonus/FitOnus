@@ -4,7 +4,7 @@ tests/fixtures/meal_photo/prompt_cases.json is verified by tests/test_meal_photo
 bump PROMPT_VERSION and regenerate the fixture whenever the prompt text changes.
 """
 
-from onusfit_ai.shared.config.brand import PRODUCT_NAME
+from onusfit_ai.shared.contracts.brand import PRODUCT_NAME
 
 PROMPT_VERSION = "meal_photo_v2_multimodal_hardened"
 

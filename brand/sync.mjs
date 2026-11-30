@@ -54,7 +54,7 @@ const outputs = [
   ['mobile/src/shared/constants/brand.ts', typescript],
   ['admin/src/lib/brand.ts', typescript],
   ['backend/src/config/brand.ts', typescript],
-  ['ai-backend/src/onusfit_ai/shared/config/brand.py', python],
+  ['ai-backend/src/onusfit_ai/shared/contracts/brand.py', python],
   ['mobile/app.json', `${JSON.stringify(appJson, null, 2)}\n`],
 ];
 

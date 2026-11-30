@@ -8,7 +8,7 @@ parser strips fences, tries to read JSON, and otherwise falls back to the raw te
 from typing import Literal
 
 from onusfit_ai.features.coach.domain.chat import CoachChatResult
-from onusfit_ai.shared.config.brand import PRODUCT_NAME
+from onusfit_ai.shared.contracts.brand import PRODUCT_NAME
 from onusfit_ai.shared.utils.js_compat import js_string, strict_json_loads, strip_code_fences
 
 Outcome = Literal["ok", "unstructured"]

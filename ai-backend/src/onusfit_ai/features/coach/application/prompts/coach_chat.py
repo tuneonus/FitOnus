@@ -16,7 +16,7 @@ from onusfit_ai.features.coach.domain.chat import (
     KnowledgeContextItem,
     UserFitnessContext,
 )
-from onusfit_ai.shared.config.brand import PRODUCT_NAME
+from onusfit_ai.shared.contracts.brand import PRODUCT_NAME
 from onusfit_ai.shared.utils.js_compat import js_nullish, js_num
 
 PROMPT_VERSION = "coach_chat_v1_node_parity"

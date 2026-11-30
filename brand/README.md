@@ -15,7 +15,7 @@ folder as the build context, and EAS builds `mobile/`), so no app reads this fol
 | Mobile | `mobile/src/shared/constants/brand.ts`, plus `expo.name` in `mobile/app.json` | `BRAND.productName`, `BRAND.urls.*` |
 | Admin | `admin/src/lib/brand.ts` | `import { BRAND } from '@/lib/brand'` |
 | Node backend | `backend/src/config/brand.ts` | `BRAND.productName`, `BRAND.parentBrand` |
-| Python AI backend | `ai-backend/src/onusfit_ai/shared/config/brand.py` | `PRODUCT_NAME`, `URLS_PRIVACY`, … |
+| Python AI backend | `ai-backend/src/onusfit_ai/shared/contracts/brand.py` | `PRODUCT_NAME`, `URLS_PRIVACY`, … |
 
 Never edit a generated file by hand. CI (`.github/workflows/ci.yml`, job "Brand Configuration In Sync") runs
 `node brand/sync.mjs --check` and fails if a copy differs from `brand.json`.

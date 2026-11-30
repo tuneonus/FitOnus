@@ -9,7 +9,7 @@ name: CI
       - 'mobile/**'
       - 'compose.yaml'
       - 'brand/**'
-      - 'ai-backend/src/onusfit_ai/shared/config/brand.py'
+      - 'ai-backend/src/onusfit_ai/shared/contracts/brand.py'
       - '.github/workflows/ci.yml'
       - '.gitleaksignore'
   pull_request:
@@ -20,7 +20,7 @@ name: CI
       - 'mobile/**'
       - 'compose.yaml'
       - 'brand/**'
-      - 'ai-backend/src/onusfit_ai/shared/config/brand.py'
+      - 'ai-backend/src/onusfit_ai/shared/contracts/brand.py'
       - '.github/workflows/ci.yml'
       - '.gitleaksignore'
   workflow_dispatch: {}
