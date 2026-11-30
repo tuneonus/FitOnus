@@ -6,16 +6,62 @@ weighted AI allowance. Migration `0037_create_subscriptions_and_ai_allowances.sq
 `0040_add_revenuecat_subscription_sync.sql` lets complimentary and store subscriptions overlap and adds the
 RevenueCat webhook ledger ([revenuecat-webhook.md](revenuecat-webhook.md)).
 
+## DEV internal-testing allowance preparation
+
+Migration `0045_add_daily_ai_allowance_policies.sql` adds daily windows and a separate `is_enforced` switch to each
+policy. It changes no plan values, prices, subscriptions, feature weights, or consumption counters. It is prepared
+only: applying it or changing existing DEV configuration requires separate approval. Do not apply it to production
+as part of this work. Check migration numbering again against other sessions before any approved application.
+
+The pending DEV data is [dev-ai-allowances.json](../scripts/fixtures/dev-ai-allowances.json). It is test/setup data,
+never an application fallback. After separate approval, configure the DEV Admin Panel → Subscriptions → AI allowances:
+
+| Plan | Daily | Weekly | Daily/weekly enforcement | Monthly enforcement |
+| --- | ---: | ---: | --- | --- |
+| Free | 5 | 20 | On | Off |
+| Plus | 15 | 50 | On | Off |
+| Pro | 30 | 100 | On | Off |
+
+Keep the existing monthly value when switching monthly enforcement off. If a monthly policy does not exist,
+create it with enforcement off; its stored limit does not affect admission while off. Keep the configured warning
+thresholds at 80, 90 and 100 percent, and feature weights at Chat 1, Voice Meal 2, Food Photo 3, Workout Generation 5.
+Future changes to these values and switches use the same audited Admin Panel/API; no rebuild is required.
+
+All windows use UTC: daily resets at 00:00 UTC, weekly on Monday at 00:00 UTC, monthly on the first at 00:00 UTC.
+Mobile renders reset timestamps in the device timezone with an offset. It displays daily/weekly percentages,
+Free as Standard AI usage, and paid-plan ratios calculated from live enforced plan policies. Missing, disabled or
+zero Free baselines produce no invented ratio. The plan catalogue and usage refresh on mount/focus and every minute.
+
+Disabling enforcement retains the policy, threshold configuration and consumption history, and disables member
+overrides for that period. Re-enabling checks all consumption already recorded in the current window. Removing a
+policy is different: a standalone member override can still supply that period's limit.
+
+Monthly admin analytics still aggregate the ledger for the selected date range (this month by default), independently
+of the enforcement switches. The member API also retains monthly consumption for compatible clients. FitOnus weighted
+consumption is never calculated from provider requests, tokens, retries or cost. Existing daily request-abuse caps
+in Settings → AI remain separate; for example, a per-feature request cap may be reached before a plan's weighted
+allowance. Review those DEV settings separately if that restricts the intended test scenario.
+
+Missing/corrupt active feature weights fail closed for AI with `AI_UNAVAILABLE`; non-AI routes remain accessible.
+Undispatched failures refund requests and allowance consumption. Dispatched failures stay charged once; retries
+inside one admitted request do not add FitOnus charges. Cache hits refund allowance consumption but retain the
+request count. An exhausted enforced window blocks even a zero-weight AI action; insufficient remaining allowance
+blocks only actions that do not fit. Upgrades and expiration resolve the new plan against existing calendar usage.
+
+Deploying code that reads `is_enforced` requires migration 0045 first. Older mobile builds may not understand daily
+periods; validate the matching DEV build before internal testing. No migration, preset or remote setting is applied
+by the test or build commands, except migrations inside explicitly authorized disposable local test fixtures.
+
 - **Entitlement** is always resolved on the server from `user_subscriptions` at read time. A subscription stops
   granting access at `expires_at` even before the expiry sweep (`ExpireElapsedSubscriptionsUseCase`) records it.
   Members without a live subscription get the default plan (`free`). A member may hold one live complimentary
   subscription and store subscriptions at the same time; the best plan among those that grant access wins (higher
   tier, then the store subscription, then the later expiry). See
   [revenuecat-webhook.md](revenuecat-webhook.md#overlap-with-complimentary-grants).
-- **AI allowance**: each AI request costs its feature's weight in units (seeded: `coach_chat` 1, `voice_meal` 2,
-  `meal_photo` 3, `workout_generator` 5). Weekly windows reset Monday 00:00 UTC and monthly windows reset on the 1st at
-  00:00 UTC. The quota ledger is `user_ai_usage.allowance_units`. Semantic-cache hits cost 0 units. The per-feature
-  daily limits (`AI_QUOTA_EXCEEDED`) still apply. An exhausted weekly or monthly window answers `AI_ALLOWANCE_EXCEEDED`.
+- **AI allowance**: each AI request costs its active database feature weight. The quota ledger is
+  `user_ai_usage.allowance_units`, tracked even with enforcement off. Semantic-cache hits cost 0 units. Separate
+  request-abuse limits (`AI_QUOTA_EXCEEDED`) still apply. An exhausted or insufficient enforced daily, weekly or
+  monthly window answers `AI_ALLOWANCE_EXCEEDED`.
 - **No allowance limits are seeded.** A plan without an active policy for a period has no limit for that period.
 - Administrators can change only `manual` (complimentary) subscriptions. Store subscriptions change only through
   their provider (the RevenueCat webhook). Grant, extend, change plan and revoke act on the member's complimentary
@@ -31,7 +77,7 @@ user id. Responses use the standard envelope `{ success, data, message }`. Times
 ### `GET /plans`
 
 Active plans in tier order (plus the caller's current plan if it has been retired), with active prices and the
-allowance configured for each period. `unitLimit: null` means the plan has no limit for that period; only the daily
+allowance configured for each period. `unitLimit: null` means enforcement is off or no policy exists for that period; the daily
 abuse limits apply. Limits come only from `ai_allowance_policies`; none are seeded.
 
 ```ts
@@ -41,7 +87,7 @@ abuse limits apply. Limits come only from `ai_allowance_policies`; none are seed
     code: string; name: string; description: string | null; tierRank: number; isDefault: boolean;
     isCurrent: boolean;
     prices: { billingPeriod: 'monthly' | 'yearly'; currency: string; amountMinor: number }[];
-    allowances: { period: 'weekly' | 'monthly'; unitLimit: number | null; warningThresholds: number[] }[]; // both periods
+    allowances: { period: 'daily' | 'weekly' | 'monthly'; unitLimit: number | null; warningThresholds: number[] }[];
   }[];
 }
 ```
@@ -82,8 +128,8 @@ Resolved by the same allowance service the AI quota enforces (plan policy, overr
 {
   asOf: string;
   planCode: string;
-  windows: {                          // always two entries: weekly, then monthly
-    period: 'weekly' | 'monthly';
+  windows: {                          // daily, weekly, monthly; consumption retained for every period
+    period: 'daily' | 'weekly' | 'monthly';
     periodStart: string; periodEnd: string;   // UTC days, [start, end)
     resetsAt: string;                 // periodEnd at 00:00 UTC
     unitLimit: number | null;         // null: no limit for this period (usage is still reported)
@@ -186,7 +232,7 @@ change rolls back. Request bodies are strict: unknown fields fail with `400 VALI
 | POST   | `/members/:userId/adjustments`                      | manage | `{ type, period, units, startsAt?, endsAt?, reason }`, returns 201                 |
 | POST   | `/members/:userId/adjustments/:adjustmentId/revoke` | manage | `{ reason? }`                                                                      |
 | GET    | `/plans`                                            | read   | Plans with active prices and active allowance policies                             |
-| PUT    | `/plans/:planCode/allowances/:period`               | manage | `{ unitLimit, warningThresholds? }` (default `[80, 90, 100]`)                      |
+| PUT    | `/plans/:planCode/allowances/:period`               | manage | `{ unitLimit, warningThresholds?, isEnforced? }`; omitted fields preserve the previous policy, or use database defaults for a new one |
 | DELETE | `/plans/:planCode/allowances/:period`               | manage | Removes the limit for that period                                                  |
 | GET    | `/feature-weights`                                  | read   | Current and historical weights                                                     |
 | PUT    | `/feature-weights/:action`                          | manage | `{ units }` (0-1000), applies from the next request                                |

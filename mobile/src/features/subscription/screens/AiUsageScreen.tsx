@@ -24,9 +24,9 @@ import {
   bindingWindow,
   featureLabel,
   formatCountdown,
-  formatResetWhen,
-  formatUnits,
+  formatResetTimestamp,
   formatUpdatedAgo,
+  isExhausted,
   periodLabel,
   usagePercent,
   warningLevel,
@@ -37,9 +37,9 @@ import { usageColor, useSubscriptionStyles } from './subscription.styles';
 function LimitRow({ w, now }: { w: AllowanceWindow; now: number }) {
   const { s, g } = useSubscriptionStyles();
   const pct = usagePercent(w);
-  const color = usageColor(g, warningLevel(pct));
+  const color = usageColor(g, isExhausted(w) ? 100 : warningLevel(pct, w.warningThresholds), w.warningThresholds);
   const countdown = formatCountdown(w.resetsAt, now);
-  const resets = countdown ? `Resets in ${countdown} · ${formatResetWhen(w.resetsAt, now)}` : 'Resetting now';
+  const resets = `Resets ${formatResetTimestamp(w.resetsAt)}${countdown ? ` · in ${countdown}` : ''}`;
   return (
     <View
       accessible
@@ -50,7 +50,7 @@ function LimitRow({ w, now }: { w: AllowanceWindow; now: number }) {
         <Text style={s.limitPct}>{pct != null ? `${pct}% used` : 'Not set'}</Text>
       </View>
       <UsageBar percent={pct ?? 0} color={color} />
-      <Text style={s.limitSub}>{w.unitLimit == null ? 'No limit set for this window yet' : resets}</Text>
+      <Text style={s.limitSub}>{w.unitLimit == null ? `Limit not enforced · ${resets}` : resets}</Text>
     </View>
   );
 }
@@ -62,7 +62,7 @@ export function AiUsageScreen() {
   const me = useMySubscription();
   const now = useNow();
   const data = usage.data?.available ? usage.data.data : null;
-  const windows = data?.windows ?? [];
+  const windows = (data?.windows ?? []).filter((w) => w.period === 'daily' || w.period === 'weekly');
   const binding = bindingWindow(windows);
   const updated = formatUpdatedAgo(usage.dataUpdatedAt, now);
   const currentPlan = me.data?.available ? me.data.data.plan.code : null;
@@ -100,7 +100,7 @@ export function AiUsageScreen() {
         <GlassEmpty
           icon={Gauge}
           title="AI usage isn’t available yet"
-          body="Weekly and monthly AI allowances will show here once they are switched on. Your current daily AI limits still apply."
+          body="Daily and weekly AI usage will show here when it is available."
           actionLabel="View plans"
           onAction={() => navigate('plans')}
         />
@@ -113,7 +113,7 @@ export function AiUsageScreen() {
       </GlassCard>
     );
   } else {
-    const maxFeature = Math.max(1, ...(data.byFeature ?? []).map((f) => f.unitsUsed));
+    const totalFeature = (data.byFeature ?? []).reduce((sum, f) => sum + f.unitsUsed, 0);
     body = (
       <>
         {windows.map((w) => (
@@ -146,9 +146,9 @@ export function AiUsageScreen() {
                         <Text style={s.featureName} numberOfLines={1}>
                           {featureLabel(f)}
                         </Text>
-                        <Text style={s.featureUnits}>{formatUnits(f.unitsUsed)}</Text>
+                        <Text style={s.featureUnits}>{totalFeature > 0 ? Math.floor(f.unitsUsed / totalFeature * 100) : 0}%</Text>
                       </View>
-                      <UsageBar thin percent={(f.unitsUsed / maxFeature) * 100} color={g.amber} />
+                      <UsageBar thin percent={totalFeature > 0 ? (f.unitsUsed / totalFeature) * 100 : 0} color={g.amber} />
                     </View>
                   </View>
                 </View>
@@ -162,8 +162,8 @@ export function AiUsageScreen() {
         <View style={[s.row, s.gapSm, { alignItems: 'flex-start' }]}>
           <Sparkles size={u(13)} color={g.amberText} strokeWidth={2.2} />
           <Text style={[s.note, s.flex]}>
-            AI pauses when either your weekly or monthly allowance runs out. Answers served from cache use no units,
-            and daily fair-use limits still apply.
+            AI pauses when an enforced allowance runs out or cannot cover the AI tool you choose. Tracking and
+            manual logging remain available. Feature percentages show your share of AI usage this month.
           </Text>
         </View>
 

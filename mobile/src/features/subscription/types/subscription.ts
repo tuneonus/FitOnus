@@ -6,7 +6,7 @@
 
 export type PlanCode = 'free' | 'plus' | 'pro';
 export type BillingPeriod = 'monthly' | 'yearly';
-export type AllowancePeriod = 'weekly' | 'monthly';
+export type AllowancePeriod = 'daily' | 'weekly' | 'monthly';
 
 export type PlanPrice = {
   billingPeriod: BillingPeriod;

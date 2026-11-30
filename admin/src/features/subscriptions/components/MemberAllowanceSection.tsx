@@ -49,7 +49,7 @@ export function MemberAllowanceSection({ userId }: { userId: string }) {
   const ids = useId();
 
   const [createType, setCreateType] = useState<AdjustmentType | null>(null);
-  const [period, setPeriod] = useState<AllowancePeriod>('monthly');
+  const [period, setPeriod] = useState<AllowancePeriod>('daily');
   const [units, setUnits] = useState('');
   const [startsOn, setStartsOn] = useState('');
   const [endsOn, setEndsOn] = useState('');
@@ -66,7 +66,7 @@ export function MemberAllowanceSection({ userId }: { userId: string }) {
 
   const openCreate = (type: AdjustmentType) => {
     setCreateType(type);
-    setPeriod('monthly');
+    setPeriod('daily');
     setUnits('');
     setStartsOn('');
     setEndsOn('');
@@ -149,7 +149,7 @@ export function MemberAllowanceSection({ userId }: { userId: string }) {
         <>
           {data.allowance.windows.length === 0 ? (
             <p className="text-[13px] text-ink-400">
-              The {data.planCode} plan has no weekly or monthly unit limit, so this member&apos;s AI use is limited only
+              The {data.planCode} plan has no enforced allowance limit, so this member&apos;s AI use is limited only
               by the daily request limits.
             </p>
           ) : (
@@ -178,7 +178,7 @@ export function MemberAllowanceSection({ userId }: { userId: string }) {
                       aria-valuenow={Math.round(percent)}
                     >
                       <div
-                        className={`h-full rounded-full ${percent >= 100 ? 'bg-rose-400' : percent >= 80 ? 'bg-amber-400' : 'bg-brand-500'}`}
+                        className={`h-full rounded-full ${percent >= 100 ? 'bg-rose-400' : window.warningThresholds.some((t) => percent >= t) ? 'bg-amber-400' : 'bg-brand-500'}`}
                         style={{ width: `${percent}%` }}
                       />
                     </div>
@@ -335,7 +335,7 @@ export function MemberAllowanceSection({ userId }: { userId: string }) {
                 <select id={`${ids}-period`} className="input" value={period} onChange={(e) => setPeriod(e.target.value as AllowancePeriod)}>
                   {ALLOWANCE_PERIODS.map((p) => (
                     <option key={p} value={p}>
-                      {p === 'weekly' ? 'Weekly' : 'Monthly'}
+                      {p === 'daily' ? 'Daily' : p === 'weekly' ? 'Weekly' : 'Monthly'}
                     </option>
                   ))}
                 </select>

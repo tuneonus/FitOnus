@@ -46,7 +46,7 @@ export type LimitNotice = {
   dismissKey: string | null;
 };
 
-const label = (p: AllowancePeriod | null) => (p === 'weekly' ? 'Weekly' : p === 'monthly' ? 'Monthly' : 'AI');
+const label = (p: AllowancePeriod | null) => (p === 'daily' ? 'Daily' : p === 'weekly' ? 'Weekly' : p === 'monthly' ? 'Monthly' : 'AI');
 
 export function coachLimitNotice({
   blocked,
@@ -81,7 +81,7 @@ export function coachLimitNotice({
   }
   const w = bindingWindow(windows.filter((x) => Date.parse(x.resetsAt) > now));
   const pct = w ? usagePercent(w) : null;
-  const level = warningLevel(pct);
+  const level = warningLevel(pct, w?.warningThresholds);
   if (!w || pct == null || level == null) return null;
   const when = formatResetWhen(w.resetsAt, now);
   const action = actionFor(w.period, w.unitLimit);
@@ -92,6 +92,6 @@ export function coachLimitNotice({
     tone: 'warning',
     text: `You've used ${pct}% of your ${w.period} limit · resets ${when}`,
     action,
-    dismissKey: level === 80 ? `${w.period}:${w.resetsAt}:80` : null,
+    dismissKey: level < 100 && level === Math.min(...(w.warningThresholds ?? [])) ? `${w.period}:${w.resetsAt}:${level}` : null,
   };
 }

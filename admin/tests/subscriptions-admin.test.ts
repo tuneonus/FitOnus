@@ -138,6 +138,12 @@ describe('admin subscriptions: API client', () => {
       [() => subscriptionsApi.revokeAdjustment(USER, ADJ), 'POST', `${m}/adjustments/${ADJ}/revoke`, {}],
       [() => subscriptionsApi.getPlans(), 'GET', '/subscriptions/plans'],
       [
+        () => subscriptionsApi.setAllowancePolicy('free', 'daily', { unitLimit: 5, warningThresholds: [60, 85, 100], isEnforced: false }),
+        'PUT',
+        '/subscriptions/plans/free/allowances/daily',
+        { unitLimit: 5, warningThresholds: [60, 85, 100], isEnforced: false },
+      ],
+      [
         () => subscriptionsApi.setAllowancePolicy('plus', 'monthly', { unitLimit: 500, warningThresholds: [80, 100] }),
         'PUT',
         '/subscriptions/plans/plus/allowances/monthly',
@@ -276,13 +282,13 @@ describe('admin subscriptions: member lookup by email', () => {
 });
 
 describe('admin subscriptions: approved allowance rules', () => {
-  it('states weighted units, both windows, UTC resets, warning levels, cache and abuse limits', () => {
+  it('states configured enforcement, UTC resets, database warnings, cache and abuse limits', () => {
     const text = ALLOWANCE_RULES.map((rule) => `${rule.label}: ${rule.detail}`).join('\n');
     assert.match(text, /Weighted AI units/);
-    assert.match(text, /weekly and a monthly allowance at the same time/);
+    assert.match(text, /Daily, weekly and monthly enforcement are configured per plan/);
     assert.match(text, /Every Monday at 00:00 UTC/);
     assert.match(text, /1st of every month at 00:00 UTC\. Yearly plans also reset monthly/);
-    assert.match(text, /80% amber warning, 90% persistent warning, 100% AI paused/);
+    assert.match(text, /Thresholds come from each database policy/);
     assert.match(text, /semantic cache use 0 units/);
     assert.match(text, /daily request limits stay in force/);
   });

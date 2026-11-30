@@ -42,6 +42,7 @@ const win = (over: Partial<AllowanceWindow>): AllowanceWindow => ({
   unitsUsed: 10,
   unitsRemaining: 90,
   exhausted: false,
+  warningThresholds: [80, 90, 100],
   ...over,
 });
 const usage = (windows: AllowanceWindow[], coachUnits = 1): AiUsage => ({
@@ -108,12 +109,12 @@ describe('Coach allowance gate', () => {
     assert.equal(coachGate({ block: null, usage: full, usageFetchedAt: NOW, now: Date.parse(RESET) }).blocked, false);
   });
 
-  it('blocks when the remaining units cannot cover one coach request, never for a free request', () => {
+  it('blocks insufficient requests and exhausted allowances, including zero-weight requests', () => {
     const low = [win({ unitsUsed: 99, unitsRemaining: 1, exhausted: false })];
     assert.equal(coachGate({ block: null, usage: usage(low, 2), usageFetchedAt: NOW, now: NOW }).blocked, true);
     assert.equal(coachGate({ block: null, usage: usage(low, 1), usageFetchedAt: NOW, now: NOW }).blocked, false);
     const zero = [win({ unitLimit: 0, unitsUsed: 0, unitsRemaining: 0, exhausted: true })];
-    assert.equal(coachGate({ block: null, usage: usage(zero, 0), usageFetchedAt: NOW, now: NOW }).blocked, false);
+    assert.equal(coachGate({ block: null, usage: usage(zero, 0), usageFetchedAt: NOW, now: NOW }).blocked, true);
   });
 });
 
@@ -216,6 +217,7 @@ describe('Coach limit notice', () => {
     unitLimit: 100,
     unitsUsed,
     unitsRemaining: Math.max(0, 100 - unitsUsed),
+    warningThresholds: [80, 90, 100],
     ...extra,
   });
   const base = { blocked: false, period: null, resetsAt: null, dailyResetsAt: null, actionFor: () => 'upgrade' as const, now };

@@ -9,9 +9,10 @@ export function useSubscriptionStyles() {
 }
 
 /** Usage colour by warning level: amber normally, deeper orange at 90%, coral when exhausted (theme-adapted). */
-export function usageColor(g: GlassTheme, level: WarningLevel | null): string {
+export function usageColor(g: GlassTheme, level: WarningLevel | null, thresholds: readonly number[] = []): string {
   if (level === 100) return g.fg('#FF7A8A');
-  if (level === 90) return g.orangeDeep;
+  const warnings = thresholds.filter((t) => t < 100).sort((a, b) => a - b);
+  if (level != null && warnings.length > 1 && level >= warnings[warnings.length - 1]!) return g.orangeDeep;
   return g.amber;
 }
 

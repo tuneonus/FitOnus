@@ -48,7 +48,7 @@ export type ErrorCode =
   | 'CONFLICT'
   | 'RATE_LIMITED'
   | 'AI_QUOTA_EXCEEDED'
-  // Weekly/monthly subscription AI allowance used up (Monetization M03); AI_QUOTA_EXCEEDED stays the daily abuse limit.
+  // Enforced subscription AI allowance exhausted or insufficient (Monetization M03); AI_QUOTA_EXCEEDED stays the daily abuse limit.
   | 'AI_ALLOWANCE_EXCEEDED'
   | 'AI_UNAVAILABLE'
   | 'FEATURE_DISABLED'

@@ -103,6 +103,7 @@ function setup(options: { entitlement?: Partial<Entitlement>; windows?: Allowanc
           period: 'monthly',
           unitLimit: 300,
           warningThresholds: [80, 90, 100],
+          isEnforced: true,
           isActive: true,
           createdBy: null,
           updatedBy: null,
@@ -111,8 +112,33 @@ function setup(options: { entitlement?: Partial<Entitlement>; windows?: Allowanc
         },
       ],
       listWeights: async () => [
-        { id: 'w', action: 'coach_chat', units: 2, isActive: true, deactivatedAt: null, createdBy: null, createdAt: NOW },
-        { id: 'v', action: 'meal_photo', units: 9, isActive: false, deactivatedAt: NOW, createdBy: null, createdAt: NOW },
+        {
+          id: 'w',
+          action: 'coach_chat',
+          units: 2,
+          isActive: true,
+          deactivatedAt: null,
+          createdBy: null,
+          createdAt: NOW,
+        },
+        ...(['voice_meal', 'meal_photo', 'workout_generator'] as const).map((action, i) => ({
+          id: action,
+          action,
+          units: [2, 3, 5][i]!,
+          isActive: true,
+          deactivatedAt: null,
+          createdBy: null,
+          createdAt: NOW,
+        })),
+        {
+          id: 'v',
+          action: 'meal_photo',
+          units: 9,
+          isActive: false,
+          deactivatedAt: NOW,
+          createdBy: null,
+          createdAt: NOW,
+        },
       ],
       unitsInWindows: async (userId, windows) => {
         calls.push(`units:${userId}:${windows.map((w) => `${w.periodStart}/${w.periodEnd}`).join(',')}`);
@@ -163,6 +189,7 @@ describe('ListMemberPlansUseCase', () => {
     const plus = view.plans[1]!;
     expect(plus.prices).toEqual([{ billingPeriod: 'monthly', currency: 'INR', amountMinor: 9900 }]);
     expect(plus.allowances).toEqual([
+      { period: 'daily', unitLimit: null, warningThresholds: [] },
       { period: 'weekly', unitLimit: null, warningThresholds: [] },
       { period: 'monthly', unitLimit: 300, warningThresholds: [80, 90, 100] },
     ]);
@@ -215,9 +242,22 @@ describe('GetMyAiAllowanceUseCase', () => {
   };
 
   it('returns both periods, null limits where unlimited, and thresholds reached from exact units', async () => {
-    const { deps, calls } = setup({ windows: [monthly], unitsUsed: [12, 85] });
+    const { deps, calls } = setup({ windows: [monthly], unitsUsed: [3, 12, 85] });
     const view = await new GetMyAiAllowanceUseCase(deps).execute(member);
     expect(view.windows).toEqual([
+      {
+        period: 'daily',
+        periodStart: '2026-11-29',
+        periodEnd: '2026-11-30',
+        resetsAt: new Date('2026-11-30T00:00:00.000Z'),
+        unitLimit: null,
+        unitsUsed: 3,
+        unitsRemaining: null,
+        percentUsed: null,
+        warningThresholds: [],
+        thresholdsReached: [],
+        exhausted: false,
+      },
       {
         period: 'weekly',
         periodStart: '2026-11-23',
@@ -257,17 +297,20 @@ describe('GetMyAiAllowanceUseCase', () => {
     ]);
     expect(calls).toEqual([
       `quote:${member.userId}`,
-      `units:${member.userId}:2026-11-23/2026-11-30,2026-11-01/2026-12-01`,
+      `units:${member.userId}:2026-11-29/2026-11-30,2026-11-23/2026-11-30,2026-11-01/2026-12-01`,
       `ledger:${member.userId}:2026-11-01:2026-12-01`,
     ]);
   });
 
   it('marks a zero-unit override and an overdrawn window as exhausted', async () => {
     const { deps } = setup({
-      windows: [{ ...monthly, period: 'weekly', periodStart: '2026-11-23', periodEnd: '2026-11-30', unitLimit: 0 }, monthly],
-      unitsUsed: [0, 104],
+      windows: [
+        { ...monthly, period: 'weekly', periodStart: '2026-11-23', periodEnd: '2026-11-30', unitLimit: 0 },
+        monthly,
+      ],
+      unitsUsed: [0, 0, 104],
     });
-    const [weekly, month] = (await new GetMyAiAllowanceUseCase(deps).execute(member)).windows;
+    const [, weekly, month] = (await new GetMyAiAllowanceUseCase(deps).execute(member)).windows;
     expect(weekly).toMatchObject({ unitLimit: 0, unitsRemaining: 0, percentUsed: 100, exhausted: true });
     expect(weekly!.thresholdsReached).toEqual([80, 90, 100]);
     expect(month).toMatchObject({ unitsRemaining: 0, percentUsed: 100, exhausted: true, thresholdsReached: [80, 90, 100] });

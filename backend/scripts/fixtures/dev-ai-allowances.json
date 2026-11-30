@@ -1,0 +1,11 @@
+{
+  "environment": "DEV_INTERNAL_TESTING",
+  "warningThresholds": [80, 90, 100],
+  "plans": [
+    { "code": "free", "daily": 5, "weekly": 20 },
+    { "code": "plus", "daily": 15, "weekly": 50 },
+    { "code": "pro", "daily": 30, "weekly": 100 }
+  ],
+  "enforcement": { "daily": true, "weekly": true, "monthly": false },
+  "featureWeights": { "coach_chat": 1, "voice_meal": 2, "meal_photo": 3, "workout_generator": 5 }
+}

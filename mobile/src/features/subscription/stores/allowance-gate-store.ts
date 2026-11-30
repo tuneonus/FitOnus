@@ -42,7 +42,7 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : n
 /** Reads the AI_ALLOWANCE_EXCEEDED `details` object defensively; any field may be missing. */
 export function blockFromDetails(details: unknown, at: number): AllowanceBlock {
   const d = (typeof details === 'object' && details !== null ? details : {}) as Record<string, unknown>;
-  const period = d.period === 'weekly' || d.period === 'monthly' ? d.period : null;
+  const period = d.period === 'daily' || d.period === 'weekly' || d.period === 'monthly' ? d.period : null;
   return {
     at,
     action: str(d.action),
@@ -112,13 +112,13 @@ export function coachGate({
   now: number;
 }): CoachGate {
   if (usage && (!block || usageFetchedAt >= block.at)) {
-    const weight = usage.featureWeights?.find((f) => f.feature === COACH_ACTION)?.units ?? 1;
+    // Missing weights leave the decision to the server; never invent a local allowance cost.
+    const weight = usage.featureWeights?.find((f) => f.feature === COACH_ACTION)?.units;
     const limiting = usage.windows.filter(
       (w) =>
         w.unitLimit != null &&
         Date.parse(w.resetsAt) > now &&
-        weight > 0 &&
-        (isExhausted(w) || (remainingUnits(w) ?? Infinity) < weight),
+        (isExhausted(w) || (weight != null && (remainingUnits(w) ?? Infinity) < weight)),
     );
     const last = limiting.reduce<AllowanceWindow | null>(
       (acc, w) => (!acc || Date.parse(w.resetsAt) > Date.parse(acc.resetsAt) ? w : acc),

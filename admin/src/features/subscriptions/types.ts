@@ -1,6 +1,6 @@
 /** Response and request shapes of the backend admin subscription API (M04, `backend/docs/subscriptions.md`). */
 
-export type AllowancePeriod = 'weekly' | 'monthly';
+export type AllowancePeriod = 'daily' | 'weekly' | 'monthly';
 export type AiAction = 'coach_chat' | 'meal_photo' | 'voice_meal' | 'workout_generator';
 export type SubscriptionStatus =
   | 'active'
@@ -11,7 +11,7 @@ export type SubscriptionStatus =
   | 'revoked'
   | 'superseded';
 
-export const ALLOWANCE_PERIODS: readonly AllowancePeriod[] = ['weekly', 'monthly'];
+export const ALLOWANCE_PERIODS: readonly AllowancePeriod[] = ['daily', 'weekly', 'monthly'];
 export const AI_ACTIONS: readonly AiAction[] = ['coach_chat', 'voice_meal', 'meal_photo', 'workout_generator'];
 
 /** Backend limits, mirrored for form hints and client-side checks. */
@@ -19,7 +19,6 @@ export const MAX_CUSTOM_DAYS = 3660;
 export const MAX_NOTE_LENGTH = 500;
 export const MAX_UNIT_LIMIT = 10_000_000;
 export const MAX_FEATURE_WEIGHT = 1000;
-export const DEFAULT_WARNING_THRESHOLDS: readonly number[] = [80, 90, 100];
 
 export interface SubscriptionPlan {
   code: string;
@@ -117,6 +116,7 @@ export interface AllowancePolicy {
   period: AllowancePeriod;
   unitLimit: number;
   warningThresholds: number[];
+  isEnforced: boolean;
   isActive: boolean;
   createdBy: string | null;
   updatedBy: string | null;
@@ -220,6 +220,7 @@ export interface CreateAdjustmentInput {
 export interface SetPolicyInput {
   unitLimit: number;
   warningThresholds?: number[];
+  isEnforced?: boolean;
 }
 
 /** Access-request review (M07-A). */

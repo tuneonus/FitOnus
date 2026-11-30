@@ -92,7 +92,7 @@ const limitOrDefault = (value: unknown, fallback: number): number =>
  *   all AI features ("Max total AI ops / user / day" in the admin panel). It is not a platform-wide cap.
  * - The limit check and the increment are one atomic repository operation (`reserveAiUsage`).
  * - Usage days are UTC days.
- * - When an allowance provider is wired, the member's subscription allowance (weekly and/or monthly windows of
+ * - When an allowance provider is wired, the member's subscription allowance (daily, weekly and/or monthly windows of
  *   weighted units) is enforced in the same atomic reservation, after the daily limits. Exhaustion is reported as
  *   AI_ALLOWANCE_EXCEEDED, distinct from the daily AI_QUOTA_EXCEEDED.
  */
@@ -134,7 +134,7 @@ export class CheckAndRecordAiQuotaUseCase {
       actionLimit,
       totalLimit,
       usageDate: utcDay(now),
-      ...(quote && quote.windows.length > 0
+      ...(quote
         ? {
             allowance: {
               units: quote.unitWeight,
@@ -156,7 +156,7 @@ export class CheckAndRecordAiQuotaUseCase {
         throw new AppError(
           'rate_limited',
           'AI_ALLOWANCE_EXCEEDED',
-          `Your ${window.period} AI allowance (${window.unitLimit} units) has been used. It resets at ${resetsAt}.`,
+          `Your ${window.period} AI allowance cannot cover this request. It resets at ${resetsAt}.`,
           {
             scope: 'allowance',
             period: window.period,

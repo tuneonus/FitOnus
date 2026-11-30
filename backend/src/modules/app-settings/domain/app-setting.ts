@@ -81,7 +81,7 @@ export interface PublicAppConfig {
 
 export type AiUsageActionType = 'coach_chat' | 'meal_photo' | 'voice_meal' | 'workout_generator';
 
-export type AiAllowancePeriod = 'weekly' | 'monthly';
+export type AiAllowancePeriod = 'daily' | 'weekly' | 'monthly';
 
 /** One subscription allowance window to enforce, in weighted units, over UTC days [periodStart, periodEnd). */
 export interface AiAllowanceWindowLimit {

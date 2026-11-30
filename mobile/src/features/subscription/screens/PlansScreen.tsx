@@ -26,6 +26,7 @@ import { useSubscriptionStyles } from './subscription.styles';
 import { classifyPurchaseError, isPaidPlan, storeNote } from '../billing/billing-logic';
 import { billingStore } from '../billing/revenuecat-client';
 import { usePlanPackage, usePurchasePlan, useRestorePurchases } from '../billing/use-billing';
+import { planUsageHighlights } from '../utils/plan-comparison';
 
 const PLAN_ICON: Record<PlanCode, { icon: LucideIcon; color: string; tint: string }> = {
   pro: { icon: Crown, color: '#FFB21E', tint: '#4A2E12' },
@@ -38,18 +39,17 @@ const PLAN_COMPARISON: Record<PlanCode, { tagline: string; includes: string; hig
   pro: {
     tagline: 'For frequent AI support',
     includes: 'Everything in Plus, plus:',
-    highlights: ['Highest AI usage', 'The most AI access for coaching, meals and workouts'],
+    highlights: [],
   },
   plus: {
     tagline: 'For regular AI support',
     includes: 'Everything in Free, plus:',
-    highlights: ['Extended AI usage', 'More AI access for coaching, meals and workouts'],
+    highlights: [],
   },
   free: {
     tagline: 'For getting started',
     includes: 'Included in Free:',
     highlights: [
-      'Basic AI usage',
       'AI Coach chat',
       'Meal photo analysis and voice meal logging',
       'AI workout planning',
@@ -60,12 +60,14 @@ const PLAN_COMPARISON: Record<PlanCode, { tagline: string; includes: string; hig
 
 function PlanCard({
   plan,
+  plans,
   period,
   selected,
   current,
   onSelect,
 }: {
   plan: SubscriptionPlan;
+  plans: SubscriptionPlan[];
   period: BillingPeriod;
   selected: boolean;
   current: boolean;
@@ -117,7 +119,7 @@ function PlanCard({
 
         <View style={{ gap: u(6) }}>
           <Text style={s.body}>{comparison.includes}</Text>
-          {comparison.highlights.map((h) => (
+          {[...planUsageHighlights(plan, plans), ...comparison.highlights].map((h) => (
             <View key={h} style={s.feature}>
               <Check size={u(14)} color={g.amberText} strokeWidth={2.4} />
               <Text style={s.featureText}>{h}</Text>
@@ -294,6 +296,7 @@ export function PlansScreen() {
           <PlanCard
             key={plan.code}
             plan={plan}
+            plans={plans}
             period={period}
             selected={plan.code === selected}
             current={plan.code === currentCode}
@@ -302,8 +305,8 @@ export function PlansScreen() {
         ))}
       </View>
       <Text style={s.note}>
-        AI usage limits apply to every plan. Different AI tools use your allowance at different rates. See Usage for
-        your current limits and reset times.
+        AI usage limits apply to every plan. Comparisons show plan allowances; different AI tools use them at
+        different rates and may have separate daily limits. See Usage for your current limits and reset times.
       </Text>
       {requestsOn && upgrade && !pending && !buyable ? (
         <GlassTextField

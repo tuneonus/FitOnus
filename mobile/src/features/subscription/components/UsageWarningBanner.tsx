@@ -4,8 +4,8 @@ import type { AllowanceWindow } from '../types/subscription';
 import { warningCopy } from '../utils/subscription-format';
 
 /**
- * Approved usage warnings: nothing below 80%; an amber warning at 80%; a persistent (not dismissible) warning at
- * 90%; at 100% an error that links to the dedicated AI Limit Reached screen. Reuses the shared StatusBanner.
+ * Server-configured usage warnings, with an error and details link when the allowance is exhausted.
+ * Reuses the shared StatusBanner; no allowance amounts or warning thresholds are defined here.
  */
 export function UsageWarningBanner({
   window,

@@ -40,11 +40,16 @@ describe('UTC allowance periods', () => {
 
 describe('allowance window resolution', () => {
   const NOW = at('2026-12-02T10:00:00Z'); // week 2026-11-30, month 2026-12
-  const policy = (period: 'weekly' | 'monthly', unitLimit: number, thresholds = [80, 90, 100]): AllowancePolicy => ({
+  const policy = (
+    period: 'daily' | 'weekly' | 'monthly',
+    unitLimit: number,
+    thresholds = [80, 90, 100],
+  ): AllowancePolicy => ({
     planCode: 'plus',
     period,
     unitLimit,
     warningThresholds: thresholds,
+    isEnforced: true,
   });
   let seq = 0;
   const adjustment = (extra: Partial<AllowanceAdjustment>): AllowanceAdjustment => {
@@ -107,8 +112,33 @@ describe('allowance window resolution', () => {
       now: NOW,
     });
     expect(windows).toEqual([
-      { period: 'monthly', periodStart: '2026-12-01', periodEnd: '2027-01-01', unitLimit: 12, warningThresholds: [80, 90, 100] },
+      {
+        period: 'monthly',
+        periodStart: '2026-12-01',
+        periodEnd: '2027-01-01',
+        unitLimit: 12,
+        warningThresholds: [],
+      },
     ]);
+  });
+
+  it('uses daily and weekly UTC boundaries while a disabled monthly policy stays disabled under an override', () => {
+    const windows = resolveAllowanceWindows({
+      policies: [
+        policy('daily', 15, [70, 95, 100]),
+        policy('weekly', 50),
+        { ...policy('monthly', 1), isEnforced: false },
+      ],
+      adjustments: [
+        adjustment({ period: 'monthly', adjustmentType: 'override', unitAmount: 0, endsAt: null }),
+      ],
+      now: NOW,
+    });
+    expect(windows.map((w) => [w.period, w.unitLimit, w.periodStart, w.periodEnd])).toEqual([
+      ['daily', 15, '2026-12-02', '2026-12-03'],
+      ['weekly', 50, '2026-11-30', '2026-12-07'],
+    ]);
+    expect(windows[0]!.warningThresholds).toEqual([70, 95, 100]);
   });
 });
 

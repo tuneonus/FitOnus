@@ -27,7 +27,8 @@ export default async function setup(project: TestProject): Promise<(() => Promis
   }
 
   const { PostgreSqlContainer } = await import('@testcontainers/postgresql');
-  const container = await new PostgreSqlContainer('postgres:17-alpine').start();
+  // The real migration set requires pgvector; keep these disposable fixtures aligned with compose.yaml.
+  const container = await new PostgreSqlContainer('pgvector/pgvector:pg17').start();
   project.provide('testDatabaseAdminUrl', container.getConnectionUri());
   return async () => {
     await container.stop();

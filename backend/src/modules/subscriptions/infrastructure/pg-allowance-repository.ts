@@ -15,8 +15,9 @@ export class PgAllowanceRepository implements AllowanceRepository {
       period: AllowancePeriod;
       unit_limit: number;
       warning_thresholds: number[];
+      is_enforced: boolean;
     }>(
-      `SELECT plan_code, period, unit_limit, warning_thresholds
+      `SELECT plan_code, period, unit_limit, warning_thresholds, is_enforced
          FROM ai_allowance_policies
         WHERE plan_code = $1 AND is_active`,
       [planCode],
@@ -26,6 +27,7 @@ export class PgAllowanceRepository implements AllowanceRepository {
       period: r.period,
       unitLimit: r.unit_limit,
       warningThresholds: [...r.warning_thresholds].sort((a, b) => a - b),
+      isEnforced: r.is_enforced,
     }));
   }
 
@@ -69,7 +71,11 @@ export class PgAllowanceRepository implements AllowanceRepository {
     planCode: string,
   ): Promise<AllowanceThresholdCrossing[]> {
     if (crossings.length === 0) return [];
-    const { rows } = await this.db.query<{ period: AllowancePeriod; period_start: string; threshold: number }>(
+    const { rows } = await this.db.query<{
+      period: AllowancePeriod;
+      period_start: string;
+      threshold: number;
+    }>(
       `INSERT INTO ai_allowance_warning_deliveries (user_id, period, period_start, plan_code, threshold)
        SELECT $1, c.period, c.period_start, $5, c.threshold
          FROM unnest($2::text[], $3::date[], $4::smallint[]) AS c(period, period_start, threshold)

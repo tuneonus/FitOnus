@@ -28,7 +28,7 @@ import {
 // ================================================================== requests
 
 const AI_ACTIONS = ['coach_chat', 'meal_photo', 'voice_meal', 'workout_generator'] as const;
-const PERIODS = ['weekly', 'monthly'] as const;
+const PERIODS = ['daily', 'weekly', 'monthly'] as const;
 
 const userIdParams = z.object({ userId: z.uuid('Must be a valid UUID') });
 const planCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{1,31}$/, 'Must be a plan code');
@@ -85,6 +85,7 @@ export const setPolicyRequest = {
   body: z.strictObject({
     unitLimit: z.number().int().min(0).max(10_000_000),
     warningThresholds: z.array(z.number().int().min(1).max(100)).min(1).max(10).optional(),
+    isEnforced: z.boolean().optional(),
   }),
 };
 export const removePolicyRequest = { params: z.object({ planCode: planCodeSchema, period: z.enum(PERIODS) }) };
@@ -213,6 +214,7 @@ const policySchema = z.object({
   period: z.enum(PERIODS),
   unitLimit: z.number().int(),
   warningThresholds: z.array(z.number().int()),
+  isEnforced: z.boolean(),
   isActive: z.boolean(),
   createdBy: z.uuid().nullable(),
   updatedBy: z.uuid().nullable(),

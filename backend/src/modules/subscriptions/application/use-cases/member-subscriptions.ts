@@ -10,7 +10,8 @@ import { grantsAccess, hasElapsed, type Subscription, type SubscriptionPlan } fr
 import type { PlanPriceRecord, SubscriptionAdminRepository } from '../admin-ports.js';
 import type { BillingRecordView, Clock, SubscriptionRepository } from '../ports.js';
 import {
-  FALLBACK_UNIT_WEIGHTS,
+  AI_ALLOWANCE_ACTIONS,
+  configuredUnitWeight,
   type AiAllowanceAction,
   type SubscriptionAllowanceService,
 } from '../services/allowance-service.js';
@@ -38,7 +39,6 @@ export interface MemberSubscriptionDeps {
 const DAY_MS = 86_400_000;
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 const dayStart = (day: string) => new Date(`${day}T00:00:00.000Z`);
-const AI_ACTIONS = Object.keys(FALLBACK_UNIT_WEIGHTS) as AiAllowanceAction[];
 
 abstract class MemberUseCase {
   protected readonly clock: Clock;
@@ -53,7 +53,7 @@ abstract class MemberUseCase {
 
 export interface MemberPlanAllowance {
   period: AllowancePeriod;
-  /** null: the plan has no policy for this period (no weekly/monthly cap; only the daily abuse limits apply). */
+  /** null: the plan has no policy for this period (no enforced cap; separate daily request-abuse limits still apply). */
   unitLimit: number | null;
   warningThresholds: number[];
 }
@@ -92,8 +92,8 @@ export class ListMemberPlansUseCase extends MemberUseCase {
             const policy = policies.find((p) => p.planCode === plan.code && p.period === period);
             return {
               period,
-              unitLimit: policy ? policy.unitLimit : null,
-              warningThresholds: policy ? [...policy.warningThresholds] : [],
+              unitLimit: policy && policy.isEnforced !== false ? policy.unitLimit : null,
+              warningThresholds: policy && policy.isEnforced !== false ? [...policy.warningThresholds] : [],
             };
           }),
           isCurrent: plan.code === entitlement.plan.code,
@@ -171,7 +171,7 @@ export interface MemberAllowanceWindowView {
 export interface MemberAiAllowanceView {
   asOf: Date;
   planCode: string;
-  /** Both periods, weekly first. */
+  /** Daily, weekly and monthly; disabled periods still report consumption. */
   windows: MemberAllowanceWindowView[];
   /** Units each AI request costs now. */
   featureWeights: { feature: AiAllowanceAction; units: number }[];
@@ -232,9 +232,9 @@ export class GetMyAiAllowanceUseCase extends MemberUseCase {
       asOf: now,
       planCode: quote.planCode,
       windows,
-      featureWeights: AI_ACTIONS.map((feature) => ({
+      featureWeights: AI_ALLOWANCE_ACTIONS.map((feature) => ({
         feature,
-        units: weights.find((w) => w.action === feature && w.isActive)?.units ?? FALLBACK_UNIT_WEIGHTS[feature],
+        units: configuredUnitWeight(weights.find((w) => w.action === feature && w.isActive)?.units),
       })),
       byFeature: [...byFeature.values()].sort((a, b) => a.feature.localeCompare(b.feature)),
     };

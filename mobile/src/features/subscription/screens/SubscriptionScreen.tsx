@@ -115,7 +115,7 @@ export function SubscriptionScreen() {
           color: g.blue,
           tint: '#16335E',
           title: 'AI Usage',
-          subtitle: 'Weekly and monthly allowances',
+          subtitle: 'Daily and weekly AI usage',
           onPress: () => navigate('aiUsage'),
         },
         {

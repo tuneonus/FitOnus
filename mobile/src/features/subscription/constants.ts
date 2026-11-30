@@ -11,9 +11,6 @@ export const SUBSCRIPTION_ENDPOINTS = {
   accessRequests: '/subscriptions/me/access-requests',
 } as const;
 
-/** Approved usage warning thresholds (percent of a window's allowance). No warning below the first one. */
-export const USAGE_WARNING_THRESHOLDS = [80, 90, 100] as const;
-
 /**
  * The approved price catalogue (Monetization decision; seeded by migration 0037 in paise). Used only while the
  * plans endpoint is not deployed. Allowance amounts are deliberately absent: they are not decided yet.
@@ -55,17 +52,17 @@ export const APPROVED_PLAN_CATALOGUE: SubscriptionPlan[] = [
 export const PLAN_PRESENTATION: Record<PlanCode, { badge?: string; tagline: string; highlights: string[] }> = {
   pro: {
     badge: 'Premium',
-    tagline: 'Full AI power for serious results',
-    highlights: ['Largest weekly and monthly AI allowance', 'Everything in Plus'],
+    tagline: 'For frequent AI support',
+    highlights: ['Everything in Plus'],
   },
   plus: {
     badge: 'Most Popular',
-    tagline: 'More AI, faster progress',
-    highlights: ['Larger weekly and monthly AI allowance', 'Everything in Free'],
+    tagline: 'For regular AI support',
+    highlights: ['Everything in Free'],
   },
   free: {
     tagline: 'Get started with essential AI tools',
-    highlights: ['Limited AI access', 'All core tracking features'],
+    highlights: ['Standard AI usage', 'All core tracking features'],
   },
 };
 

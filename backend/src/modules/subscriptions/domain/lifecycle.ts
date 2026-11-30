@@ -156,7 +156,7 @@ export function usageWarningNotices(crossings: readonly RecordedThresholdCrossin
   for (const crossing of highest.values()) {
     const { start, end } = utcPeriodBounds(crossing.period, now);
     if (start.toISOString().slice(0, 10) !== crossing.periodStart) continue;
-    const label = crossing.period === 'weekly' ? 'weekly' : 'monthly';
+    const label = crossing.period;
     const resets = `${utcDateLabel(end)} at 00:00 UTC`;
     notices.push(
       crossing.threshold >= 100

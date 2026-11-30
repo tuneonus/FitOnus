@@ -75,6 +75,7 @@ describe('member subscriptions API over HTTP (real container + PostgreSQL)', () 
       expect.arrayContaining([{ billingPeriod: 'monthly', currency: 'INR', amountMinor: 9900 }]),
     );
     expect(plus.allowances).toEqual([
+      { period: 'daily', unitLimit: null, warningThresholds: [] },
       { period: 'weekly', unitLimit: null, warningThresholds: [] },
       { period: 'monthly', unitLimit: null, warningThresholds: [] },
     ]);
@@ -136,7 +137,7 @@ describe('member subscriptions API over HTTP (real container + PostgreSQL)', () 
 
     const res = await api().get(`${BASE}/me/ai-allowance`).set(memberAuth.auth);
     expect(res.status).toBe(200);
-    const [weekly, monthly] = res.body.data.windows;
+    const [, weekly, monthly] = res.body.data.windows;
     expect(res.body.data.planCode).toBe('plus');
     expect(weekly).toMatchObject({ period: 'weekly', unitLimit: null, unitsUsed: 9, unitsRemaining: null });
     expect(monthly).toMatchObject({
@@ -158,7 +159,7 @@ describe('member subscriptions API over HTTP (real container + PostgreSQL)', () 
 
     const otherRes = await api().get(`${BASE}/me/ai-allowance`).set(otherAuth.auth);
     expect(otherRes.body.data.planCode).toBe('free');
-    expect(otherRes.body.data.windows[1]).toMatchObject({ unitLimit: null, unitsUsed: 9 });
+    expect(otherRes.body.data.windows[2]).toMatchObject({ unitLimit: null, unitsUsed: 9 });
   });
 
   it("pages the caller's billing history and refuses another member's cursor", async () => {

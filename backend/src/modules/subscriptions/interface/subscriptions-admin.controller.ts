@@ -198,6 +198,7 @@ export function createSubscriptionsAdminController(useCases: SubscriptionsAdminU
           period: params.period,
           unitLimit: body.unitLimit,
           ...(body.warningThresholds ? { warningThresholds: body.warningThresholds } : {}),
+          ...(body.isEnforced !== undefined ? { isEnforced: body.isEnforced } : {}),
         },
         clientMeta(req),
       );

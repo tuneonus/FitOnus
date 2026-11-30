@@ -84,7 +84,7 @@ export type {
   AllowanceRepository,
   AllowanceThresholdCrossing,
 } from './application/services/allowance-service.js';
-export { FALLBACK_UNIT_WEIGHTS } from './application/services/allowance-service.js';
+export { AI_ALLOWANCE_ACTIONS } from './application/services/allowance-service.js';
 export { resolveEntitlement } from './domain/entitlement.js';
 export type {
   BillingPeriod,
@@ -132,7 +132,7 @@ export {
 
 export interface SubscriptionsModule {
   entitlements: SubscriptionEntitlementService;
-  /** The AI quota's allowance provider (weighted units per plan, weekly/monthly UTC windows). */
+  /** The AI quota's allowance provider (weighted units per plan, configurable daily/weekly/monthly UTC windows). */
   allowance: SubscriptionAllowanceService;
   getEntitlement: GetEntitlementUseCase;
   getHistory: GetSubscriptionHistoryUseCase;

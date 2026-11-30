@@ -293,6 +293,7 @@ export interface SetAllowancePolicyInput {
   period: AllowancePeriod;
   unitLimit: number;
   warningThresholds?: readonly number[];
+  isEnforced?: boolean;
 }
 
 /** Replaces the plan's active policy for the period (the previous one is kept, inactive, as history). */
@@ -302,7 +303,11 @@ export class SetAllowancePolicyUseCase extends AdminUseCase {
     if (!Number.isInteger(input.unitLimit) || input.unitLimit < 0 || input.unitLimit > MAX_UNIT_LIMIT) {
       throw validation(`The unit limit must be a whole number between 0 and ${MAX_UNIT_LIMIT}.`, 'unitLimit');
     }
-    const thresholds = normaliseThresholds(input.warningThresholds ?? [80, 90, 100]);
+    const thresholds =
+      input.warningThresholds === undefined ? undefined : normaliseThresholds(input.warningThresholds);
+    if (input.isEnforced !== undefined && typeof input.isEnforced !== 'boolean') {
+      throw validation('Enforcement must be a boolean.', 'isEnforced');
+    }
     await requirePlan(this.deps.repo, input.planCode);
 
     return this.deps.uow.run(async () => {
@@ -312,7 +317,12 @@ export class SetAllowancePolicyUseCase extends AdminUseCase {
         planCode: input.planCode,
         period: input.period,
         unitLimit: input.unitLimit,
-        warningThresholds: thresholds,
+        ...(thresholds !== undefined || previous
+          ? { warningThresholds: thresholds ?? previous!.warningThresholds }
+          : {}),
+        ...(input.isEnforced !== undefined || previous
+          ? { isEnforced: input.isEnforced ?? previous!.isEnforced }
+          : {}),
         actorId: actor.userId,
       });
       await this.audit(
@@ -325,8 +335,14 @@ export class SetAllowancePolicyUseCase extends AdminUseCase {
           policyId: policy.id,
           unitLimit: policy.unitLimit,
           warningThresholds: policy.warningThresholds,
+          isEnforced: policy.isEnforced,
           previous: previous
-            ? { policyId: previous.id, unitLimit: previous.unitLimit, warningThresholds: previous.warningThresholds }
+            ? {
+                policyId: previous.id,
+                unitLimit: previous.unitLimit,
+                warningThresholds: previous.warningThresholds,
+                isEnforced: previous.isEnforced,
+              }
             : null,
         },
         meta,

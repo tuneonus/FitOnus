@@ -60,6 +60,7 @@ const win = (over: Partial<AllowanceWindow>): AllowanceWindow => ({
   unitLimit: 100,
   unitsUsed: 0,
   unitsRemaining: null,
+  warningThresholds: [80, 90, 100],
   ...over,
 });
 
@@ -97,10 +98,10 @@ describe('approved pricing', () => {
     assert.equal(PLAN_PRESENTATION.plus.badge, 'Most Popular');
     assert.equal(PLAN_PRESENTATION.pro.badge, 'Premium');
     assert.equal(PLAN_PRESENTATION.free.badge, undefined);
-    assert.equal(PLAN_PRESENTATION.pro.tagline, 'Full AI power for serious results');
-    assert.equal(PLAN_PRESENTATION.plus.tagline, 'More AI, faster progress');
+    assert.equal(PLAN_PRESENTATION.pro.tagline, 'For frequent AI support');
+    assert.equal(PLAN_PRESENTATION.plus.tagline, 'For regular AI support');
     assert.equal(PLAN_PRESENTATION.free.tagline, 'Get started with essential AI tools');
-    assert.ok(PLAN_PRESENTATION.free.highlights.includes('Limited AI access'));
+    assert.ok(PLAN_PRESENTATION.free.highlights.includes('Standard AI usage'));
     assert.deepEqual(PLAN_DISPLAY_ORDER, ['pro', 'plus', 'free']);
   });
 });
@@ -108,12 +109,12 @@ describe('approved pricing', () => {
 describe('allowance usage', () => {
   it('floors the percentage so 79.9% shows no warning', () => {
     assert.equal(usagePercent(win({ unitLimit: 1000, unitsUsed: 799 })), 79);
-    assert.equal(warningLevel(79), null);
-    assert.equal(warningLevel(80), 80);
-    assert.equal(warningLevel(89), 80);
-    assert.equal(warningLevel(90), 90);
-    assert.equal(warningLevel(100), 100);
-    assert.equal(warningLevel(null), null);
+    assert.equal(warningLevel(79, [80, 90, 100]), null);
+    assert.equal(warningLevel(80, [80, 90, 100]), 80);
+    assert.equal(warningLevel(89, [80, 90, 100]), 80);
+    assert.equal(warningLevel(90, [80, 90, 100]), 90);
+    assert.equal(warningLevel(100, [80, 90, 100]), 100);
+    assert.equal(warningLevel(null, [80, 90, 100]), null);
   });
 
   it('treats a null limit as not set and a zero limit as exhausted', () => {
@@ -160,7 +161,7 @@ describe('allowance usage', () => {
     assert.equal(warningCopy(win({ unitsUsed: 72 }), now), null);
     assert.equal(warningCopy(win({ unitsUsed: 80 }), now)?.level, 80);
     assert.match(warningCopy(win({ unitsUsed: 80 }), now)!.title, /80% of your weekly/);
-    assert.equal(warningCopy(win({ unitsUsed: 94 }), now)?.title, 'Only 6 units left this week');
+    assert.equal(warningCopy(win({ unitsUsed: 94 }), now)?.title, "You've used 94% of your weekly AI allowance");
     const full = warningCopy(win({ period: 'monthly', unitsUsed: 100 }), now)!;
     assert.equal(full.level, 100);
     assert.match(full.title, /monthly AI allowance is used up/);
@@ -474,9 +475,7 @@ describe('monetization screen wiring', () => {
 
   it('compares AI access on Choose Your Plan without technical counts or unsupported promises', () => {
     const plans = read('features/subscription/screens/PlansScreen.tsx');
-    for (const label of ['Basic AI usage', 'Extended AI usage', 'Highest AI usage']) {
-      assert.ok(plans.includes(label), label);
-    }
+    assert.match(plans, /planUsageHighlights\(plan, plans\)/);
     assert.match(plans, /Everything in Free, plus:/);
     assert.match(plans, /Everything in Plus, plus:/);
     assert.match(plans, /AI usage limits apply to every plan/);
@@ -484,7 +483,7 @@ describe('monetization screen wiring', () => {
     assert.doesNotMatch(plans, /formatUnits|unitLimit|plan\.allowances|unlimited|full power|faster progress/i);
     // Shared marketing copy still serves the upgrade sheet; this screen uses its own factual comparison.
     assert.doesNotMatch(plans, /presentation\.(tagline|highlights)/);
-    assert.match(plans, /comparison\.highlights\.map/);
+    assert.match(plans, /comparison\.highlights/);
   });
 
   it('registers every monetization route', () => {

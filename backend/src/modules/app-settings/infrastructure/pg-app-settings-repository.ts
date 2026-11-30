@@ -335,8 +335,9 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
           unitLimit: w.unitLimit,
           unitsUsed: used.rows[i]?.units_used ?? 0,
         }));
-        // A feature weighted 0 costs nothing, so no allowance refuses it.
-        const exhausted = units > 0 ? windowUsage.find((w) => w.unitsUsed + units > w.unitLimit) : undefined;
+        const exhausted = windowUsage.find(
+          (w) => w.unitsUsed >= w.unitLimit || w.unitsUsed + units > w.unitLimit,
+        );
         if (exhausted) return { allowed: false, reason: 'allowance_limit', ...snapshot, window: exhausted };
       }
 

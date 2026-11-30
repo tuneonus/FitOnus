@@ -1,4 +1,4 @@
-import { AI_FEATURE_LABELS, USAGE_WARNING_THRESHOLDS } from '../constants';
+import { AI_FEATURE_LABELS } from '../constants';
 import type {
   AllowanceWindow,
   BillingPeriod,
@@ -56,16 +56,16 @@ export function bestYearlySaving(plans: SubscriptionPlan[]): number | null {
 export function usagePercent(w: Pick<AllowanceWindow, 'unitLimit' | 'unitsUsed'>): number | null {
   if (w.unitLimit == null) return null;
   if (w.unitLimit <= 0) return 100;
-  return Math.min(100, Math.floor((Math.max(0, w.unitsUsed) / w.unitLimit) * 100));
+  return Math.min(100, Math.floor((Math.max(0, w.unitsUsed) * 100) / w.unitLimit));
 }
 
-export type WarningLevel = (typeof USAGE_WARNING_THRESHOLDS)[number];
+export type WarningLevel = number;
 
-/** The highest approved threshold reached (80, 90 or 100), or null below 80%. */
-export function warningLevel(percent: number | null): WarningLevel | null {
+/** The highest configured threshold reached; no local threshold defaults. */
+export function warningLevel(percent: number | null, thresholds: readonly number[] = []): WarningLevel | null {
   if (percent == null) return null;
   let level: WarningLevel | null = null;
-  for (const t of USAGE_WARNING_THRESHOLDS) if (percent >= t) level = t;
+  for (const t of thresholds) if (Number.isInteger(t) && t > 0 && t <= 100 && percent >= t) level = Math.max(level ?? 0, t);
   return level;
 }
 
@@ -92,8 +92,8 @@ export function bindingWindow(windows: AllowanceWindow[]): AllowanceWindow | nul
   return [...windows].sort((a, b) => (usagePercent(b) ?? -1) - (usagePercent(a) ?? -1))[0] ?? null;
 }
 
-export const periodNoun = (p: AllowanceWindow['period']) => (p === 'weekly' ? 'week' : 'month');
-export const periodLabel = (p: AllowanceWindow['period']) => (p === 'weekly' ? 'Weekly' : 'Monthly');
+export const periodNoun = (p: AllowanceWindow['period']) => (p === 'daily' ? 'day' : p === 'weekly' ? 'week' : 'month');
+export const periodLabel = (p: AllowanceWindow['period']) => (p === 'daily' ? 'Daily' : p === 'weekly' ? 'Weekly' : 'Monthly');
 
 export const formatUnits = (n: number) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'unit' : 'units'}`;
 
@@ -123,6 +123,15 @@ export function formatResetDate(resetsAt: string): string {
   const d = new Date(resetsAt);
   if (Number.isNaN(d.getTime())) return '—';
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+/** Complete reset timestamp in the device's local timezone, including its UTC offset. */
+export function formatResetTimestamp(resetsAt: string): string {
+  const d = new Date(resetsAt);
+  if (Number.isNaN(d.getTime())) return '—';
+  const offset = -d.getTimezoneOffset();
+  const zone = `${offset < 0 ? '−' : '+'}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0')}:${String(Math.abs(offset) % 60).padStart(2, '0')}`;
+  return `${formatResetDate(resetsAt)} ${d.getFullYear()}, ${clockTime(d)} (UTC${zone})`;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -155,24 +164,19 @@ export function formatUpdatedAgo(at: number, now: number = Date.now()): string |
   return `${Math.floor(mins / 60)} hr ago`;
 }
 
-/** Warning copy for a window at or above 80%; null below. */
+/** Warning copy at configured thresholds, with an exhaustion state independent of optional warnings. */
 export function warningCopy(w: AllowanceWindow, now: number = Date.now()): { level: WarningLevel; title: string; body: string } | null {
   const pct = usagePercent(w);
-  const level = warningLevel(pct);
+  const level = isExhausted(w) ? 100 : warningLevel(pct, w.warningThresholds);
   if (level == null || pct == null) return null;
-  const noun = periodNoun(w.period);
-  const left = remainingUnits(w) ?? 0;
   const countdown = formatCountdown(w.resetsAt, now);
   const resets = countdown ? `Resets in ${countdown}.` : 'Resetting now.';
   if (level === 100) {
     return {
       level,
       title: `Your ${w.period} AI allowance is used up`,
-      body: `AI features are paused until ${formatResetDate(w.resetsAt)}. ${resets}`,
+      body: `AI features are paused until ${formatResetTimestamp(w.resetsAt)}. Tracking and logging remain available.`,
     };
-  }
-  if (level === 90) {
-    return { level, title: `Only ${formatUnits(left)} left this ${noun}`, body: resets };
   }
   return { level, title: `You've used ${pct}% of your ${w.period} AI allowance`, body: resets };
 }
