@@ -83,7 +83,8 @@ export function FitnessPreferencesScreen() {
       try {
         await updateProfile({
           version: serverProfile.version,
-          primaryGoal: d.goal as any,
+          // Never send an empty goal (a member who has not picked one yet keeps theirs unset).
+          ...(d.goal ? { primaryGoal: d.goal as any } : {}),
           experienceLevel: d.experience as any,
           preferredWorkoutPlace: d.place as any,
           workoutDaysPerWeek: d.daysPerWeek,

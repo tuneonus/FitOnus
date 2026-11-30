@@ -16,6 +16,13 @@ import { GetWorkoutPlanUseCase } from './application/use-cases/get-workout-plan.
 import { GetWorkoutSessionUseCase } from './application/use-cases/get-workout-session.js';
 import { GetWorkoutStatsUseCase } from './application/use-cases/get-workout-stats.js';
 import { ListExercisesUseCase } from './application/use-cases/list-exercises.js';
+import {
+  GetExerciseTaxonomyUseCase,
+  ManageExerciseTaxonomyUseCase,
+} from './application/use-cases/manage-exercise-taxonomy.js';
+import { ExerciseTaxonomyResolver } from './application/exercise-taxonomy-resolver.js';
+import { PgExerciseTaxonomyRepository } from './infrastructure/pg-exercise-taxonomy-repository.js';
+import { ExerciseTaxonomySchema } from './infrastructure/exercise-taxonomy-schema.js';
 import { ListPersonalRecordsUseCase } from './application/use-cases/list-personal-records.js';
 import { ListWorkoutPlansUseCase } from './application/use-cases/list-workout-plans.js';
 import { ListWorkoutSessionsUseCase } from './application/use-cases/list-workout-sessions.js';
@@ -57,6 +64,8 @@ export type {
   PersonalRecordView,
 } from './application/workout-view.js';
 export type { WorkoutStatsView } from './application/use-cases/get-workout-stats.js';
+export type { ExerciseTaxonomyView } from './application/use-cases/manage-exercise-taxonomy.js';
+export type { TaxonomyKind, TaxonomyTerm, MuscleRole } from './domain/exercise-taxonomy.js';
 export * from './application/ports.js';
 
 export interface WorkoutsModule {
@@ -95,11 +104,15 @@ export function createWorkoutsModule(deps: {
   aiPlanner?: IAiWorkoutPlanner;
   aiPlanThreads?: IAiWorkoutPlanThreads;
 }): WorkoutsModule {
-  const exerciseRepo = new PgExerciseRepository(deps.db);
+  // One probe of "is migration 0042 applied?" shared by both repositories.
+  const taxonomySchema = new ExerciseTaxonomySchema(deps.db);
+  const exerciseRepo = new PgExerciseRepository(deps.db, taxonomySchema);
   const workoutRepo = new PgWorkoutPlanRepository(deps.db);
   const sessionRepo = new PgWorkoutSessionRepository(deps.db);
   const prRepo = new PgPersonalRecordRepository(deps.db);
   const auditLogger = new PgWorkoutAuditLogger(deps.db);
+  const taxonomyRepo = new PgExerciseTaxonomyRepository(deps.db, taxonomySchema);
+  const getTaxonomy = new GetExerciseTaxonomyUseCase(taxonomyRepo);
 
   class DefaultFallbackWorkoutPlanner implements IAiWorkoutPlanner {
     generatePlan(input: GenerateAiWorkoutPlanInput): Promise<AiWorkoutPlanResult> {
@@ -193,6 +206,7 @@ export function createWorkoutsModule(deps: {
   const memberController = createWorkoutMemberController({
     listExercises: new ListExercisesUseCase(exerciseRepo, resolveImageUrl),
     getExercise: new GetExerciseUseCase(exerciseRepo, resolveImageUrl),
+    getExerciseTaxonomy: getTaxonomy,
     listWorkoutPlans: new ListWorkoutPlansUseCase(workoutRepo, resolveCoverUrl),
     getWorkoutPlan: new GetWorkoutPlanUseCase(workoutRepo, resolveCoverUrl),
     createWorkoutPlan: new CreateWorkoutPlanUseCase(workoutRepo, exerciseRepo),
@@ -210,7 +224,10 @@ export function createWorkoutsModule(deps: {
   // Admin use cases
   const adminController = createWorkoutAdminController({
     listExercises: new ListExercisesUseCase(exerciseRepo, resolveImageUrl),
-    manageExercise: new AdminManageExerciseUseCase(exerciseRepo, auditLogger, imageDeps),
+    manageExercise: new AdminManageExerciseUseCase(exerciseRepo, auditLogger, imageDeps, {
+      resolver: new ExerciseTaxonomyResolver(taxonomyRepo),
+      uow: deps.uow,
+    }),
     uploadExerciseImage: new UploadExerciseImageUseCase({
       ...imageDeps,
       process: imageProcessor ? (bytes) => imageProcessor.process(bytes, 'exercises') : null,
@@ -223,6 +240,8 @@ export function createWorkoutsModule(deps: {
     }),
     manageTemplate: new AdminManageTemplateUseCase(workoutRepo, exerciseRepo, auditLogger, coverDeps),
     getStats: new GetWorkoutStatsUseCase(exerciseRepo, workoutRepo, sessionRepo),
+    getTaxonomy,
+    manageTaxonomy: new ManageExerciseTaxonomyUseCase(taxonomyRepo, deps.uow, auditLogger),
   });
 
   return {

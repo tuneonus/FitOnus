@@ -486,7 +486,7 @@
     },
     "expected_outcome": "no_food",
     "expected_nutrition": [],
-    "ground_truth_source": "Illustrative OnusFit edge case test fixture",
+    "ground_truth_source": "Illustrative FitOnus edge case test fixture",
     "is_verified_ground_truth": false,
     "offline_candidate": {
       "items": [],
@@ -838,7 +838,7 @@
     },
     "expected_outcome": "no_food",
     "expected_nutrition": [],
-    "ground_truth_source": "Illustrative OnusFit edge case test fixture",
+    "ground_truth_source": "Illustrative FitOnus edge case test fixture",
     "is_verified_ground_truth": false,
     "offline_candidate": {
       "items": [],

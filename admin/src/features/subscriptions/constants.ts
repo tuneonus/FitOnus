@@ -17,11 +17,12 @@ export const ALLOWANCE_RULES: ReadonlyArray<{ label: string; detail: string }> =
   { label: 'Unit', detail: 'Weighted AI units: each AI feature costs a configurable number of units per request.' },
   {
     label: 'Windows',
-    detail: 'A plan can have a weekly and a monthly allowance at the same time; each request counts against both.',
+    detail: 'Daily, weekly and monthly enforcement are configured per plan. Every enabled window must admit the weighted request. Consumption is tracked even when enforcement is off.',
   },
   { label: 'Weekly reset', detail: 'Every Monday at 00:00 UTC.' },
+  { label: 'Daily reset', detail: 'Every day at 00:00 UTC. Member screens show reset timestamps in local time.' },
   { label: 'Monthly reset', detail: 'The 1st of every month at 00:00 UTC. Yearly plans also reset monthly.' },
-  { label: 'Warnings', detail: '80% amber warning, 90% persistent warning, 100% AI paused until the next reset.' },
+  { label: 'Warnings', detail: 'Thresholds come from each database policy. Exhausted or insufficient enforced allowances pause AI; non-AI features remain accessible.' },
   { label: 'Semantic cache', detail: 'Answers served from the semantic cache use 0 units.' },
   {
     label: 'Abuse limits',

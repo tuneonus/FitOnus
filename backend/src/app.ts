@@ -2,6 +2,7 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { AppConfig } from './config/env.js';
+import { BRAND } from './config/brand.js';
 import { API_PREFIX, type Container } from './container.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { bindRequestCorrelation, requestContext } from './middleware/request-context.js';
@@ -66,9 +67,9 @@ export function createApp(deps: { config: AppConfig; logger: Logger; container: 
   }
 
   const openApiDocument = buildOpenApiDocument(container.routeGroups, {
-    title: 'OnusFit API',
+    title: `${BRAND.productName} API`,
     version: '0.1.0',
-    description: 'OnusFit fitness platform API by TuneOnus.',
+    description: `${BRAND.productName} fitness platform API by ${BRAND.parentBrand}.`,
   });
   app.get(`${API_PREFIX}/openapi.json`, (_req, res) => {
     res.json(openApiDocument);

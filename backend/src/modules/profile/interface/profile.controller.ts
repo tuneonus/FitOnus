@@ -3,6 +3,8 @@ import { requireActor } from '../../../middleware/authenticate.js';
 import { getValidated } from '../../../middleware/validate.js';
 import type { RouteResult } from '../../../shared/http/route.js';
 import type { CompleteOnboardingUseCase } from '../application/use-cases/complete-onboarding.js';
+import type { GetConsentStatusUseCase, RecordConsentUseCase } from '../application/use-cases/consents.js';
+import type { ConsentStatus } from '../domain/consent.js';
 import type { GetUserProfileUseCase } from '../application/use-cases/get-profile.js';
 import type { GetUserSettingsUseCase } from '../application/use-cases/get-settings.js';
 import type { SaveOnboardingStepUseCase } from '../application/use-cases/save-onboarding-step.js';
@@ -13,7 +15,22 @@ import type {
   UserProfileView,
   UserSettingsView,
 } from '../application/profile-view.js';
-import { saveOnboardingStepRequest, updateProfileRequest, updateSettingsRequest } from './profile.schemas.js';
+import {
+  recordConsentRequest,
+  saveOnboardingStepRequest,
+  updateProfileRequest,
+  updateSettingsRequest,
+} from './profile.schemas.js';
+
+export interface ConsentStatusView {
+  terms: { currentVersion: string; acceptedVersion: string | null; acceptedAt: string | null; upToDate: boolean };
+  healthData: { currentVersion: string; version: string | null; recordedAt: string | null; granted: boolean };
+}
+
+const toConsentStatusView = (status: ConsentStatus): ConsentStatusView => ({
+  terms: { ...status.terms, acceptedAt: status.terms.acceptedAt?.toISOString() ?? null },
+  healthData: { ...status.healthData, recordedAt: status.healthData.recordedAt?.toISOString() ?? null },
+});
 
 export interface ProfileUseCases {
   getProfile: GetUserProfileUseCase;
@@ -22,6 +39,8 @@ export interface ProfileUseCases {
   completeOnboarding: CompleteOnboardingUseCase;
   getSettings: GetUserSettingsUseCase;
   updateSettings: UpdateUserSettingsUseCase;
+  getConsents: GetConsentStatusUseCase;
+  recordConsent: RecordConsentUseCase;
 }
 
 export type ProfileController = ReturnType<typeof createProfileController>;
@@ -65,6 +84,19 @@ export function createProfileController(useCases: ProfileUseCases) {
       const { body } = getValidated(req, updateSettingsRequest);
       const data = await useCases.updateSettings.execute(actor, body);
       return { data, message: 'User settings updated' };
+    },
+
+    getConsents: async (req: Request): Promise<RouteResult<ConsentStatusView>> => {
+      const actor = requireActor(req);
+      const data = toConsentStatusView(await useCases.getConsents.execute(actor));
+      return { data, message: 'Consent status retrieved' };
+    },
+
+    recordConsent: async (req: Request): Promise<RouteResult<ConsentStatusView>> => {
+      const actor = requireActor(req);
+      const { body } = getValidated(req, recordConsentRequest);
+      const data = toConsentStatusView(await useCases.recordConsent.execute(actor, body));
+      return { data, message: 'Consent recorded' };
     },
   };
 }

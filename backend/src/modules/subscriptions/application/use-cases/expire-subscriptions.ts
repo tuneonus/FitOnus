@@ -1,8 +1,7 @@
 import type { UnitOfWork } from '../../../../shared/application/unit-of-work.js';
-import { defaultPlanOf } from '../../domain/entitlement.js';
 import { expiredNotice } from '../../domain/lifecycle.js';
 import type { Clock, SubscriptionNoticePort, SubscriptionRepository } from '../ports.js';
-import { expireIfElapsed } from '../services/subscription-lifecycle.js';
+import { expireIfElapsed, fallbackOnEnd } from '../services/subscription-lifecycle.js';
 
 export const DEFAULT_EXPIRY_BATCH_SIZE = 100;
 
@@ -35,13 +34,13 @@ export class ExpireElapsedSubscriptionsUseCase {
         if (!(await expireIfElapsed(this.repo, subscription, now))) continue;
         expired += 1;
         if (this.notices) {
+          // A member who still holds another subscription on the same or a higher tier lost nothing; otherwise the
+          // notice names the plan they are on now (the default plan, or a lower complimentary/store plan).
+          const nowOn = await fallbackOnEnd(this.repo, plans, subscription, now);
+          if (!nowOn) continue;
           const plan = plans.find((p) => p.code === subscription.planCode);
           await this.notices.enqueue(
-            expiredNotice({
-              userId: subscription.userId,
-              plan: plan ?? { name: subscription.planCode },
-              defaultPlan: defaultPlanOf(plans),
-            }),
+            expiredNotice({ userId: subscription.userId, plan: plan ?? { name: subscription.planCode }, defaultPlan: nowOn }),
           );
         }
       }

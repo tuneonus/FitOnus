@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Dumbbell, Layers, Activity, Flame, Plus } from 'lucide-react';
+import { Dumbbell, Layers, Activity, Flame, Plus, Tags } from 'lucide-react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import { StatsCard } from '@/components/ui/StatsCard';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -12,6 +12,8 @@ import { ExercisesTable } from './ExercisesTable';
 import { ExerciseModal } from './ExerciseModal';
 import { WorkoutTemplatesTable } from './WorkoutTemplatesTable';
 import { WorkoutTemplateModal } from './WorkoutTemplateModal';
+import { ExerciseTaxonomyPanel } from './ExerciseTaxonomyPanel';
+import { useExerciseTaxonomy } from '../hooks/useExerciseTaxonomy';
 import { useExercises } from '../hooks/useExercises';
 import { useWorkoutTemplates } from '../hooks/useWorkoutTemplates';
 import { useWorkoutStats } from '../hooks/useWorkoutStats';
@@ -20,7 +22,7 @@ import type { Exercise, WorkoutTemplate, CreateExerciseInput, UpdateExerciseInpu
 
 export function WorkoutsAdminView() {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<'exercises' | 'templates'>('exercises');
+  const [activeTab, setActiveTab] = useState<'exercises' | 'templates' | 'taxonomy'>('exercises');
 
   // Stats Hook
   const { stats, refresh: refreshStats } = useWorkoutStats();
@@ -33,6 +35,8 @@ export function WorkoutsAdminView() {
     setSearch,
     muscle,
     setMuscle,
+    muscleRole,
+    setMuscleRole,
     category,
     setCategory,
     equipment,
@@ -48,6 +52,19 @@ export function WorkoutsAdminView() {
     refresh: refreshExercises,
     fetchExercises,
   } = useExercises();
+
+  // Muscle groups and equipment (filters, exercise editor, management tab)
+  const {
+    taxonomy,
+    isLoading: isLoadingTaxonomy,
+    error: taxonomyError,
+    refresh: refreshTaxonomy,
+  } = useExerciseTaxonomy();
+
+  // A rename or (de)activation changes what exercises show, so the library reloads with the taxonomy.
+  const handleTaxonomyChanged = async () => {
+    await Promise.all([refreshTaxonomy(), refreshExercises()]);
+  };
 
   // Templates Hook
   const {
@@ -75,7 +92,7 @@ export function WorkoutsAdminView() {
   const [isDeletingTemplate, setIsDeletingTemplate] = useState(false);
 
   const handleRefreshAll = async () => {
-    await Promise.all([refreshStats(), refreshExercises(), refreshTemplates()]);
+    await Promise.all([refreshStats(), refreshExercises(), refreshTemplates(), refreshTaxonomy()]);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -243,6 +260,7 @@ export function WorkoutsAdminView() {
             tabs={[
               { id: 'exercises', label: 'Exercise library', icon: <Dumbbell />, count: exercisesMeta.total },
               { id: 'templates', label: 'Curated routines', icon: <Layers />, count: templatesMeta.total },
+              { id: 'taxonomy', label: 'Muscles & equipment', icon: <Tags /> },
             ]}
           />
 
@@ -251,8 +269,14 @@ export function WorkoutsAdminView() {
               <ExerciseFilterBar
                 search={search}
                 onSearchChange={setSearch}
+                taxonomy={taxonomy}
                 muscle={muscle}
-                onMuscleChange={setMuscle}
+                onMuscleChange={(value) => {
+                  setMuscle(value);
+                  if (!value) setMuscleRole('');
+                }}
+                muscleRole={muscleRole}
+                onMuscleRoleChange={setMuscleRole}
                 category={category}
                 onCategoryChange={setCategory}
                 equipment={equipment}
@@ -278,6 +302,15 @@ export function WorkoutsAdminView() {
                 onDeleteExercise={handleOpenDeleteExercise}
               />
             </div>
+          )}
+
+          {activeTab === 'taxonomy' && (
+            <ExerciseTaxonomyPanel
+              taxonomy={taxonomy}
+              isLoading={isLoadingTaxonomy}
+              error={taxonomyError}
+              onChanged={handleTaxonomyChanged}
+            />
           )}
 
           {activeTab === 'templates' && (
@@ -316,6 +349,8 @@ export function WorkoutsAdminView() {
           onClose={() => setIsExerciseModalOpen(false)}
           exercise={selectedExercise}
           onSubmit={handleSubmitExercise}
+          taxonomy={taxonomy}
+          isTaxonomyLoading={isLoadingTaxonomy}
         />
 
         <WorkoutTemplateModal

@@ -13,7 +13,7 @@ import {
 
 // Obviously fake: nothing here can authenticate against anything.
 const API_KEY = 're_unit_test_not_a_real_key_0000';
-const FROM = 'OnusFit <noreply@tuneonus.com>';
+const FROM = 'FitOnus <noreply@tuneonus.com>';
 const NOW = new Date('2026-03-10T10:00:00.000Z');
 const IN_5_MINUTES = new Date(NOW.getTime() + 5 * 60_000);
 

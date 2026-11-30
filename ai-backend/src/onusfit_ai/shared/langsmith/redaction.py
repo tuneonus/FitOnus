@@ -27,7 +27,7 @@ from typing import Any, Final
 from onusfit_ai.shared.logging.logging import redact
 
 # Values under these keys are kept when they are numbers, booleans, or identifier-like strings.
-# All of them are produced by OnusFit code (summaries) or LangGraph/LangSmith bookkeeping.
+# All of them are produced by FitOnus code (summaries) or LangGraph/LangSmith bookkeeping.
 SAFE_VALUE_KEYS: Final = frozenset(
     {
         # request root

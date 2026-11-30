@@ -87,6 +87,7 @@ export async function createPrivateMediaTestContext(
       basePath: '/api/v1/profile',
       db: database,
       uow,
+      minimumAge: 18,
       privateMedia,
       ...(limiters ? { limiters } : {}),
       logger,

@@ -14,7 +14,6 @@ import { useAdminResource } from '../hooks/useAdminResource';
 import {
   AI_ACTIONS,
   ALLOWANCE_PERIODS,
-  DEFAULT_WARNING_THRESHOLDS,
   MAX_FEATURE_WEIGHT,
   MAX_UNIT_LIMIT,
   type AiAction,
@@ -39,12 +38,14 @@ function AllowancePoliciesPanel() {
   const [removing, setRemoving] = useState<PolicyTarget | null>(null);
   const [limit, setLimit] = useState('');
   const [thresholds, setThresholds] = useState('');
+  const [isEnforced, setIsEnforced] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const openEdit = (target: PolicyTarget) => {
     setEditing(target);
     setLimit(target.policy ? String(target.policy.unitLimit) : '');
-    setThresholds((target.policy?.warningThresholds ?? DEFAULT_WARNING_THRESHOLDS).join(', '));
+    setThresholds((target.policy?.warningThresholds ?? []).join(', '));
+    setIsEnforced(target.policy?.isEnforced ?? false);
     setFormError(null);
   };
 
@@ -55,7 +56,7 @@ function AllowancePoliciesPanel() {
     const warningThresholds = parseThresholds(thresholds);
     if (typeof warningThresholds === 'string') return setFormError(warningThresholds);
     const ok = await run(
-      () => subscriptionsApi.setAllowancePolicy(editing.plan.code, editing.period, { unitLimit, warningThresholds }),
+      () => subscriptionsApi.setAllowancePolicy(editing.plan.code, editing.period, { unitLimit, warningThresholds, isEnforced }),
       `${editing.plan.name} ${editing.period} allowance saved.`,
       'Could not save the allowance policy.',
     );
@@ -82,7 +83,7 @@ function AllowancePoliciesPanel() {
     <Panel
       icon={<Gauge />}
       title="Allowance policies"
-      description="Weekly and monthly unit allowances for each plan, with their warning thresholds. A window without a policy has no limit."
+      description="Daily, weekly and monthly allowances and enforcement switches. Disabling a limit preserves consumption tracking, including monthly analytics."
     >
       {catalogue.error ? (
         <ErrorState compact title="Plans could not be loaded" message={catalogue.error} onRetry={() => void catalogue.reload()} />
@@ -98,6 +99,7 @@ function AllowancePoliciesPanel() {
                   <th scope="col">Window</th>
                   <th scope="col" className="text-right">Limit</th>
                   <th scope="col">Warnings</th>
+                  <th scope="col">Enforcement</th>
                   <th scope="col" className="pr-5 text-right">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -110,10 +112,11 @@ function AllowancePoliciesPanel() {
                     const target = { plan, period, policy };
                     return (
                       <tr key={`${plan.code}:${period}`}>
-                        <td className="pl-5 font-medium text-ink-100">{period === 'weekly' ? plan.name : ''}</td>
+                        <td className="pl-5 font-medium text-ink-100">{period === 'daily' ? plan.name : ''}</td>
                         <td className="capitalize">{period}</td>
                         <td className="text-right">{policy ? `${formatNumber(policy.unitLimit)} units` : 'No limit'}</td>
                         <td className="text-xs text-ink-300">{policy ? policy.warningThresholds.map((t) => `${t}%`).join(', ') : '—'}</td>
+                        <td className="text-xs text-ink-300">{policy?.isEnforced ? 'Enforced' : 'Tracking only'}</td>
                         <td className="pr-5 text-right">
                           <div className="inline-flex gap-1">
                             <button
@@ -159,7 +162,7 @@ function AllowancePoliciesPanel() {
           isBusy={isBusy}
         >
           <div className="space-y-4">
-            <Field label="Unit limit" htmlFor={`${ids}-limit`} hint="0 blocks AI for this window.">
+            <Field label="Unit limit" htmlFor={`${ids}-limit`} hint="0 blocks AI when enforcement is enabled.">
               <input
                 id={`${ids}-limit`}
                 type="number"
@@ -171,7 +174,12 @@ function AllowancePoliciesPanel() {
                 onChange={(e) => setLimit(e.target.value)}
               />
             </Field>
-            <Field label="Warning thresholds (%)" htmlFor={`${ids}-thresholds`} hint="Comma-separated, 1 to 100. Default: 80, 90, 100.">
+            <label className="flex items-center gap-2 text-sm text-ink-100" htmlFor={`${ids}-enforced`}>
+              <input id={`${ids}-enforced`} type="checkbox" checked={isEnforced} onChange={(e) => setIsEnforced(e.target.checked)} />
+              Enforce this allowance limit
+            </label>
+            <p className="field-hint">When off, consumption is still recorded. Overrides cannot enable a disabled period.</p>
+            <Field label="Warning thresholds (%)" htmlFor={`${ids}-thresholds`} hint="Comma-separated whole percentages from 1 to 100, stored with this policy.">
               <input id={`${ids}-thresholds`} className="input" value={thresholds} onChange={(e) => setThresholds(e.target.value)} />
             </Field>
             <FormError message={formError} />
@@ -278,7 +286,7 @@ function FeatureWeightsPanel() {
           isBusy={isBusy}
         >
           <div className="space-y-4">
-            <Field label="Units per request" htmlFor={fieldId} hint={`0 to ${MAX_FEATURE_WEIGHT}. 0 makes the feature free.`}>
+            <Field label="Units per request" htmlFor={fieldId} hint={`0 to ${MAX_FEATURE_WEIGHT}. Exhausted enforced windows block AI even at a weight of 0.`}>
               <input
                 id={fieldId}
                 type="number"

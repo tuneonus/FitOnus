@@ -150,6 +150,7 @@ export function buildAuthHttpApp(
     passwordHasher: new FakePasswordHasher(),
     keyedHasher: new HmacKeyedHasher(HMAC_SECRET),
     accounts,
+    terms: { currentVersion: '2026-11-30', acceptances: { recordSignupAcceptance: async () => undefined } },
     config: config.auth,
     limiters: { login: passThrough, register: passThrough, refresh: passThrough, sensitive: passThrough },
     clock: options.clock,

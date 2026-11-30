@@ -24,6 +24,7 @@ import type {
   KnowledgeDocumentDetail,
   UpdateDocumentMetadataInput,
 } from '../types';
+import { BRAND } from '@/lib/brand';
 
 interface KnowledgeDocumentTableProps {
   documents: KnowledgeDocument[];
@@ -313,7 +314,7 @@ export function KnowledgeDocumentTable({
                       </div>
                     </td>
                     <td className="px-4 py-3 text-ink-300">
-                      <div>{doc.author || 'OnusFit Editorial'}</div>
+                      <div>{doc.author || `${BRAND.productName} Editorial`}</div>
                       <div className="text-[11px] text-ink-500">{doc.license || 'Proprietary'}</div>
                     </td>
                     <td className="px-4 py-3 text-ink-400">

@@ -13,12 +13,14 @@ import {
 } from '@/shared/components/glass';
 import { useNow } from '../hooks/use-now';
 import { useAiUsage, useMySubscription } from '../hooks/use-subscription';
+import { useAllowanceGateStore } from '../stores/allowance-gate-store';
 import {
   formatCountdown,
-  formatResetDate,
-  formatUnits,
+  formatResetTimestamp,
   isExhausted,
   periodLabel,
+  remainingUnits,
+  usagePercent,
 } from '../utils/subscription-format';
 import { useSubscriptionStyles } from './subscription.styles';
 
@@ -31,8 +33,12 @@ export function AiLimitReachedScreen() {
   const now = useNow();
   const isTopTier = me.data?.available && me.data.data.plan.code === 'pro';
 
-  const windows = usage.data?.available ? usage.data.data.windows : [];
-  const exhausted = windows.filter(isExhausted);
+  const block = useAllowanceGateStore((state) => state.block);
+  const data = usage.data?.available ? usage.data.data : null;
+  const windows = data?.windows ?? [];
+  const required = data?.featureWeights?.find((f) => f.feature === block?.action)?.units;
+  const exhausted = windows.filter((w) => w.unitLimit != null && Date.parse(w.resetsAt) > now &&
+    (isExhausted(w) || (required != null && (remainingUnits(w) ?? Infinity) < required)));
   // AI resumes only once every exhausted window has reset.
   const resumesAt = exhausted.reduce<string | null>(
     (latest, w) => (!latest || Date.parse(w.resetsAt) > Date.parse(latest) ? w.resetsAt : latest),
@@ -68,7 +74,7 @@ export function AiLimitReachedScreen() {
         <GlassEmpty
           icon={Gauge}
           title="Your AI allowance is available"
-          body="You haven’t reached a weekly or monthly limit."
+          body="Your current allowance can cover this AI request."
           actionLabel="View AI usage"
           onAction={() => navigate('aiUsage')}
         />
@@ -87,8 +93,8 @@ export function AiLimitReachedScreen() {
               AI Limit Reached
             </Text>
             <Text style={s.heroBody}>
-              You’ve used your {which} AI allowance. AI features are paused until {formatResetDate(resumesAt!)}. Tracking
-              and logging keep working.
+              Your {which} AI allowance cannot cover this request. It resets by {formatResetTimestamp(resumesAt!)}.
+              Tracking and manual logging keep working.
             </Text>
           </View>
           <View style={s.divider} />
@@ -96,7 +102,7 @@ export function AiLimitReachedScreen() {
             <View key={w.period} style={s.detailRow}>
               <Text style={s.detailLabel}>{periodLabel(w.period)} allowance</Text>
               <Text style={s.detailValue}>
-                {formatUnits(w.unitsUsed)} of {w.unitLimit} · resets {formatResetDate(w.resetsAt)}
+                {usagePercent(w)}% used · resets {formatResetTimestamp(w.resetsAt)}
               </Text>
             </View>
           ))}
@@ -118,7 +124,7 @@ export function AiLimitReachedScreen() {
   return (
     <GlassScreen
       tabRoot={false}
-      header={<GlassHeader onBack={goBack} title="AI Limit" subtitle="Weekly and monthly AI allowances" />}
+      header={<GlassHeader onBack={goBack} title="AI Limit" subtitle="Your AI allowance" />}
       refreshControl={
         <RefreshControl
           refreshing={usage.isRefetching}

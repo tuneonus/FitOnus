@@ -7,6 +7,8 @@ declare global {
     interface Request {
       actor?: Actor;
       validated?: Record<string, unknown>;
+      /** The exact body bytes, for routes that declare `rawBody` (webhook signature checks). */
+      rawBody?: Buffer;
     }
   }
 }

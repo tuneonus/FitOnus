@@ -1,6 +1,6 @@
-# OnusFit notifications (mobile)
+# FitOnus notifications (mobile)
 
-Written for: OnusFit mobile and backend engineers. Expo SDK 58 (`expo-notifications ~58.1.7`), Android first. All changes are uncommitted.
+Written for: FitOnus mobile and backend engineers. Expo SDK 58 (`expo-notifications ~58.1.7`), Android first. All changes are uncommitted.
 
 **Status:** the full path is implemented end to end in code (backend, admin, mobile) and verified by automated tests against fakes and a real PostgreSQL. It has **not been run on a physical device or against real FCM**. Do not call remote push "working" until the device test plan in §7 has passed.
 
@@ -30,7 +30,7 @@ Receipt honesty: the backend marks a delivery `received` only when step 3 or 4 h
 ## 3. Screens
 
 * **Notifications inbox** (existing screen, unchanged layout): now loads the server inbox on open, on sign-in and on foreground. Read / mark-all / remove are optimistic and synced. Items with a known destination get an **Open** action.
-* **Notification settings** (existing screen): the permission card, master switch, reminder rows and quiet hours are unchanged. A new **Updates from OnusFit** card holds the four server categories; each toggle is saved immediately and rolled back with a toast if the save fails. The master switch already synced through the settings endpoint and is the same column the backend uses (`user_settings.notifications_enabled`).
+* **Notification settings** (existing screen): the permission card, master switch, reminder rows and quiet hours are unchanged. A new **Updates from FitOnus** card holds the four server categories; each toggle is saved immediately and rolled back with a toast if the save fails. The master switch already synced through the settings endpoint and is the same column the backend uses (`user_settings.notifications_enabled`).
 
 `BottomNav.tsx` and its theme tokens were not touched.
 
@@ -49,7 +49,7 @@ From the earlier foundation (unchanged here): `AppShell.tsx` mounts the bridge, 
 
 ## 6. Known gaps (deliberately not changed)
 
-* Notification small icon: the plugin icon `icon.png` is RGB with no alpha, so the status bar draws a blank square, and `android-icon-monochrome.png` is the generic Expo chevron, not the OnusFit mark. Needs a white-on-transparent silhouette (≈80% of a 96×96 canvas) before a store build.
+* Notification small icon: the plugin icon `icon.png` is RGB with no alpha, so the status bar draws a blank square, and `android-icon-monochrome.png` is the generic Expo chevron, not the FitOnus mark. Needs a white-on-transparent silhouette (≈80% of a 96×96 canvas) before a store build.
 * No goal-reminder UI writes `notificationSchedule.goal`, so that local reminder never schedules.
 * The by-name `eval('require')` pattern still exists in `settingsStore.ts` / `auth-service.ts` (reminder engine is bridged through `setNotificationEngine()`); unverified on a device.
 * Local reminders only schedule with OS permission **and** a signed-in user.
@@ -59,7 +59,7 @@ From the earlier foundation (unchanged here): `AppShell.tsx` mounts the bridge, 
 
 Preconditions: migration `0018` applied to DEV, `FCM_SERVICE_ACCOUNT_BASE64` set on DEV Render, an admin and a member account.
 
-1. **Launch offer.** Fresh install, sign in, reach Home: after ~1 s the in-app "Stay on track with OnusFit" dialog appears, once. **Not now** ends it for good; **Allow notifications** opens the Android system dialog (Android 13+).
+1. **Launch offer.** Fresh install, sign in, reach Home: after ~1 s the in-app "Stay on track with FitOnus" dialog appears, once. **Not now** ends it for good; **Allow notifications** opens the Android system dialog (Android 13+).
 2. **Permission.** Grant it (or, after a denial, Settings → Notifications → **Open settings**). Within a few seconds `adb`/DB shows one row in `user_push_devices` for the member (`GET /notifications/devices` lists it, without the token).
 3. **Channels.** `adb shell dumpsys notification | grep -A6 com.tuneonus.onusfit` lists `remote-updates` (IMPORTANCE_HIGH, `mImportance=4`) plus the reminder channels.
 4. **Foreground push.** Admin → Notifications → send to the member only. Banner appears; inbox updates without reopening; delivery moves to **Received**.

@@ -26,7 +26,7 @@ import { buildAuthHttpApp, HMAC_SECRET } from './support/password-reset-harness.
 
 // Obviously fake: nothing here can authenticate against anything.
 const API_KEY = 're_unit_test_not_a_real_key_0000';
-const FROM = 'OnusFit <noreply@tuneonus.com>';
+const FROM = 'FitOnus <noreply@tuneonus.com>';
 const OLD_PASSWORD = 'the old correct password';
 const NEW_PASSWORD = 'a brand new passphrase';
 const META = { ip: '203.0.113.7', userAgent: 'vitest' };

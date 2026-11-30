@@ -1,5 +1,6 @@
 import { emptyComposer, type ComposerState } from './logic';
 import type { NotificationCategory, NotificationDestination } from './types';
+import { BRAND } from '@/lib/brand';
 
 /**
  * Starter content for the composer. A template is only a head start: it prefills the title, message, category and
@@ -65,7 +66,7 @@ export const NOTIFICATION_TEMPLATES: readonly NotificationTemplate[] = [
     id: 'product-update',
     name: 'What’s new',
     description: 'General announcement. Edit it to describe the actual update.',
-    title: 'What’s new in OnusFit',
+    title: `What’s new in ${BRAND.productName}`,
     body: 'We have made some improvements to help your training. Open the app to take a look.',
     category: 'announcements',
     destination: 'home',

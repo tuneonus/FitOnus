@@ -4,6 +4,7 @@ import React from 'react';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import type { AdminUserListItem } from '../types';
+import { BRAND } from '@/lib/brand';
 
 interface UserStatusActionModalProps {
   targetUser: AdminUserListItem | null;
@@ -39,8 +40,8 @@ export function UserStatusActionModal({
       }
       description={
         actionType === 'suspend'
-          ? 'This will immediately revoke all active sessions and block the user from accessing OnusFit.'
-          : 'This will restore full access to OnusFit for this member.'
+          ? `This will immediately revoke all active sessions and block the user from accessing ${BRAND.productName}.`
+          : `This will restore full access to ${BRAND.productName} for this member.`
       }
       footer={
         <>

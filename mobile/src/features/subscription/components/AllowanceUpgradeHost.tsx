@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useLimitAction } from '../hooks/use-limit-action';
 import { useNow } from '../hooks/use-now';
 import { blockWindow, useAllowanceGateStore } from '../stores/allowance-gate-store';
 import { UpgradeSheet } from './UpgradeSheet';
@@ -14,6 +15,9 @@ export function AllowanceUpgradeHost() {
   const closeSheet = useAllowanceGateStore((st) => st.closeSheet);
   const queryClient = useQueryClient();
   const now = useNow();
+  const { actionFor } = useLimitAction();
+  // Only an upgrade that lifts the refused limit is offered; ended or top-plan members see the limit notices instead.
+  const offer = actionFor(block?.period ?? null, block?.unitLimit ?? null) === 'upgrade';
 
   const at = block?.at;
   useEffect(() => {
@@ -22,7 +26,7 @@ export function AllowanceUpgradeHost() {
 
   return (
     <UpgradeSheet
-      open={sheetOpen}
+      open={sheetOpen && offer}
       onClose={closeSheet}
       window={blockWindow(block)}
       currentPlan={block?.planCode ?? null}

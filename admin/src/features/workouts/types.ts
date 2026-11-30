@@ -1,3 +1,31 @@
+export type TaxonomyKind = 'muscle-groups' | 'equipment';
+export type MuscleRole = 'primary' | 'secondary';
+
+/** A managed muscle group or equipment term (backend migration 0042). */
+export interface TaxonomyTerm {
+  id: string;
+  /** Stable identifier used by filters; fixed when the term is created. */
+  slug: string;
+  name: string;
+  sortOrder: number;
+  /** Inactive terms stay on existing exercises but cannot be newly assigned and are hidden from members. */
+  isActive: boolean;
+  /** Live (not deleted) exercises using the term. */
+  exerciseCount: number;
+}
+
+export interface ExerciseTaxonomy {
+  muscleGroups: TaxonomyTerm[];
+  equipment: TaxonomyTerm[];
+}
+
+export interface ExerciseMuscleRef {
+  id: string;
+  slug: string;
+  name: string;
+  role: MuscleRole;
+}
+
 export interface Exercise {
   id: string;
   name: string;
@@ -8,6 +36,11 @@ export interface Exercise {
   primaryMuscle?: string;
   secondaryMuscles: string[];
   equipment: string;
+  /** Linked muscle-group terms, primary first. Empty for an exercise not linked yet; absent from an older backend. */
+  muscleGroups?: ExerciseMuscleRef[];
+  /** The linked equipment term, or null. Absent from an older backend. */
+  equipmentId?: string | null;
+  equipmentSlug?: string | null;
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   isCompound: boolean;
   instructions: string[];
@@ -32,8 +65,12 @@ export interface ExerciseListQuery {
   page?: number;
   limit?: number;
   search?: string;
+  /** A muscle group slug (or name). */
   muscle?: string;
+  /** Narrows `muscle` to primary or secondary use; omitted = either. */
+  muscleRole?: MuscleRole;
   category?: string;
+  /** An equipment slug (or name). */
   equipment?: string;
   difficulty?: string;
 }

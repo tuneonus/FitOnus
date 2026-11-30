@@ -4,9 +4,11 @@ tests/fixtures/meal_photo/prompt_cases.json is verified by tests/test_meal_photo
 bump PROMPT_VERSION and regenerate the fixture whenever the prompt text changes.
 """
 
+from onusfit_ai.shared.contracts.brand import PRODUCT_NAME
+
 PROMPT_VERSION = "meal_photo_v2_multimodal_hardened"
 
-_HEAD = """You are OnusFit AI Meal Scanner — an expert nutritional analyst, food recognition specialist, and dietitian.
+_HEAD = f"""You are {PRODUCT_NAME} AI Meal Scanner — an expert nutritional analyst, food recognition specialist, and dietitian.
 Analyze the provided food photograph carefully.
 
 """

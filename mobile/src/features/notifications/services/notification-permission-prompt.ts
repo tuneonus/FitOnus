@@ -1,4 +1,5 @@
 import type { KeyValueStore, NotificationPermissionState } from '../types/push';
+import { BRAND } from '../../../shared/constants/brand';
 
 /**
  * One-time "allow notifications?" offer shown after sign-in, on the first screen the user can actually use.
@@ -22,7 +23,7 @@ export interface PermissionPromptCopy {
 }
 
 export const PERMISSION_PROMPT_COPY: PermissionPromptCopy = {
-  title: 'Stay on track with FitOnus',
+  title: `Stay on track with ${BRAND.productName}`,
   message:
     'Allow notifications to get workout and hydration reminders and updates from your coach. You can change this any time in Settings.',
   confirmLabel: 'Allow notifications',

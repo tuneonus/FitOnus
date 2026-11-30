@@ -16,6 +16,7 @@ const production = {
   HMAC_SECRET: 'Qz9'.repeat(15),
   CORS_ORIGINS: 'https://app.example.org',
   AUTH_PUBLIC_REGISTRATION: 'false',
+  MEMBER_MIN_AGE: '18',
 };
 
 const issuesOf = (env: Record<string, string>): readonly string[] => {
@@ -38,6 +39,21 @@ describe('loadConfig', () => {
     expect(config.auth.accessTokenTtlSeconds).toBe(900);
     expect(config.database.ssl).toBe('disable');
     expect(config.idempotency.ttlSeconds).toBe(24 * 3600);
+    // DEV/internal-testing eligibility policy.
+    expect(config.members.minimumAge).toBe(18);
+  });
+
+  it('keeps the member age policy configurable within the database floor of 13', () => {
+    expect(loadConfig({ ...valid, MEMBER_MIN_AGE: '16' }).members.minimumAge).toBe(16);
+    expect(issuesOf({ ...valid, MEMBER_MIN_AGE: '12' })[0]).toMatch(/^MEMBER_MIN_AGE/);
+    expect(issuesOf({ ...valid, MEMBER_MIN_AGE: '101' })[0]).toMatch(/^MEMBER_MIN_AGE/);
+  });
+
+  it('requires production to state its own member age policy', () => {
+    expect(issuesOf({ ...production, MEMBER_MIN_AGE: undefined as unknown as string })).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^MEMBER_MIN_AGE: must be set explicitly/)]),
+    );
+    expect(loadConfig({ ...production, MEMBER_MIN_AGE: '16' }).members.minimumAge).toBe(16);
   });
 
   it('reports every missing secret by key without echoing values', () => {

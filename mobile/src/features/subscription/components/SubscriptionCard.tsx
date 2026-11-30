@@ -1,28 +1,24 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { AlertTriangle, Clock, Crown, Gauge, Lock } from 'lucide-react-native';
+import { CreditCard, Crown, Gauge } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
-import { GlassButton, GlassCard, GlassGradient, GlassList, GlassPill, GlassSkeleton } from '@/shared/components/glass';
+import { GlassButton, GlassCard, GlassList, GlassPill, GlassSkeleton } from '@/shared/components/glass';
+import { useLimitAction } from '../hooks/use-limit-action';
 import { useAiUsage, useMySubscription } from '../hooks/use-subscription';
 import { useNow } from '../hooks/use-now';
-import { usageColor, useSubscriptionStyles } from '../screens/subscription.styles';
+import { useSubscriptionStyles } from '../screens/subscription.styles';
 import {
   bindingWindow,
-  formatResetDate,
-  formatUnits,
-  hasEnded,
+  formatResetWhen,
   periodLabel,
-  periodNoun,
-  remainingUnits,
   subscriptionStatus,
   usagePercent,
-  warningLevel,
 } from '../utils/subscription-format';
-import { UsageBar } from './UsageBar';
+import { UsageWarningBanner } from './UsageWarningBanner';
 
 /**
- * Profile plan section: the plan card (current plan, the allowance window closest to its limit, upgrade entry
- * point) and the Subscription & Billing row.
+ * Profile plan section, kept compact: a usage warning only at 80% or more, one plan row with an Upgrade (or Renew)
+ * button, then Usage and Billing rows. Details live on the AI Usage and Subscription screens.
  */
 export function SubscriptionCard() {
   const { s, u, g } = useSubscriptionStyles();
@@ -31,136 +27,95 @@ export function SubscriptionCard() {
   const usage = useAiUsage();
   const now = useNow();
 
-  const row = (
-    <GlassList
-      rows={[
-        {
-          key: 'subscription',
-          icon: Crown,
-          color: g.amber,
-          tint: '#4A2E12',
-          title: 'Subscription & Billing',
-          subtitle: 'Plan details, complimentary access and billing history',
-          onPress: () => navigate('subscription'),
-        },
-      ]}
-    />
-  );
-
-  if (me.isPending && usage.isPending) {
-    return (
-      <>
-        <GlassSkeleton height={u(170)} />
-        {row}
-      </>
-    );
-  }
-
   const plan = me.data?.available ? me.data.data.plan : null;
   const sub = me.data?.available ? me.data.data.subscription : null;
-  const ended = sub ? hasEnded(sub, now) : false;
   const status = sub ? subscriptionStatus(sub, now) : null;
+  const { actionFor } = useLimitAction();
   const windows = usage.data?.available ? usage.data.data.windows : [];
   const w = bindingWindow(windows);
   const pct = w ? usagePercent(w) : null;
-  const level = warningLevel(pct);
-  const color = usageColor(g, level);
-  const isTopTier = plan?.code === 'pro' && !ended;
-  const hasLimit = !!w && w.unitLimit != null && pct != null;
+  const toPlans = () => navigate('plans');
+  const toRenew = () => navigate('subscriptionExpired');
+  // The plan row offers Renew after an ended subscription, else Upgrade while a higher plan exists; the warning
+  // offers Upgrade only when a higher plan lifts that window's limit.
+  const planAction = actionFor(null, null);
+  const warnAction = w ? actionFor(w.period, w.unitLimit) : null;
 
-  let usageNote: string;
-  if (!usage.data?.available) usageNote = 'AI usage tracking isn’t available yet.';
-  else if (!w) usageNote = 'No AI allowance applies to your plan yet.';
-  else usageNote = 'Your AI allowance hasn’t been set yet.';
+  let caption: string;
+  if (status && status.label !== 'Active') caption = status.detail;
+  else if (plan?.code === 'free' || !plan) caption = 'Limited AI access';
+  else caption = status?.detail ?? 'Larger AI allowance';
 
-  const onCardPress = () => {
-    if (ended) navigate('subscriptionExpired');
-    else if (level === 100) navigate('aiLimitReached');
-    else navigate('aiUsage');
-  };
+  let usageSubtitle: string;
+  if (usage.isPending) usageSubtitle = 'Loading…';
+  else if (!usage.data?.available) usageSubtitle = 'Usage tracking isn’t available yet';
+  else if (!w || pct == null) usageSubtitle = 'No AI limit set for your plan yet';
+  else usageSubtitle = `${periodLabel(w.period)} limit ${pct}% used · resets ${formatResetWhen(w.resetsAt, now)}`;
 
   return (
     <>
-      <GlassCard accent onPress={onCardPress} accessibilityLabel="Your plan and AI usage">
-        <GlassGradient
-          direction="diagonal"
-          stops={[
-            [0, g.tint('#5A3412'), 1],
-            [0.4, g.card, 1],
-            [1, g.tint('#4A2E12'), 1],
-          ]}
+      {w ? (
+        <UsageWarningBanner
+          window={w}
+          now={now}
+          onUpgrade={warnAction === 'renew' ? toRenew : warnAction === 'upgrade' ? toPlans : undefined}
+          upgradeLabel={warnAction === 'renew' ? 'Renew' : 'Upgrade'}
+          onLimitDetails={() => navigate('aiLimitReached')}
         />
-        <View style={[s.row, s.gapMd]}>
-          <View style={s.tile}>
-            <Crown size={u(22)} color={g.amber} strokeWidth={2.1} />
-          </View>
-          <View style={s.flex}>
-            <View style={[s.row, s.gapSm, { flexWrap: 'wrap' }]}>
-              <Text style={s.planName} numberOfLines={1}>
-                {plan ? `${plan.name} Plan` : 'Your Plan'}
-              </Text>
-              {status && status.label !== 'Active' ? <GlassPill text={status.label} tone={status.tone} /> : null}
+      ) : null}
+
+      <GlassCard accessibilityLabel="Your plan">
+        {me.isPending ? (
+          <GlassSkeleton height={34} />
+        ) : (
+          <View style={s.planRow}>
+            <View style={s.planRowTile}>
+              <Crown size={u(17)} color={g.amber} strokeWidth={2.1} />
             </View>
-            <Text style={s.caption} numberOfLines={1}>
-              {hasLimit ? `AI Access (${periodLabel(w.period)})` : (status?.detail ?? 'Plans and AI allowance')}
-            </Text>
-          </View>
-          {hasLimit ? (
-            <View accessible accessibilityLabel={`${w.unitsUsed} of ${w.unitLimit} units used`}>
-              <Text style={s.usageValue}>
-                {w.unitsUsed} / {w.unitLimit}
+            <View style={s.flex}>
+              <View style={[s.row, s.gapSm, { flexWrap: 'wrap' }]}>
+                <Text style={s.planRowName} numberOfLines={1}>
+                  {plan ? `${plan.name} plan` : 'Your plan'}
+                </Text>
+                {status && status.label !== 'Active' ? <GlassPill text={status.label} tone={status.tone} /> : null}
+              </View>
+              <Text style={s.caption} numberOfLines={1}>
+                {caption}
               </Text>
-              <Text style={s.usageUnit}>units</Text>
             </View>
-          ) : null}
-        </View>
-
-        {hasLimit ? <UsageBar percent={pct} color={color} /> : <Text style={[s.body, { marginTop: u(10) }]}>{usageNote}</Text>}
-
-        {level ? (
-          <View style={[s.metaItem, { marginTop: u(10) }]} accessibilityLiveRegion="polite">
-            <AlertTriangle size={u(13)} color={color} strokeWidth={2.2} />
-            <Text style={[s.metaText, { color, fontWeight: '600' }]}>
-              {level === 100
-                ? `AI limit reached · resets ${formatResetDate(w!.resetsAt)}`
-                : level === 90
-                  ? `Only ${formatUnits(remainingUnits(w!) ?? 0)} left this ${periodNoun(w!.period)}`
-                  : `${pct}% of your ${w!.period} allowance used`}
-            </Text>
-          </View>
-        ) : null}
-
-        {hasLimit || plan?.code === 'free' ? (
-          <View style={s.meta}>
-            {hasLimit ? (
-              <View style={s.metaItem}>
-                <Clock size={u(13)} color={g.muted} strokeWidth={2} />
-                <Text style={s.metaText}>Resets on {formatResetDate(w.resetsAt)}</Text>
-              </View>
-            ) : null}
-            {plan?.code === 'free' ? (
-              <View style={s.metaItem}>
-                <Lock size={u(13)} color={g.muted} strokeWidth={2} />
-                <Text style={s.metaText}>Limited AI access</Text>
-              </View>
-            ) : status && hasLimit ? (
-              <View style={s.metaItem}>
-                <Gauge size={u(13)} color={g.muted} strokeWidth={2} />
-                <Text style={s.metaText}>{status.detail}</Text>
-              </View>
+            {planAction ? (
+              <GlassButton
+                title={planAction === 'renew' ? 'Renew' : 'Upgrade'}
+                size="small"
+                onPress={planAction === 'renew' ? toRenew : toPlans}
+              />
             ) : null}
           </View>
-        ) : null}
-
-        <GlassButton
-          title={isTopTier ? 'View AI Usage' : ended ? 'Renew Plan' : 'Upgrade Plan'}
-          icon={isTopTier ? Gauge : Crown}
-          variant={isTopTier ? 'outline' : 'primary'}
-          onPress={() => navigate(isTopTier ? 'aiUsage' : 'plans')}
-          style={s.cta}
-        />
+        )}
       </GlassCard>
-      {row}
+
+      <GlassList
+        rows={[
+          {
+            key: 'usage',
+            icon: Gauge,
+            color: g.amber,
+            tint: '#4A2E12',
+            title: 'Usage',
+            subtitle: usageSubtitle,
+            onPress: () => navigate('aiUsage'),
+          },
+          {
+            key: 'billing',
+            icon: CreditCard,
+            color: '#7FB8FF',
+            tint: '#13294A',
+            title: 'Billing',
+            subtitle: 'Subscription and payment history',
+            onPress: () => navigate('subscription'),
+          },
+        ]}
+      />
     </>
   );
 }

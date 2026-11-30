@@ -76,7 +76,7 @@ const isAbort = (error: unknown): boolean =>
 export interface ResendPasswordResetNotifierOptions {
   /** Resend API key. Held in a private field: never part of logs, JSON or `util.inspect` output. */
   apiKey: string;
-  /** Verified sender, e.g. `OnusFit <noreply@tuneonus.com>`. */
+  /** Verified sender, e.g. `FitOnus <noreply@tuneonus.com>`. */
   from: string;
   /** Hard bound for the whole request (connect, send and waiting for the response head). */
   timeoutMs: number;

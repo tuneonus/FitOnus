@@ -12,6 +12,9 @@ import type {
   WorkoutStats,
   UploadedExerciseImage,
   UploadedTemplateCover,
+  ExerciseTaxonomy,
+  TaxonomyKind,
+  TaxonomyTerm,
 } from './types';
 
 export const workoutsApi = {
@@ -24,6 +27,7 @@ export const workoutsApi = {
     if (params.limit) searchParams.set('limit', params.limit.toString());
     if (params.search) searchParams.set('search', params.search);
     if (params.muscle) searchParams.set('muscle', params.muscle);
+    if (params.muscle && params.muscleRole) searchParams.set('muscleRole', params.muscleRole);
     if (params.category) searchParams.set('category', params.category);
     if (params.equipment) searchParams.set('equipment', params.equipment);
     if (params.difficulty) searchParams.set('difficulty', params.difficulty);
@@ -68,6 +72,36 @@ export const workoutsApi = {
       headers: { 'Content-Type': contentType },
     });
     return res.data;
+  },
+
+  // Exercise taxonomy (muscle groups and equipment)
+  async getTaxonomy(): Promise<ExerciseTaxonomy> {
+    const res = await apiClient<ExerciseTaxonomy>('/workouts/taxonomy', { method: 'GET' });
+    return res.data;
+  },
+
+  async createTaxonomyTerm(kind: TaxonomyKind, data: { name: string; sortOrder?: number }): Promise<TaxonomyTerm> {
+    const res = await apiClient<TaxonomyTerm>(`/workouts/taxonomy/${kind}`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    return res.data;
+  },
+
+  async updateTaxonomyTerm(
+    kind: TaxonomyKind,
+    id: string,
+    data: { name?: string; sortOrder?: number; isActive?: boolean }
+  ): Promise<TaxonomyTerm> {
+    const res = await apiClient<TaxonomyTerm>(`/workouts/taxonomy/${kind}/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+    return res.data;
+  },
+
+  async deleteTaxonomyTerm(kind: TaxonomyKind, id: string): Promise<void> {
+    await apiClient(`/workouts/taxonomy/${kind}/${id}`, { method: 'DELETE' });
   },
 
   async deleteExercise(id: string): Promise<void> {

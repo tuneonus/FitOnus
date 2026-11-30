@@ -7,6 +7,7 @@ import { Menu, Shield, ChevronRight, ChevronDown } from 'lucide-react';
 import { useAuth, AdminAccountSettingsModal } from '@/features/auth';
 import { SystemHealthIndicator } from './SystemHealthIndicator';
 import { NAVIGATION_GROUPS } from './Sidebar';
+import { BRAND } from '@/lib/brand';
 
 interface HeaderProps {
   title: string;
@@ -52,7 +53,7 @@ export function Header({ title, onOpenSidebar }: HeaderProps) {
             <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
               <li className="hidden sm:block">
                 <Link href="/" className="text-ink-400 transition-colors hover:text-ink-100">
-                  OnusFit
+                  {BRAND.productName}
                 </Link>
               </li>
               <li aria-hidden="true" className="hidden text-ink-600 sm:block">

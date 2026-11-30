@@ -1,4 +1,5 @@
 import type { Database } from '../../../database/transaction.js';
+import { BRAND } from '../../../config/brand.js';
 import { AppError } from '../../../shared/errors/app-error.js';
 import type {
   FindHybridChunksParams,
@@ -141,7 +142,7 @@ export class PgKnowledgeRepository implements KnowledgeRepository {
            )
            VALUES (
              $1, $2, $3, $4,
-             COALESCE($5, 'OnusFit Editorial'),
+             $5,
              COALESCE($6, 'Proprietary / Verified Public Domain'),
              $7,
              COALESCE($8, 1),
@@ -161,7 +162,7 @@ export class PgKnowledgeRepository implements KnowledgeRepository {
             doc.title,
             doc.category,
             doc.content,
-            doc.author ?? null,
+            doc.author ?? `${BRAND.productName} Editorial`,
             doc.license ?? null,
             JSON.stringify(doc.metadata ?? {}),
             doc.version ?? 1,

@@ -13,7 +13,15 @@ export type WorkoutPlace = (typeof WORKOUT_PLACES)[number];
 export const DIET_TYPES = ['none', 'vegetarian', 'eggetarian', 'vegan', 'pescatarian'] as const;
 export type DietType = (typeof DIET_TYPES)[number];
 
+/**
+ * Where a member is in onboarding (`current_onboarding_step`, free text in the database). The three-screen flow saves
+ * 'about', 'bodyGoal' and 'training'. The fifteen legacy ids stay valid so members who paused mid-way in an older app
+ * build, and older builds still in testers' hands, keep working; new clients resume from the profile's data instead.
+ */
 export const ONBOARDING_STEPS = [
+  'about',
+  'bodyGoal',
+  'training',
   'intro',
   'personal',
   'dob',
@@ -172,8 +180,13 @@ export class UserProfile {
     return age >= 0 ? age : null;
   }
 
+  /**
+   * Everything the calorie and protein targets need from the member. Date of birth is required: targets are never
+   * calculated from an assumed age.
+   */
   isReadyForOnboardingCompletion(): boolean {
     return (
+      this.props.dateOfBirth !== null &&
       this.props.heightCm !== null &&
       this.props.currentWeightKg !== null &&
       this.props.primaryGoal !== null &&

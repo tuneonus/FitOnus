@@ -16,6 +16,7 @@ import {
   CATEGORY_LABELS,
   METRIC_TYPE_LABELS,
 } from '../types';
+import { BRAND } from '@/lib/brand';
 
 interface ChallengeModalProps {
   isOpen: boolean;
@@ -341,7 +342,7 @@ function ChallengeForm({
             className="input"
           />
           <p className="field-hint">
-            OnusFit points awarded to the member upon completion.
+            {BRAND.productName} points awarded to the member upon completion.
           </p>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { Config } from '../constants/config';
 import { StorageService } from './storage';
 import { logger } from '../utils/logger';
 import { isVersionBelowMinimum } from '../shared/utils/versionCompare';
+import { BRAND } from '../shared/constants/brand';
 
 export interface MaintenanceConfig {
   enabled: boolean;
@@ -58,7 +59,7 @@ export interface PublicAppConfig {
 export const DEFAULT_PUBLIC_APP_CONFIG: PublicAppConfig = {
   maintenance: {
     enabled: false,
-    message: 'FitOnus is currently undergoing scheduled maintenance. Please check back shortly.',
+    message: `${BRAND.productName} is currently undergoing scheduled maintenance. Please check back shortly.`,
     expectedEndTime: null,
   },
   minVersion: {
@@ -66,17 +67,17 @@ export const DEFAULT_PUBLIC_APP_CONFIG: PublicAppConfig = {
   },
   forceUpdate: {
     enabled: false,
-    updateMessage: 'A critical update is required to continue using FitOnus. Please update from the Google Play Store.',
-    storeUrl: 'https://play.google.com/store/apps/details?id=com.tuneonus.onusfit',
+    updateMessage: `A critical update is required to continue using ${BRAND.productName}. Please update from the Google Play Store.`,
+    storeUrl: BRAND.urls.androidStore,
   },
   support: {
-    email: 'support@tuneonus.com',
-    website: 'https://www.tuneonus.com/onusfit/support',
-    contactInfo: '+1 (800) 555-ONUS',
+    email: BRAND.supportEmail,
+    website: BRAND.urls.support,
+    contactInfo: '',
   },
   legal: {
-    privacyPolicyUrl: 'https://www.tuneonus.com/privacy/onusfit',
-    termsOfServiceUrl: 'https://www.tuneonus.com/onusfit/terms',
+    privacyPolicyUrl: BRAND.urls.privacy,
+    termsOfServiceUrl: BRAND.urls.terms,
   },
   features: {
     aiCoach: true,

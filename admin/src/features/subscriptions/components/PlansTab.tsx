@@ -48,7 +48,9 @@ export function PlansTab() {
                       };
                       const limits = allowancePolicies
                         .filter((p) => p.isActive)
-                        .map((p) => `${formatNumber(p.unitLimit)} / ${p.period === 'weekly' ? 'week' : 'month'}`);
+                        .map((p) => p.isEnforced
+                          ? `${formatNumber(p.unitLimit)} / ${p.period === 'daily' ? 'day' : p.period === 'weekly' ? 'week' : 'month'}`
+                          : `${p.period}: tracking only`);
                       return (
                         <tr key={plan.code}>
                           <td className="pl-5">

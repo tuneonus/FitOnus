@@ -6,12 +6,13 @@ import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
 import { useAppStore } from '@/stores/app-store';
+import { BRAND } from '../../shared/constants/brand';
 
 const { width } = Dimensions.get('window');
 
 const ONBOARDING_STEPS = [
   {
-    title: 'Welcome to FitOnus',
+    title: `Welcome to ${BRAND.productName}`,
     description: 'Your personal AI-powered fitness and health companion.',
   },
   {

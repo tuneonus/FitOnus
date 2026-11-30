@@ -27,6 +27,7 @@ import { GeminiConfigSection } from './GeminiConfigSection';
 import { GeminiAnalyticsSection } from './GeminiAnalyticsSection';
 import { GeminiKeyModal } from './GeminiKeyModal';
 import { useGeminiSettings } from '../hooks/useGeminiSettings';
+import { BRAND } from '@/lib/brand';
 
 type SettingsTab = 'all' | 'app' | 'features' | 'ai';
 
@@ -239,7 +240,7 @@ export function AppSettingsView() {
                     onChange={(e) =>
                       setMaintenanceDraft((prev) => ({ ...prev, message: e.target.value }))
                     }
-                    placeholder="OnusFit is currently undergoing scheduled maintenance..."
+                    placeholder={`${BRAND.productName} is currently undergoing scheduled maintenance...`}
                     className="input"
                   />
                 </div>
@@ -330,7 +331,7 @@ export function AppSettingsView() {
                     onChange={(e) =>
                       setForceUpdateDraft((prev) => ({ ...prev, storeUrl: e.target.value }))
                     }
-                    placeholder="https://play.google.com/store/apps/details?id=com.tuneonus.onusfit"
+                    placeholder={BRAND.urls.androidStore}
                     className="input"
                   />
                 </div>
@@ -346,7 +347,7 @@ export function AppSettingsView() {
                     onChange={(e) =>
                       setForceUpdateDraft((prev) => ({ ...prev, updateMessage: e.target.value }))
                     }
-                    placeholder="A critical update is required to continue using OnusFit..."
+                    placeholder={`A critical update is required to continue using ${BRAND.productName}...`}
                     className="input"
                   />
                 </div>
@@ -377,7 +378,7 @@ export function AppSettingsView() {
                     onChange={(e) =>
                       setSupportDraft((prev) => ({ ...prev, email: e.target.value.trim() }))
                     }
-                    placeholder="support@fitonus.com"
+                    placeholder={BRAND.supportEmail}
                     className="input"
                   />
                 </div>
@@ -391,7 +392,7 @@ export function AppSettingsView() {
                     onChange={(e) =>
                       setSupportDraft((prev) => ({ ...prev, website: e.target.value.trim() }))
                     }
-                    placeholder="https://fitonus.com/support"
+                    placeholder={BRAND.urls.support}
                     className="input"
                   />
                 </div>
@@ -419,7 +420,7 @@ export function AppSettingsView() {
                     onChange={(e) =>
                       setLegalDraft((prev) => ({ ...prev, privacyPolicyUrl: e.target.value.trim() }))
                     }
-                    placeholder="https://fitonus.com/privacy"
+                    placeholder={BRAND.urls.privacy}
                     className="input"
                   />
                 </div>
@@ -433,7 +434,7 @@ export function AppSettingsView() {
                     onChange={(e) =>
                       setLegalDraft((prev) => ({ ...prev, termsOfServiceUrl: e.target.value.trim() }))
                     }
-                    placeholder="https://fitonus.com/terms"
+                    placeholder={BRAND.urls.terms}
                     className="input"
                   />
                 </div>

@@ -1,4 +1,4 @@
-# OnusFit project structure
+# FitOnus project structure
 
 **Last verified:** 2026-11-19 against the working tree. The source code is the source of truth; if this file disagrees with the code, fix this file.
 

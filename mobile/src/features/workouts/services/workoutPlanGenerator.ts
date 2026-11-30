@@ -3,6 +3,7 @@
  * Assembles tailored workouts from the exercise catalog based on user goals,
  * available equipment, experience level, and duration targets.
  * Connects to the backend AI Workout Planner API with offline local fallback.
+ * Server refusals (quota, allowance, feature switched off, rate limit) are surfaced, never replaced by the fallback.
  */
 import type { PlannedExercise, WorkoutSession } from '../types/workout';
 import { WorkoutService } from './workout-service';
@@ -10,6 +11,7 @@ import { workoutApi } from '../api/workout-api';
 import { useWorkoutStore } from '../store/workoutStore';
 import { captureUserSession } from '@/services/user-session';
 import { logger } from '@/utils/logger';
+import { normalizeMobileApiError } from '@/services/error-normalizer';
 
 export interface GenerateWorkoutParams {
   goal: string;
@@ -47,6 +49,33 @@ const INJURY_CONTRAINDICATIONS: Record<string, string[]> = {
   wrist: ['straight bar curl', 'clean'],
   neck: ['neck bridge', 'behind the neck'],
 };
+
+/**
+ * Server refusals that must reach the member. Falling back to a catalog plan here would present a non-AI plan as an
+ * AI result and hide the limit or the administrator's switch. Outages and network failures still fall back.
+ */
+const REFUSAL_CODES = new Set(['AI_QUOTA_EXCEEDED', 'AI_ALLOWANCE_EXCEEDED', 'FEATURE_DISABLED', 'RATE_LIMITED']);
+
+/** The AI generator was refused by the server; `message` is ready to show to the member. */
+export class WorkoutGenerationRefusedError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'WorkoutGenerationRefusedError';
+    this.code = code;
+  }
+}
+
+function refusalFrom(error: unknown): WorkoutGenerationRefusedError | null {
+  const normalized = normalizeMobileApiError(error);
+  if (!normalized.code || !REFUSAL_CODES.has(normalized.code)) return null;
+  const message =
+    normalized.code === 'AI_QUOTA_EXCEEDED'
+      ? 'Daily AI workout generation limit reached. Please try again tomorrow.'
+      : normalized.userMessage;
+  return new WorkoutGenerationRefusedError(normalized.code, message);
+}
 
 export async function generateWorkoutPlan(
   params: GenerateWorkoutParams,
@@ -117,6 +146,8 @@ export async function generateWorkoutPlan(
       };
     }
   } catch (aiErr) {
+    const refusal = refusalFrom(aiErr);
+    if (refusal) throw refusal;
     logger.warn('Backend AI workout generation failed or unavailable; using grounded fallback:', aiErr);
   }
 

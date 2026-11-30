@@ -1,4 +1,4 @@
-"""Official MCPServer builder and lifecycle management for OnusFit.
+"""Official MCPServer builder and lifecycle management for FitOnus.
 
 Presentation adapter: Exposes the domain tool registry over the Model Context Protocol.
 """

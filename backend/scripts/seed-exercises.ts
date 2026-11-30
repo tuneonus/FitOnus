@@ -517,6 +517,11 @@ async function main(): Promise<void> {
         ],
       );
     }
+    // The text columns above are the display copy; link the exercises to the muscle group and equipment lookup
+    // tables (migration 0042) the same way the migration backfilled existing rows.
+    await client.query('SELECT sync_exercise_taxonomy_from_legacy($1::uuid[])', [
+      APPROVED_EXERCISES.map((ex) => ex.id),
+    ]);
     console.log(`Successfully seeded ${APPROVED_EXERCISES.length} legitimate exercises.`);
 
     console.log('Seeding official 3 system starter templates...');

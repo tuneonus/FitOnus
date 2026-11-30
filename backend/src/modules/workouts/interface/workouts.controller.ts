@@ -8,6 +8,10 @@ import type { GenerateAiWorkoutPlanUseCase } from '../application/use-cases/gene
 import type { AdaptAiWorkoutPlanUseCase } from '../application/use-cases/adapt-ai-workout-plan.js';
 import type { ManageAiWorkoutPlanThreadsUseCase } from '../application/use-cases/manage-ai-workout-plan-threads.js';
 import type { GetExerciseUseCase } from '../application/use-cases/get-exercise.js';
+import type {
+  ExerciseTaxonomyView,
+  GetExerciseTaxonomyUseCase,
+} from '../application/use-cases/manage-exercise-taxonomy.js';
 import type { GetWorkoutPlanUseCase } from '../application/use-cases/get-workout-plan.js';
 import type { GetWorkoutSessionUseCase } from '../application/use-cases/get-workout-session.js';
 import type { ListExercisesUseCase } from '../application/use-cases/list-exercises.js';
@@ -48,6 +52,7 @@ import type { AiPlanThread, AiPlanThreadSummary, AiWorkoutPlanResult } from '../
 export interface WorkoutMemberUseCases {
   listExercises: ListExercisesUseCase;
   getExercise: GetExerciseUseCase;
+  getExerciseTaxonomy: GetExerciseTaxonomyUseCase;
   listWorkoutPlans: ListWorkoutPlansUseCase;
   getWorkoutPlan: GetWorkoutPlanUseCase;
   createWorkoutPlan: CreateWorkoutPlanUseCase;
@@ -79,6 +84,12 @@ export function createWorkoutMemberController(useCases: WorkoutMemberUseCases) {
           totalPages: res.totalPages,
         },
       };
+    },
+
+    /** Active muscle groups and equipment, for filters. Terms no live exercise uses have exerciseCount 0. */
+    getExerciseTaxonomy: async (): Promise<RouteResult<ExerciseTaxonomyView>> => {
+      const data = await useCases.getExerciseTaxonomy.execute({ includeInactive: false });
+      return { data, message: 'Exercise taxonomy retrieved successfully' };
     },
 
     getExercise: async (req: Request): Promise<RouteResult<ExerciseView>> => {

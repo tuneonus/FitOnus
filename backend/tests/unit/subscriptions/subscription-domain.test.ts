@@ -163,8 +163,13 @@ describe('access and expiry', () => {
 });
 
 describe('entitlement resolution (provider-independent)', () => {
-  const resolve = (live: Subscription | null, plans = PLANS) =>
-    resolveEntitlement({ userId: 'user-1', plans, liveSubscription: live, now: NOW });
+  const resolve = (live: Subscription | null | Subscription[], plans = PLANS) =>
+    resolveEntitlement({
+      userId: 'user-1',
+      plans,
+      liveSubscriptions: Array.isArray(live) ? live : live ? [live] : [],
+      now: NOW,
+    });
 
   it('puts a member without a subscription on the default plan', () => {
     const entitlement = resolve(null);
@@ -196,6 +201,30 @@ describe('entitlement resolution (provider-independent)', () => {
   it('keeps members on a plan that is no longer sold', () => {
     const retired = plan('legacy', 3, { isActive: false });
     expect(resolve(subscription({ planCode: 'legacy' }), [...PLANS, retired]).plan).toBe(retired);
+  });
+
+  it('resolves overlapping complimentary and paid subscriptions to the best plan without dropping either', () => {
+    const compPro = subscription({ id: 'comp', planCode: 'pro', expiresAt: at('2027-06-01T00:00:00Z') });
+    const paidPlus = subscription({
+      id: 'paid',
+      planCode: 'plus',
+      provider: 'revenuecat',
+      grantType: 'paid',
+      autoRenew: true,
+      expiresAt: at('2026-12-27T10:00:00Z'),
+    });
+    // Higher tier wins regardless of provider or order.
+    expect(resolve([paidPlus, compPro]).subscription?.id).toBe('comp');
+    expect(resolve([compPro, paidPlus]).subscription?.id).toBe('comp');
+    // Same tier: the store subscription is the one shown (the grant still backs it).
+    const compPlus = subscription({ id: 'comp-plus', planCode: 'plus', expiresAt: at('2027-06-01T00:00:00Z') });
+    expect(resolve([compPlus, paidPlus]).subscription?.id).toBe('paid');
+    // When the paid one lapses or is on hold, the grant keeps serving the member.
+    const heldPro = { ...paidPlus, planCode: 'pro', status: 'on_hold' as const };
+    expect(resolve([heldPro, compPlus])).toMatchObject({ plan: PLUS, subscription: { id: 'comp-plus' } });
+    // Nothing grants access: the store row explains why.
+    const elapsedComp = subscription({ id: 'old', expiresAt: at('2026-11-20T00:00:00Z') });
+    expect(resolve([elapsedComp, heldPro])).toMatchObject({ plan: FREE, source: 'default', subscription: { id: 'paid' } });
   });
 
   it('fails loudly when no default plan is configured', () => {

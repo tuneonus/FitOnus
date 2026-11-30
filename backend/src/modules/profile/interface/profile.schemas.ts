@@ -9,6 +9,8 @@ import {
 } from '../domain/fitness-profile.js';
 import { SUPPORTED_LANGUAGES, THEME_MODES, UNIT_SYSTEMS } from '../domain/user-settings.js';
 
+const legalVersion = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be a YYYY-MM-DD document version');
+
 export const metabolicMetricsSchema = z.object({
   bmr: z.number().int(),
   tdee: z.number().int(),
@@ -111,11 +113,64 @@ export const updateProfileRequest = {
   }),
 };
 
+/**
+ * The fields an onboarding step may carry, with the same bounds as PATCH /profile/me and the user_profiles CHECK
+ * constraints, so a bad value is a 400 instead of a database error. Unknown keys are dropped (not rejected) so older
+ * app builds keep working. Date of birth and health/device choices get further checks in the use case.
+ */
+export const onboardingStepDataSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  sex: z.enum(SEXES).optional(),
+  dob: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD')
+    .optional(),
+  dobYear: z.number().int().min(1900).max(9999).optional(),
+  dobMonth: z.number().int().min(1).max(12).optional(),
+  dobDay: z.number().int().min(1).max(31).optional(),
+  heightCm: z.number().min(50).max(260).optional(),
+  weightKg: z.number().min(25).max(450).optional(),
+  targetWeightKg: z.number().min(25).max(450).optional(),
+  experience: z.enum(EXPERIENCE_LEVELS).optional(),
+  goal: z.enum(FITNESS_GOALS).optional(),
+  place: z.enum(WORKOUT_PLACES).optional(),
+  daysPerWeek: z.number().int().min(1).max(7).optional(),
+  durationMin: z.number().int().min(15).max(180).optional(),
+  equipment: z.array(z.string().trim().max(50)).max(30).optional(),
+  diet: z.enum(DIET_TYPES).optional(),
+  allergies: z.array(z.string().trim().max(50)).max(20).optional(),
+  cuisines: z.array(z.string().trim().max(50)).max(20).optional(),
+  healthAllowed: z.boolean().optional(),
+  deviceConnected: z.boolean().optional(),
+});
+
 export const saveOnboardingStepRequest = {
   body: z.strictObject({
     step: z.enum(ONBOARDING_STEPS),
-    data: z.record(z.string(), z.unknown()),
+    data: onboardingStepDataSchema,
   }),
+};
+
+export const consentStatusSchema = z.object({
+  terms: z.object({
+    currentVersion: z.string(),
+    acceptedVersion: z.string().nullable(),
+    acceptedAt: z.string().datetime().nullable(),
+    upToDate: z.boolean(),
+  }),
+  healthData: z.object({
+    currentVersion: z.string(),
+    version: z.string().nullable(),
+    recordedAt: z.string().datetime().nullable(),
+    granted: z.boolean(),
+  }),
+});
+
+export const recordConsentRequest = {
+  body: z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('terms'), version: legalVersion }),
+    z.strictObject({ type: z.literal('health_data'), version: legalVersion, granted: z.boolean() }),
+  ]),
 };
 
 export const updateSettingsRequest = {

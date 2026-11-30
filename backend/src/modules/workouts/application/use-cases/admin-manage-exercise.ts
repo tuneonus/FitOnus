@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { UnitOfWork } from '../../../../shared/application/unit-of-work.js';
 import { AppError } from '../../../../shared/errors/app-error.js';
 import {
   assertImageObjectsExist,
@@ -8,6 +9,7 @@ import {
 import type { PublicImageUrlResolver } from '../../../../shared/images/public-image-url.js';
 import type { ExerciseDifficulty } from '../../domain/exercise.js';
 import { Exercise } from '../../domain/exercise.js';
+import type { ExerciseTaxonomyResolver } from '../exercise-taxonomy-resolver.js';
 import type { IExerciseRepository, IWorkoutAuditLogger } from '../ports.js';
 import { toExerciseView, type ExerciseView } from '../workout-view.js';
 
@@ -63,12 +65,27 @@ export const PROTECTED_SYSTEM_EXERCISE_IDS: ReadonlySet<string> = new Set(
 /** Image support for saving an exercise. Omitted = uploads are off: any request carrying an image key is refused. */
 export type ExerciseImageDeps = ImageStorageDeps;
 
+/**
+ * Taxonomy support for saving an exercise (migration 0042): muscle and equipment names are resolved to managed terms
+ * and the exercise row, its muscle links and its text copy are written in one transaction. Omitted (unit tests of
+ * unrelated behaviour) = names are stored as given and the exercise has no links, which readers handle as legacy.
+ */
+export interface ExerciseTaxonomyDeps {
+  resolver: ExerciseTaxonomyResolver;
+  uow: UnitOfWork;
+}
+
 export class AdminManageExerciseUseCase {
   constructor(
     private readonly exerciseRepo: IExerciseRepository,
     private readonly auditLogger: IWorkoutAuditLogger,
     private readonly images?: ExerciseImageDeps,
+    private readonly taxonomy?: ExerciseTaxonomyDeps,
   ) {}
+
+  private inTransaction<T>(work: () => Promise<T>): Promise<T> {
+    return this.taxonomy ? this.taxonomy.uow.run(work) : work();
+  }
 
   private get resolveImageUrl(): PublicImageUrlResolver {
     return this.images?.resolveUrl ?? (() => null);
@@ -93,6 +110,11 @@ export class AdminManageExerciseUseCase {
     const imageKey = input.imageKey ?? null;
     if (imageKey !== null) await this.assertImageSaveable(imageKey);
 
+    const muscles = this.taxonomy
+      ? await this.taxonomy.resolver.resolveMuscles(input.primaryMuscles, input.secondaryMuscles ?? [])
+      : null;
+    const equipment = this.taxonomy ? await this.taxonomy.resolver.resolveEquipment(input.equipment) : null;
+
     const now = new Date();
     const exercise = new Exercise({
       id: crypto.randomUUID(),
@@ -101,9 +123,11 @@ export class AdminManageExerciseUseCase {
       instructions: input.instructions,
       tips: input.tips ?? [],
       commonMistakes: input.commonMistakes ?? [],
-      primaryMuscles: input.primaryMuscles,
-      secondaryMuscles: input.secondaryMuscles ?? [],
-      equipment: input.equipment,
+      primaryMuscles: muscles?.primaryMuscles ?? input.primaryMuscles,
+      secondaryMuscles: muscles?.secondaryMuscles ?? input.secondaryMuscles ?? [],
+      muscleGroups: muscles?.muscleGroups ?? [],
+      equipment: equipment?.equipment ?? input.equipment,
+      equipmentRef: equipment?.equipmentRef ?? null,
       category: input.category,
       difficulty: input.difficulty,
       isCompound: input.isCompound ?? false,
@@ -117,7 +141,7 @@ export class AdminManageExerciseUseCase {
       deletedAt: null,
     });
 
-    const created = await this.exerciseRepo.create(exercise);
+    const created = await this.inTransaction(() => this.exerciseRepo.create(exercise));
 
     await this.auditLogger.logAction(
       input.adminId,
@@ -153,23 +177,43 @@ export class AdminManageExerciseUseCase {
     const imageUrl =
       typeof input.imageUrl === 'string' && echoed.has(input.imageUrl) ? undefined : input.imageUrl;
 
-    const updated = await this.exerciseRepo.update(input.exerciseId, {
-      name: input.name,
-      description: input.description,
-      instructions: input.instructions,
-      tips: input.tips,
-      commonMistakes: input.commonMistakes,
-      primaryMuscles: input.primaryMuscles,
-      secondaryMuscles: input.secondaryMuscles,
-      equipment: input.equipment,
-      category: input.category,
-      difficulty: input.difficulty,
-      isCompound: input.isCompound,
-      imageUrl,
-      imageKey: input.imageKey,
-      videoUrl: input.videoUrl,
-      updatedAt: new Date(),
-    });
+    // Only the parts that were sent are resolved: editing the equipment of an exercise never re-validates its
+    // muscles, and the other way round. A muscle list that was not sent keeps its current terms.
+    const musclesSent = input.primaryMuscles !== undefined || input.secondaryMuscles !== undefined;
+    const muscles =
+      this.taxonomy && musclesSent
+        ? await this.taxonomy.resolver.resolveMuscles(
+            input.primaryMuscles ?? existing.primaryMuscles,
+            input.secondaryMuscles ?? existing.secondaryMuscles,
+            existing,
+          )
+        : null;
+    const equipment =
+      this.taxonomy && input.equipment !== undefined
+        ? await this.taxonomy.resolver.resolveEquipment(input.equipment, existing)
+        : null;
+
+    const updated = await this.inTransaction(() =>
+      this.exerciseRepo.update(input.exerciseId, {
+        name: input.name,
+        description: input.description,
+        instructions: input.instructions,
+        tips: input.tips,
+        commonMistakes: input.commonMistakes,
+        primaryMuscles: muscles?.primaryMuscles ?? input.primaryMuscles,
+        secondaryMuscles: muscles?.secondaryMuscles ?? input.secondaryMuscles,
+        ...(muscles ? { muscleGroups: muscles.muscleGroups } : {}),
+        equipment: equipment?.equipment ?? input.equipment,
+        ...(equipment ? { equipmentRef: equipment.equipmentRef } : {}),
+        category: input.category,
+        difficulty: input.difficulty,
+        isCompound: input.isCompound,
+        imageUrl,
+        imageKey: input.imageKey,
+        videoUrl: input.videoUrl,
+        updatedAt: new Date(),
+      }),
+    );
 
     if (!updated) {
       throw new AppError('internal', 'INTERNAL_ERROR', 'Failed to update exercise.');

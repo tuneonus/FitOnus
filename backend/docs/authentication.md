@@ -6,7 +6,10 @@
   `member` additionally requires `users:assign-role`. The first admin comes from `npm run db:seed` (development)
   or a one-off operational script in production.
 - **Self-service**: `POST /api/v1/auth/register` works only when `AUTH_PUBLIC_REGISTRATION=true`. New accounts are
-  always `member`. Production refuses to start unless this variable is set explicitly.
+  always `member`. Production refuses to start unless this variable is set explicitly. The body must include
+  `acceptedTermsVersion`, the Terms version the member accepted on the sign-up screen. It must equal the version
+  currently in force, or the API returns 409 `TERMS_VERSION_MISMATCH`. The acceptance is stored in
+  `member_consents` in the same transaction as the account. See [consents.md](consents.md).
 - Self-registration currently reveals whether an e-mail is taken (409). If enumeration matters, add e-mail
   verification (see extension points below) and return the same response either way.
 

@@ -26,6 +26,7 @@ import { useSettings, useUpdateSettings } from '@/features/profile/hooks/use-set
 import { WEARABLES_ENABLED } from '@/shared/constants/featureFlags';
 import { openUrl } from '@/shared/utils/openUrl';
 import { LEGAL_URLS } from '@/shared/constants/legalUrls';
+import { BRAND } from '../../../shared/constants/brand';
 
 export function SettingsScreen() {
   const { colors } = useTheme();
@@ -94,12 +95,14 @@ export function SettingsScreen() {
         <View style={styles.sectionBlock}>
           <Text style={[styles.sectionHeading, { color: colors.muted }]}>Health & data</Text>
           <ListGroup>
-            <ListRow
-              icon={HeartPulse}
-              title="Health permissions"
-              subtitle="Apple Health / Health Connect"
-              onPress={() => navigate('healthIntegration')}
-            />
+            {WEARABLES_ENABLED && (
+              <ListRow
+                icon={HeartPulse}
+                title="Health permissions"
+                subtitle="Apple Health / Health Connect"
+                onPress={() => navigate('healthIntegration')}
+              />
+            )}
             {WEARABLES_ENABLED && (
               <ListRow
                 icon={Watch}
@@ -166,12 +169,12 @@ export function SettingsScreen() {
         </View>
 
         <Text style={[styles.footerText, { color: colors.muted }]}>
-          FitOnus 1.0 · Own Your Fitness · by TuneOnus
+          {`${BRAND.productName} 1.0 · ${BRAND.tagline} · by ${BRAND.parentBrand}`}
         </Text>
 
       <ConfirmDialog
         open={confirmLogout}
-        title="Log out of FitOnus?"
+        title={`Log out of ${BRAND.productName}?`}
         message="Your data stays in your account. You’ll need to log in again to see it on this device."
         confirmLabel="Log out"
         destructive

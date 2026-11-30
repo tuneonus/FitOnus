@@ -56,6 +56,14 @@ export interface AccountCredentials extends AccountState {
  * What auth needs from whoever owns accounts. The users module's public API satisfies it;
  * auth never touches the users table directly.
  */
+/**
+ * Where registration records the Terms version a new member accepted. Implemented by the profile module's consent
+ * store (member_consents) and wired in the composition root; called inside the registration transaction.
+ */
+export interface TermsAcceptancePort {
+  recordSignupAcceptance(userId: string, version: string): Promise<void>;
+}
+
 export interface UserAccountsPort {
   findCredentialsByEmail(email: string): Promise<AccountCredentials | null>;
   findCredentialsById(id: string): Promise<AccountCredentials | null>;

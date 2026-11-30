@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { workoutsApi } from '../api';
-import type { Exercise } from '../types';
+import type { Exercise, MuscleRole } from '../types';
 import type { PaginationMeta } from '@/types';
 
 export function useExercises(initialSearch: string = '') {
@@ -16,6 +16,7 @@ export function useExercises(initialSearch: string = '') {
 
   const [search, setSearch] = useState(initialSearch);
   const [muscle, setMuscle] = useState('');
+  const [muscleRole, setMuscleRole] = useState<MuscleRole | ''>('');
   const [category, setCategory] = useState('');
   const [equipment, setEquipment] = useState('');
   const [difficulty, setDifficulty] = useState('');
@@ -34,6 +35,7 @@ export function useExercises(initialSearch: string = '') {
         limit,
         search: search.trim() || undefined,
         muscle: muscle || undefined,
+        muscleRole: muscleRole || undefined,
         category: category || undefined,
         equipment: equipment || undefined,
         difficulty: difficulty || undefined,
@@ -49,7 +51,7 @@ export function useExercises(initialSearch: string = '') {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [page, limit, search, muscle, category, equipment, difficulty]);
+  }, [page, limit, search, muscle, muscleRole, category, equipment, difficulty]);
 
   useEffect(() => {
     let isMounted = true;
@@ -59,6 +61,7 @@ export function useExercises(initialSearch: string = '') {
         limit,
         search: search.trim() || undefined,
         muscle: muscle || undefined,
+        muscleRole: muscleRole || undefined,
         category: category || undefined,
         equipment: equipment || undefined,
         difficulty: difficulty || undefined,
@@ -80,7 +83,7 @@ export function useExercises(initialSearch: string = '') {
     return () => {
       isMounted = false;
     };
-  }, [page, limit, search, muscle, category, equipment, difficulty]);
+  }, [page, limit, search, muscle, muscleRole, category, equipment, difficulty]);
 
   const refresh = useCallback(async () => {
     setIsRefreshing(true);
@@ -94,6 +97,8 @@ export function useExercises(initialSearch: string = '') {
     setSearch,
     muscle,
     setMuscle,
+    muscleRole,
+    setMuscleRole,
     category,
     setCategory,
     equipment,

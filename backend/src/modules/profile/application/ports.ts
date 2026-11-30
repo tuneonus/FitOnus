@@ -7,6 +7,7 @@ import type {
   UserProfile,
   WorkoutPlace,
 } from '../domain/fitness-profile.js';
+import type { ConsentRecord, ConsentSource, ConsentType } from '../domain/consent.js';
 import type { Language, ThemeMode, UnitSystem, UserSettings } from '../domain/user-settings.js';
 
 export interface ProfileWithIdentity {
@@ -70,4 +71,14 @@ export interface SettingsRepository {
   findByUserId(userId: string): Promise<UserSettings | null>;
   ensureSettings(userId: string): Promise<UserSettings>;
   updateSettings(userId: string, changes: UpdateSettingsParams): Promise<UserSettings>;
+}
+
+/** Append-only store of versioned member consents (member_consents). */
+export interface ConsentRepository {
+  record(
+    userId: string,
+    entry: { type: ConsentType; version: string; granted: boolean; source: ConsentSource },
+  ): Promise<ConsentRecord>;
+  /** The newest record of each consent type, or null for a type the member never decided on. */
+  latest(userId: string): Promise<{ terms: ConsentRecord | null; healthData: ConsentRecord | null }>;
 }

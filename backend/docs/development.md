@@ -25,7 +25,7 @@ Without Docker, point `DATABASE_URL` at any local PostgreSQL 16+ you control.
 | Command            | Scope                                                                                               | Needs                                               |
 | ------------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `npm test`         | Unit: domain rules, use cases with in-memory fakes, permissions, JWT service, HTTP plumbing, config | Nothing                                             |
-| `npm run test:int` | Migrations, transactions, repositories, constraints, concurrency, idempotency, full HTTP flows      | Docker (Testcontainers starts `postgres:17-alpine`) |
+| `npm run test:int` | Migrations, transactions, repositories, constraints, concurrency, idempotency, full HTTP flows      | Docker (Testcontainers starts `pgvector/pgvector:pg17`, matching the required vector extension) |
 
 Every integration test file creates its own database `test_<random>`, migrates it, and drops it afterwards, so
 files run in parallel and never share state.

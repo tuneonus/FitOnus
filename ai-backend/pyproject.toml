@@ -1,7 +1,7 @@
 [project]
 name = "onusfit-ai"
 version = "0.1.0"
-description = "OnusFit Python AI backend (FastAPI). Internal service called by the Node.js backend."
+description = "FitOnus Python AI backend (FastAPI). Internal service called by the Node.js backend."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

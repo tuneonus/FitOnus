@@ -54,7 +54,7 @@ describe('PgKnowledgeRepository', () => {
             title: 'Bench Press Technique',
             category: 'fitness',
             content: 'Full bench content',
-            author: 'OnusFit Editorial',
+            author: 'FitOnus Editorial',
             license: 'Public Domain',
             metadata: {},
             version: 1,

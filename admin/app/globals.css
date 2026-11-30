@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 /*
- * OnusFit Admin design system
+ * FitOnus Admin design system
  * ---------------------------------------------------------------
- * Follows the OnusFit mobile app's dark theme (itself built on the
+ * Follows the FitOnus mobile app's dark theme (itself built on the
  * TuneStack palette): cool neutrals ("ink"), TuneStack navy/blue
  * ("brand") and the logo orange ("accent").
  * Status colours keep Tailwind's emerald / amber / rose / cyan / purple.
@@ -40,7 +40,7 @@
   --color-brand-900: #0d1b4c;
   --color-brand-950: #050b2e;
 
-  /* Logo orange accent scale — 600 is the OnusFit orange (#FD6D01). Use dark text on 400-600. */
+  /* Logo orange accent scale — 600 is the FitOnus orange (#FD6D01). Use dark text on 400-600. */
   --color-accent-50: #fff4ea;
   --color-accent-100: #ffe5cf;
   --color-accent-200: #ffc99d;

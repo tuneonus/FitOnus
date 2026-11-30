@@ -16,11 +16,11 @@ export class SubscriptionEntitlementService {
 
   /** `now` lets a caller that already fixed the request's instant (the AI quota) resolve at that same instant. */
   async resolve(userId: string, now: Date = this.clock()): Promise<Entitlement> {
-    const [plans, liveSubscription] = await Promise.all([
+    const [plans, liveSubscriptions] = await Promise.all([
       this.repo.listPlans(),
-      this.repo.findLiveSubscription(userId),
+      this.repo.findLiveSubscriptions(userId),
     ]);
-    return resolveEntitlement({ userId, plans, liveSubscription, now });
+    return resolveEntitlement({ userId, plans, liveSubscriptions, now });
   }
 }
 

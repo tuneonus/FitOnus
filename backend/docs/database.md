@@ -86,6 +86,7 @@ Idempotency prevents double execution of the _same request_. It does not replace
 | `progress_photos`   | progress         | Many rows per user (0027): same key `CHECK`, `taken_on` date, tag whitelist, 50-per-member limit enforced by a trigger     |
 | `private_media_deletions` | shared     | Durable queue (0025) of private objects to remove from storage; filled by triggers (including cascades), drained by a worker |
 | `user_nutrition_settings` | nutrition  | At most one row per user (0028): the member's own daily water target (500-8000 ml, `NULL` = use the estimate); cascades with the account |
+| `muscle_groups`, `equipment`, `exercise_muscle_groups` | workouts | Exercise taxonomy (0042): managed terms (unique slug, case-insensitive unique name, order, active flag), exercise-to-muscle links with a `primary`/`secondary` role, and `exercises.equipment_id`. Terms in use cannot be deleted (`RESTRICT`) |
 | `ai_checkpoints.*` | Python AI backend (schema created here) | Schema `ai_checkpoints` (0035): `workflow_threads` (one row per durable AI workflow thread: owner, status, version, run lease, expiry) plus LangGraph's `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`. Cascades: `users` → `workflow_threads` → every checkpoint row |
 
 Modules own their tables; another module reads them only through the owner's public API.
@@ -108,6 +109,12 @@ with no row simply has no saved water target and gets the estimate from their we
 (`GET /nutrition/daily`, `PUT /nutrition/water-target`, the analytics goals) needs the table, so apply `0028` before
 deploying. Versions must stay contiguous (a test enforces it), so a future provenance migration is `0029` or later. See
 [design/nutrition.md](design/nutrition.md).
+
+**Exercise taxonomy** (migration `0042`) only adds tables and one nullable column, and backfills them from the
+existing text without modifying any exercise value. The link rows are the source of truth. The text columns
+`primary_muscles`, `secondary_muscles` and `equipment` stay as a display copy that the application keeps in sync, so
+the migration and the code can be deployed in either order. `sync_exercise_taxonomy_from_legacy(ids)` is the same
+backfill, called by the exercise seed. See [exercise-taxonomy.md](exercise-taxonomy.md).
 
 **AI workflow checkpoints** (schema `ai_checkpoints`, migration `0035`) belong to the Python AI backend. This
 migration is the only place their DDL lives: the Python service never creates or alters tables, and it refuses to run

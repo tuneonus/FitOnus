@@ -339,7 +339,7 @@ def test_photo_goes_to_the_fallback_model_when_the_primary_is_overloaded() -> No
     for contents in sdk.contents:  # the same image + prompt go to both models, image first
         assert contents[0].inline_data.data == JPEG
         assert contents[0].inline_data.mime_type == "image/jpeg"
-        assert "OnusFit AI Meal Scanner" in contents[1]
+        assert "FitOnus AI Meal Scanner" in contents[1]
 
 
 def test_both_models_failing_is_a_controlled_503_after_exactly_two_calls() -> None:

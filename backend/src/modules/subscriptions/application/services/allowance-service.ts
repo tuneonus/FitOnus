@@ -7,19 +7,28 @@ import {
   type AllowanceWindow,
 } from '../../domain/allowance.js';
 import type { SubscriptionEntitlementService } from '../use-cases/read-subscriptions.js';
+import { AppError } from '../../../../shared/errors/app-error.js';
 
 export type AiAllowanceAction = 'coach_chat' | 'meal_photo' | 'voice_meal' | 'workout_generator';
 
-/**
- * Approved weights (Monetization M01), used only if a feature has no active row in ai_feature_unit_weights (the
- * migration seeds one per feature). Charging these keeps a missing row from making a feature free.
- */
-export const FALLBACK_UNIT_WEIGHTS: Readonly<Record<AiAllowanceAction, number>> = {
-  coach_chat: 1,
-  voice_meal: 2,
-  meal_photo: 3,
-  workout_generator: 5,
-};
+export const AI_ALLOWANCE_ACTIONS: readonly AiAllowanceAction[] = [
+  'coach_chat',
+  'voice_meal',
+  'meal_photo',
+  'workout_generator',
+];
+
+/** Fail closed when configuration is missing/corrupt instead of inventing a weight or making AI free. */
+export function configuredUnitWeight(weight: number | null | undefined): number {
+  if (weight === null || weight === undefined || !Number.isInteger(weight) || weight < 0 || weight > 1000) {
+    throw new AppError(
+      'unavailable',
+      'AI_UNAVAILABLE',
+      'AI usage configuration is unavailable. Please try again later.',
+    );
+  }
+  return weight;
+}
 
 export interface AllowanceThresholdCrossing {
   period: AllowancePeriod;
@@ -70,7 +79,7 @@ export class SubscriptionAllowanceService {
     const policies = await this.repo.listActivePolicies(entitlement.plan.code);
     return {
       planCode: entitlement.plan.code,
-      unitWeight: weight ?? FALLBACK_UNIT_WEIGHTS[action],
+      unitWeight: configuredUnitWeight(weight),
       windows: resolveAllowanceWindows({ policies, adjustments, now }),
     };
   }

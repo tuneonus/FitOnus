@@ -11,7 +11,7 @@ import { seedUser, TEST_ENV } from '../../helpers/test-app.js';
 
 // Obviously fake key; global fetch is stubbed, so nothing ever leaves the process.
 const API_KEY = 're_integration_test_not_a_real_key';
-const FROM = 'OnusFit <noreply@tuneonus.com>';
+const FROM = 'FitOnus <noreply@tuneonus.com>';
 const NEW_PASSWORD = 'a brand new passphrase';
 const OTP = /^\d{6}$/;
 

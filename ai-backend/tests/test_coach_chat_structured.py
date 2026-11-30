@@ -166,7 +166,7 @@ def test_invalid_json_falls_back_in_legacy_mode(
     data = response.json()
     assert data["outcome"] == "unstructured"
     assert data["result"]["text"] == "This is plain unstructured prose without any JSON wrapper."
-    assert data["result"]["sources"] == ["OnusFit Coach Engine"]
+    assert data["result"]["sources"] == ["FitOnus Coach Engine"]
 
 
 # 9. Pydantic validation error rejects malformed structured payload

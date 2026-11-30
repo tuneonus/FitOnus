@@ -8,6 +8,8 @@ name: CI
       - 'admin/**'
       - 'mobile/**'
       - 'compose.yaml'
+      - 'brand/**'
+      - 'ai-backend/src/onusfit_ai/shared/contracts/brand.py'
       - '.github/workflows/ci.yml'
       - '.gitleaksignore'
   pull_request:
@@ -17,6 +19,8 @@ name: CI
       - 'admin/**'
       - 'mobile/**'
       - 'compose.yaml'
+      - 'brand/**'
+      - 'ai-backend/src/onusfit_ai/shared/contracts/brand.py'
       - '.github/workflows/ci.yml'
       - '.gitleaksignore'
   workflow_dispatch: {}
@@ -93,6 +97,17 @@ jobs:
           echo "mobile=$MOBILE" >> "$GITHUB_OUTPUT"
           echo "infra=$INFRA" >> "$GITHUB_OUTPUT"
           echo "any=$ANY" >> "$GITHUB_OUTPUT"
+
+  brand-sync:
+    name: Brand Configuration In Sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: backend/.nvmrc
+      # brand/brand.json is the source of truth; each component builds from a committed copy.
+      - run: node brand/sync.mjs --check
 
   backend-quality:
     name: Backend Quality (Typecheck, Lint, Format, Unit Tests, Build)
@@ -343,6 +358,7 @@ jobs:
             -e CORS_ORIGINS=https://fit-onus.vercel.app \
             -e LOG_PRETTY=false \
             -e AUTH_PUBLIC_REGISTRATION=false \
+            -e MEMBER_MIN_AGE=18 \
             -e AI_BACKEND_URL=http://127.0.0.1:10000 \
             -e AI_BACKEND_SERVICE_SECRET="$AI_SEC" \
             fitonus-backend:ci >/dev/null

@@ -12,6 +12,7 @@ import { ArrowUpCircle, RefreshCw, ExternalLink } from 'lucide-react-native';
 import { useTheme } from '@/hooks/use-theme';
 import { useRemoteConfigStore } from '@/features/app-config/store/remoteConfigStore';
 import { Config } from '@/constants/config';
+import { BRAND } from '../../constants/brand';
 
 export function ForceUpdateModal() {
   const { colors, isDark } = useTheme();
@@ -24,8 +25,7 @@ export function ForceUpdateModal() {
 
   const handleOpenStore = () => {
     const url =
-      config.forceUpdate.storeUrl ||
-      'https://play.google.com/store/apps/details?id=com.tuneonus.onusfit';
+      config.forceUpdate.storeUrl || BRAND.urls.androidStore;
     Linking.openURL(url).catch(() => {});
   };
 
@@ -57,7 +57,7 @@ export function ForceUpdateModal() {
 
           <Text style={[styles.message, { color: colors.muted }]}>
             {config.forceUpdate.updateMessage ||
-              'A critical update is required to continue using FitOnus. Please update from the Google Play Store.'}
+              `A critical update is required to continue using ${BRAND.productName}. Please update from the Google Play Store.`}
           </Text>
 
           <View style={[styles.versionBox, { backgroundColor: colors.surface, borderColor: colors.line }]}>

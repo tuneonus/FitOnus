@@ -15,6 +15,7 @@ import { useHealthStore } from '../../health-integration/store/healthStore';
 import { normalizeMobileApiError } from '@/services/error-normalizer';
 import {
   isCoachBlockedLocally,
+  isDailyLimitActive,
   useAllowanceGateStore,
 } from '@/features/subscription/stores/allowance-gate-store';
 
@@ -306,6 +307,7 @@ async function sendToApi(
 
     const sseErr = err instanceof SseStreamError ? err : null;
     if (sseErr?.code === 'AI_ALLOWANCE_EXCEEDED') useAllowanceGateStore.getState().reportExceeded(sseErr.details);
+    if (sseErr?.code === 'AI_QUOTA_EXCEEDED') useAllowanceGateStore.getState().reportDailyLimit(sseErr.details);
     const isCancelled = controller.signal.aborted || sseErr?.code === 'STREAM_CANCELLED';
 
     if (isCancelled) {
@@ -422,6 +424,8 @@ export const useCoachStore = create<CoachState>((set, get) => ({
       gate.openSheet();
       return;
     }
+    // The daily fair-use limit is the same on every plan: wait for its reset rather than offering an upgrade.
+    if (isDailyLimitActive(gate.dailyBlock)) return;
     const assistantId = newId();
     const userMessageId = newId();
 
@@ -472,6 +476,8 @@ export const useCoachStore = create<CoachState>((set, get) => ({
       gate.openSheet();
       return;
     }
+    // The daily fair-use limit is the same on every plan: wait for its reset rather than offering an upgrade.
+    if (isDailyLimitActive(gate.dailyBlock)) return;
     const msgs = get().messages;
     const idx = msgs.findIndex((m) => m.id === assistantId);
     const userMsg = msgs

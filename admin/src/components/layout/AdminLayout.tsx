@@ -6,6 +6,7 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { useAuth } from '@/features/auth';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { BRAND } from '@/lib/brand';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -32,7 +33,7 @@ export function AdminLayout({
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-ink-950">
-        <LoadingSpinner size="lg" label="Loading OnusFit Admin…" />
+        <LoadingSpinner size="lg" label={`Loading ${BRAND.productName} Admin…`} />
       </div>
     );
   }

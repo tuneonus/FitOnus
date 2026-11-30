@@ -27,6 +27,8 @@ Pin the base image by digest for reproducible builds.
 - [ ] Secrets (`JWT_ACCESS_SECRET`, `HMAC_SECRET`, database password) come from a secret manager, are random
       (≥ 32 bytes) and distinct. The app refuses placeholders and identical secrets.
 - [ ] `NODE_ENV=production`, `AUTH_PUBLIC_REGISTRATION` set explicitly, `CORS_ORIGINS` lists exact https origins.
+- [ ] `MEMBER_MIN_AGE` set explicitly to the production age policy (13-100). The app refuses to start without it.
+      See [consents.md](consents.md).
 - [ ] `DATABASE_SSL=verify-full` (the server warns when SSL is disabled in production).
 - [ ] `TRUST_PROXY` equals the number of proxies in front of the app; otherwise IP-based rate limits are wrong.
 - [ ] TLS terminates at the load balancer; HSTS is set there or via Helmet (on by default).

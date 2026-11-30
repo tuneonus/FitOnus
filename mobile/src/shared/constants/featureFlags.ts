@@ -9,8 +9,24 @@
  * visibility, navigation, and sync triggers are gated by this flag.
  */
 
-/** Master toggle for smartwatch / wearable integration features. */
+/** Master toggle for smartwatch / wearable integration features, including the Health Connect / Apple Health rows. */
 export const WEARABLES_ENABLED = false;
+
+/**
+ * Sleep and Recovery screens and their entry points. They have no data source until the Health Connect bridge
+ * exists, so they stay hidden (and unreachable by navigation) while this is `false`.
+ */
+export const SLEEP_RECOVERY_ENABLED = false;
+
+/** Self-service data export. Hidden until the export is implemented. */
+export const DATA_EXPORT_ENABLED = false;
+
+/** Routes hidden by the flags above; navigation to them is ignored. */
+export function isRouteFeatureEnabled(name: string): boolean {
+  if (name === 'appleWatch' || name === 'wearOs' || name === 'healthIntegration') return WEARABLES_ENABLED;
+  if (name === 'sleep' || name === 'recovery') return SLEEP_RECOVERY_ENABLED;
+  return true;
+}
 
 /**
  * Master toggle for SSE streaming AI Coach replies. Disabled by default so existing

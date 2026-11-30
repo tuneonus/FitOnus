@@ -161,17 +161,19 @@ export function ProfileScreen() {
     },
   ];
   const integrations: GlassRow[] = [
-    {
-      key: 'health',
-      icon: HeartPulse,
-      color: '#FF7A8A',
-      tint: '#4A1E2A',
-      title: platform === 'ios' ? 'Apple Health' : 'Health Connect',
-      badge: healthConnected ? { text: 'Connected', tone: 'good' } : { text: 'Not connected', tone: 'warn' },
-      onPress: () => navigate('healthIntegration'),
-    },
     ...(WEARABLES_ENABLED
       ? [
+          {
+            key: 'health',
+            icon: HeartPulse,
+            color: '#FF7A8A',
+            tint: '#4A1E2A',
+            title: platform === 'ios' ? 'Apple Health' : 'Health Connect',
+            badge: healthConnected
+              ? { text: 'Connected', tone: 'good' as const }
+              : { text: 'Not connected', tone: 'warn' as const },
+            onPress: () => navigate('healthIntegration'),
+          },
           {
             key: 'watch',
             icon: Watch,

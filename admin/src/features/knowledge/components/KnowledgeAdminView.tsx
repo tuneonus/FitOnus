@@ -11,6 +11,7 @@ import { KnowledgeDocumentTable } from './KnowledgeDocumentTable';
 import { KnowledgeSearchTestCard } from './KnowledgeSearchTestCard';
 import { knowledgeApi } from '../api';
 import type { KnowledgeCategory, KnowledgeDocument, DocumentIngestResponse } from '../types';
+import { BRAND } from '@/lib/brand';
 
 export function KnowledgeAdminView() {
   const { toast } = useToast();
@@ -119,7 +120,7 @@ export function KnowledgeAdminView() {
   return (
     <AdminLayout
       title="Knowledge Base (RAG)"
-      subtitle="Ingest PDF, Markdown, and text files into PostgreSQL pgvector (768-d Gemini embeddings) to ground the FitOnus AI Coach."
+      subtitle={`Ingest PDF, Markdown, and text files into PostgreSQL pgvector (768-d Gemini embeddings) to ground the ${BRAND.productName} AI Coach.`}
       onRefresh={handleRefresh}
       isRefreshing={isRefreshing}
     >

@@ -21,7 +21,7 @@ export const billingHistoryRequest = {
 
 const iso = z.iso.datetime();
 const isoDate = z.iso.date();
-const PERIODS = ['weekly', 'monthly'] as const;
+const PERIODS = ['daily', 'weekly', 'monthly'] as const;
 const AI_ACTIONS = ['coach_chat', 'meal_photo', 'voice_meal', 'workout_generator'] as const;
 
 const planSchema = z.object({

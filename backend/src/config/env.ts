@@ -68,6 +68,9 @@ const appSchema = databaseSchema.extend({
   REFRESH_TOKEN_TTL_DAYS: integer(30, 1, 90),
   HMAC_SECRET: secret,
   AUTH_PUBLIC_REGISTRATION: booleanString('false'),
+  // Minimum member age in whole years, enforced on every date of birth the API accepts. 18 is the DEV/internal-testing
+  // policy; production must state its own value. 13 is the floor the user_profiles_dob_valid CHECK already enforces.
+  MEMBER_MIN_AGE: integer(18, 13, 100),
   RATE_LIMIT_WINDOW_MS: integer(900_000, 1_000, 86_400_000),
   RATE_LIMIT_MAX: integer(300, 1, 100_000),
   AUTH_RATE_LIMIT_MAX: integer(10, 1, 10_000),
@@ -109,6 +112,16 @@ const appSchema = databaseSchema.extend({
   // Subscription lifecycle pass (M07-A): expiry sweep, "ends soon" reminders and AI allowance usage warnings.
   SUBSCRIPTION_LIFECYCLE_ENABLED: booleanString('true'),
   SUBSCRIPTION_LIFECYCLE_INTERVAL_MS: integer(60_000, 10_000, 3_600_000),
+  // RevenueCat webhook (M08-B). Unset = the webhook route is not mounted. The authorization value is the exact
+  // Authorization header configured on the RevenueCat webhook (>= 32 chars). The signing secret, when set, also
+  // requires a valid X-RevenueCat-Webhook-Signature. Events from other environments, stores or apps are acknowledged
+  // and ignored; the defaults accept only RevenueCat's Test Store. A deployment takes sandbox or production purchases,
+  // never both; production takes PRODUCTION only and must name its RevenueCat app ids (M08-C).
+  REVENUECAT_WEBHOOK_AUTHORIZATION: z.string().optional(),
+  REVENUECAT_WEBHOOK_SIGNING_SECRET: z.string().optional(),
+  REVENUECAT_WEBHOOK_ENVIRONMENTS: z.string().default('SANDBOX'),
+  REVENUECAT_WEBHOOK_STORES: z.string().default('TEST_STORE'),
+  REVENUECAT_WEBHOOK_APP_IDS: z.string().default(''),
   // Cloudflare R2 public media bucket (notification images). All five must be set together, or none: unset keeps
   // image uploads off and notifications work exactly as before (text only).
   R2_ACCOUNT_ID: z.string().optional(),
@@ -170,6 +183,62 @@ export type MediaConfig = {
   privateMedia: PrivateMediaConfig | null;
 };
 
+/** RevenueCat webhook settings; null when REVENUECAT_WEBHOOK_AUTHORIZATION is unset (route not mounted). */
+export type RevenueCatWebhookConfig = {
+  authorization: string;
+  signingSecret: string | null;
+  /** Upper-case RevenueCat `environment` values accepted, e.g. ["SANDBOX"]. */
+  environments: string[];
+  /** Upper-case RevenueCat `store` values accepted, e.g. ["TEST_STORE", "PLAY_STORE"]. */
+  stores: string[];
+  /** RevenueCat app ids (event `app_id`, case kept) accepted; empty = any app of the project. */
+  appIds: string[];
+};
+
+const REVENUECAT_ENVIRONMENTS = ['SANDBOX', 'PRODUCTION'];
+
+const upperList = (value: string): string[] =>
+  value
+    .split(',')
+    .map((item) => item.trim().toUpperCase())
+    .filter(Boolean);
+
+function parseRevenueCat(parsed: z.output<typeof appSchema>, issues: string[]): RevenueCatWebhookConfig | null {
+  const authorization = parsed.REVENUECAT_WEBHOOK_AUTHORIZATION?.trim();
+  const signingSecret = parsed.REVENUECAT_WEBHOOK_SIGNING_SECRET?.trim() || null;
+  if (!authorization) {
+    if (signingSecret) issues.push('REVENUECAT_WEBHOOK_SIGNING_SECRET: requires REVENUECAT_WEBHOOK_AUTHORIZATION');
+    return null;
+  }
+  if (authorization.length < 32) issues.push('REVENUECAT_WEBHOOK_AUTHORIZATION: must be at least 32 characters');
+  if (signingSecret && signingSecret.length < 16) {
+    issues.push('REVENUECAT_WEBHOOK_SIGNING_SECRET: must be at least 16 characters');
+  }
+  const environments = upperList(parsed.REVENUECAT_WEBHOOK_ENVIRONMENTS);
+  const stores = upperList(parsed.REVENUECAT_WEBHOOK_STORES);
+  if (environments.length === 0) issues.push('REVENUECAT_WEBHOOK_ENVIRONMENTS: must name at least one environment');
+  if (stores.length === 0) issues.push('REVENUECAT_WEBHOOK_STORES: must name at least one store');
+  const unknown = environments.filter((e) => !REVENUECAT_ENVIRONMENTS.includes(e));
+  if (unknown.length > 0) {
+    issues.push(`REVENUECAT_WEBHOOK_ENVIRONMENTS: unknown value ${unknown.join(', ')} (use SANDBOX or PRODUCTION)`);
+  }
+  // Sandbox and real purchases never share a database: one deployment takes one of them.
+  if (environments.includes('SANDBOX') && environments.includes('PRODUCTION')) {
+    issues.push('REVENUECAT_WEBHOOK_ENVIRONMENTS: SANDBOX and PRODUCTION cannot be accepted by the same deployment');
+  }
+  if (stores.includes('TEST_STORE') && environments.includes('PRODUCTION')) {
+    issues.push('REVENUECAT_WEBHOOK_STORES: TEST_STORE is only for SANDBOX deployments');
+  }
+  const appIds = [...new Set(parsed.REVENUECAT_WEBHOOK_APP_IDS.split(',').map((id) => id.trim()).filter(Boolean))];
+  // A production server never takes sandbox or Test Store purchases, and only the production app's purchases.
+  if (parsed.NODE_ENV === 'production') {
+    if (environments.includes('SANDBOX')) issues.push('REVENUECAT_WEBHOOK_ENVIRONMENTS: SANDBOX is not allowed in production');
+    if (stores.includes('TEST_STORE')) issues.push('REVENUECAT_WEBHOOK_STORES: TEST_STORE is not allowed in production');
+    if (appIds.length === 0) issues.push('REVENUECAT_WEBHOOK_APP_IDS: required in production');
+  }
+  return { authorization, signingSecret, environments, stores, appIds };
+}
+
 export type AppConfig = {
   env: 'development' | 'test' | 'production';
   isProduction: boolean;
@@ -191,6 +260,8 @@ export type AppConfig = {
     refreshTokenTtlDays: number;
     publicRegistration: boolean;
   };
+  /** Member eligibility policy (MEMBER_MIN_AGE). */
+  members: { minimumAge: number };
   security: { hmacSecret: string };
   gemini: { apiKey?: string; model: string; fallbackModel: string };
   /** Internal Python AI backend (serves AI Coach chat). url/serviceSecret are required to start the server. */
@@ -204,7 +275,7 @@ export type AppConfig = {
   email: EmailConfig;
   notifications: NotificationsConfig;
   /** Runs the subscription lifecycle pass in this process every `intervalMs` when enabled. */
-  subscriptions: { lifecycle: { enabled: boolean; intervalMs: number } };
+  subscriptions: { lifecycle: { enabled: boolean; intervalMs: number }; revenueCat: RevenueCatWebhookConfig | null };
   media: MediaConfig;
   rateLimit: { windowMs: number; max: number; authMax: number };
   idempotency: { ttlSeconds: number; leaseSeconds: number };
@@ -243,6 +314,9 @@ function productionIssues(parsed: z.output<typeof appSchema>, env: Env): string[
   if (parsed.LOG_PRETTY) issues.push('LOG_PRETTY: must be false in production');
   if (env.AUTH_PUBLIC_REGISTRATION === undefined) {
     issues.push('AUTH_PUBLIC_REGISTRATION: must be set explicitly in production');
+  }
+  if (env.MEMBER_MIN_AGE === undefined) {
+    issues.push('MEMBER_MIN_AGE: must be set explicitly in production (the member age eligibility policy)');
   }
   return issues;
 }
@@ -533,6 +607,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
   if (dispatchSecret && dispatchSecret.length < 32) {
     issues.push('NOTIFICATIONS_DISPATCH_SECRET: must be at least 32 characters');
   }
+  const revenueCat = parseRevenueCat(parsed, issues);
   if (parsed.NODE_ENV === 'production') issues.push(...productionIssues(parsed, env));
   if (issues.length > 0) throw new ConfigError(issues);
 
@@ -557,6 +632,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       refreshTokenTtlDays: parsed.REFRESH_TOKEN_TTL_DAYS,
       publicRegistration: parsed.AUTH_PUBLIC_REGISTRATION,
     },
+    members: { minimumAge: parsed.MEMBER_MIN_AGE },
     security: { hmacSecret: parsed.HMAC_SECRET },
     gemini: {
       apiKey: parsed.GEMINI_API_KEY,
@@ -578,6 +654,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
         enabled: parsed.SUBSCRIPTION_LIFECYCLE_ENABLED,
         intervalMs: parsed.SUBSCRIPTION_LIFECYCLE_INTERVAL_MS,
       },
+      revenueCat,
     },
     media: { r2, heicEnabled: parsed.IMAGE_HEIC_ENABLED, privateMedia: privateMedia.config },
     rateLimit: {

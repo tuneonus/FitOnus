@@ -1,12 +1,13 @@
 import React from 'react';
 import Image from 'next/image';
+import { BRAND } from '@/lib/brand';
 
 interface BrandMarkProps {
   size?: number;
   className?: string;
 }
 
-/** Approved OnusFit app mark, shown on a light tile exactly like the mobile app. */
+/** Approved FitOnus app mark, shown on a light tile exactly like the mobile app. */
 export function BrandMark({ size = 32, className = '' }: BrandMarkProps) {
   return (
     <span
@@ -14,8 +15,8 @@ export function BrandMark({ size = 32, className = '' }: BrandMarkProps) {
       style={{ width: size, height: size, borderRadius: Math.round(size * 0.26) }}
     >
       <Image
-        src="/brand/onusfit-mark.png"
-        alt="OnusFit"
+        src="/brand/fitonus-mark.png"
+        alt={BRAND.productName}
         width={size}
         height={size}
         priority

@@ -7,6 +7,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
 } from '../utils/auth-schemas';
+import { BRAND } from '../../../shared/constants/brand';
 
 export type LoginRequest = z.infer<typeof loginSchema>;
 export type RegisterRequest = z.infer<typeof registerSchema>;
@@ -109,6 +110,8 @@ export const AuthRepository = {
       email: data.email.trim().toLowerCase(),
       displayName: data.name.trim(),
       password: data.password,
+      // The sign-up screen requires the Terms checkbox before calling this; the server records this version.
+      acceptedTermsVersion: BRAND.legal.termsVersion,
     });
 
     const tokens: AuthTokens = {

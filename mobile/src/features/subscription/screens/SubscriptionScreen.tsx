@@ -1,6 +1,6 @@
 import React from 'react';
 import { RefreshControl, Text, View } from 'react-native';
-import { Crown, Gauge, Gift, Receipt, Send, Sparkles } from 'lucide-react-native';
+import { Crown, Gauge, Gift, Receipt, RotateCcw, Send, Settings2, Sparkles } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
 import {
   GlassButton,
@@ -25,6 +25,10 @@ import {
   subscriptionStatus,
 } from '../utils/subscription-format';
 import { useSubscriptionStyles } from './subscription.styles';
+import { showToast } from '@/shared/stores/toastStore';
+import { classifyPurchaseError, manageUnavailableMessage, storeNote } from '../billing/billing-logic';
+import { billingStore, isBillingEnabled } from '../billing/revenuecat-client';
+import { useManageSubscription, useRestorePurchases } from '../billing/use-billing';
 
 function Detail({ label, value }: { label: string; value: string }) {
   const { s } = useSubscriptionStyles();
@@ -44,6 +48,54 @@ export function SubscriptionScreen() {
   const requests = useAccessRequests();
   const pending = pendingRequest(requests.items);
   const now = useNow();
+  const billingOn = isBillingEnabled();
+  const manage = useManageSubscription();
+  const restore = useRestorePurchases();
+  const storeSub = me.data?.available && me.data.data.subscription?.provider === 'revenuecat';
+
+  // Store rows (M08-A Test Store, M08-C Google Play). Cancelling happens in the store; the plan shown
+  // above only changes when the backend reports it.
+  const manageRow = {
+    key: 'manage',
+    icon: Settings2,
+    color: g.blue,
+    tint: '#16335E',
+    title: 'Manage or Cancel Subscription',
+    subtitle: 'Opens your store subscription settings',
+    onPress: () => {
+      if (manage.isPending) return;
+      manage.mutate(undefined, {
+        onSuccess: (opened) => {
+          if (!opened) showToast({ message: manageUnavailableMessage(billingStore()) });
+        },
+        onError: (error) => showToast({ message: classifyPurchaseError(error).message }),
+      });
+    },
+  };
+  const restoreRow = {
+    key: 'restore',
+    icon: RotateCcw,
+    color: g.green,
+    tint: '#15402B',
+    title: 'Restore Purchases',
+    subtitle: restore.isPending ? 'Restoring…' : 'Recover a subscription bought on this account',
+    onPress: () => {
+      if (restore.isPending) return;
+      restore.mutate(undefined, {
+        onSuccess: (outcome) =>
+          showToast({
+            message:
+              outcome === 'nothing_to_restore'
+                ? 'No purchases to restore for this account.'
+                : outcome === 'confirmed'
+                  ? 'Purchases restored.'
+                  : 'Purchases restored. Your plan will update once FitOnus confirms it.',
+          }),
+        onError: (error) => showToast({ message: classifyPurchaseError(error).message }),
+      });
+    },
+  };
+  const storeRows = billingOn ? (storeSub ? [manageRow, restoreRow] : [restoreRow]) : [];
 
   const links = (
     <GlassList
@@ -63,7 +115,7 @@ export function SubscriptionScreen() {
           color: g.blue,
           tint: '#16335E',
           title: 'AI Usage',
-          subtitle: 'Weekly and monthly allowances',
+          subtitle: 'Daily and weekly AI usage',
           onPress: () => navigate('aiUsage'),
         },
         {
@@ -85,6 +137,7 @@ export function SubscriptionScreen() {
           badge: pending ? { text: 'Pending', tone: 'warn' } : undefined,
           onPress: () => navigate('accessRequests'),
         },
+        ...storeRows,
       ]}
     />
   );
@@ -168,7 +221,9 @@ export function SubscriptionScreen() {
 
         <View style={[s.row, s.gapSm, { alignItems: 'flex-start' }]}>
           <Sparkles size={u(13)} color={g.amberText} strokeWidth={2.2} />
-          <Text style={[s.note, s.flex]}>Plans are granted by the FitOnus team for now.</Text>
+          <Text style={[s.note, s.flex]}>
+            {billingOn ? storeNote(billingStore()) : 'Plans are granted by the FitOnus team for now.'}
+          </Text>
         </View>
       </>
     );

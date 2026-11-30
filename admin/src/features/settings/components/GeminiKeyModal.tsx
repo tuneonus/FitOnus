@@ -13,6 +13,7 @@ import {
 import { Modal } from '@/components/ui/Modal';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import type { TestGeminiConnectionResponse } from '../types-ai';
+import { BRAND } from '@/lib/brand';
 
 interface GeminiKeyModalProps {
   isOpen: boolean;
@@ -52,7 +53,7 @@ export function GeminiKeyModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Update Gemini API Key"
-      description="Rotate or configure the enterprise Google Gemini API key used by OnusFit backend."
+      description={`Rotate or configure the enterprise Google Gemini API key used by the ${BRAND.productName} backend.`}
       maxWidth="lg"
       footer={
         <div className="flex items-center justify-between w-full">

@@ -4,6 +4,8 @@ tests/fixtures/voice_meal/prompt_cases.json is verified by tests/test_voice_meal
 bump PROMPT_VERSION and regenerate the fixtures whenever the prompt text changes.
 """
 
+from onusfit_ai.shared.contracts.brand import PRODUCT_NAME
+
 PROMPT_VERSION = "voice_meal_v2_multimodal_hardened"
 
 
@@ -21,7 +23,7 @@ def build_prompt(transcript: str | None, lang: str | None, meal_type: str | None
     ]
     context_lines = "\n".join(lines)
     context_block = f"CONTEXT:\n{context_lines}\n" if context_lines else ""
-    return f"""You are OnusFit AI Voice Meal Assistant — an expert dietary analyst, multilingual nutritionist, and food recognition AI.
+    return f"""You are {PRODUCT_NAME} AI Voice Meal Assistant — an expert dietary analyst, multilingual nutritionist, and food recognition AI.
 
 TASK:
 Analyze the meal described either in the audio or in the transcript text.

@@ -88,6 +88,9 @@ export const SUBSCRIPTION_COLUMNS = `id, user_id, plan_code, price_id, billing_p
   provider_subscription_id, status, starts_at, expires_at, auto_renew, cancelled_at, ended_at, revoked_at, revoked_by,
   revoke_reason, granted_by, grant_note, replaces_subscription_id, created_at, updated_at`;
 
+/** How long the expiry sweep waits for a store's renewal webhook after an auto-renewing period ends. */
+export const PROVIDER_RENEWAL_WAIT_MS = 24 * 3_600_000;
+
 const LIVE_STATUS_LIST = LIVE_STATUSES.map((s) => `'${s}'`).join(', ');
 
 const toPlan = (row: PlanRow): SubscriptionPlan => ({
@@ -179,10 +182,23 @@ export class PgSubscriptionRepository implements SubscriptionRepository {
     await this.db.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`subscription:${userId}`]);
   }
 
-  async findLiveSubscription(userId: string, options: { forUpdate?: boolean } = {}): Promise<Subscription | null> {
+  async findLiveSubscriptions(userId: string): Promise<Subscription[]> {
     const { rows } = await this.db.query<SubscriptionRow>(
       `SELECT ${SUBSCRIPTION_COLUMNS} FROM user_subscriptions
         WHERE user_id = $1 AND status IN (${LIVE_STATUS_LIST})
+        ORDER BY created_at, id`,
+      [userId],
+    );
+    return rows.map(toSubscription);
+  }
+
+  async findLiveManagedSubscription(
+    userId: string,
+    options: { forUpdate?: boolean } = {},
+  ): Promise<Subscription | null> {
+    const { rows } = await this.db.query<SubscriptionRow>(
+      `SELECT ${SUBSCRIPTION_COLUMNS} FROM user_subscriptions
+        WHERE user_id = $1 AND provider = 'manual' AND status IN (${LIVE_STATUS_LIST})
         ${options.forUpdate ? 'FOR UPDATE' : ''}`,
       [userId],
     );
@@ -248,8 +264,9 @@ export class PgSubscriptionRepository implements SubscriptionRepository {
     await this.db.query(
       `INSERT INTO subscription_events
          (subscription_id, user_id, event_type, actor_type, actor_user_id, from_plan_code, to_plan_code, from_status,
-          to_status, from_expires_at, to_expires_at, reason, details, occurred_at, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, clock_timestamp())`,
+          to_status, from_expires_at, to_expires_at, reason, details, occurred_at, provider, provider_event_id,
+          created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, clock_timestamp())`,
       [
         event.subscriptionId,
         event.userId,
@@ -265,6 +282,8 @@ export class PgSubscriptionRepository implements SubscriptionRepository {
         event.reason ?? null,
         JSON.stringify(event.details ?? {}),
         event.occurredAt,
+        event.provider ?? null,
+        event.providerEventId ?? null,
       ],
     );
   }
@@ -289,13 +308,18 @@ export class PgSubscriptionRepository implements SubscriptionRepository {
   }
 
   async claimElapsed(now: Date, limit: number): Promise<Subscription[]> {
+    // An auto-renewing store subscription is normally renewed (or expired) by its provider's webhook, which can
+    // arrive after the period ends. Access already stops at expires_at, but the terminal 'expired' transition and the
+    // member's "plan has ended" notice wait PROVIDER_RENEWAL_WAIT for that webhook, so a slightly late renewal does
+    // not end and restart the subscription.
     const { rows } = await this.db.query<SubscriptionRow>(
       `SELECT ${SUBSCRIPTION_COLUMNS} FROM user_subscriptions
         WHERE status IN (${LIVE_STATUS_LIST}) AND expires_at <= $1
+          AND (provider = 'manual' OR NOT auto_renew OR expires_at <= $1 - make_interval(secs => $3::double precision))
         ORDER BY expires_at
         LIMIT $2
         FOR UPDATE SKIP LOCKED`,
-      [now, limit],
+      [now, limit, PROVIDER_RENEWAL_WAIT_MS / 1000],
     );
     return rows.map(toSubscription);
   }

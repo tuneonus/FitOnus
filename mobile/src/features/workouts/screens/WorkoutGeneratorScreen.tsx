@@ -19,8 +19,10 @@ import { StatusBanner } from '../../../shared/components/ui/StatusBanner';
 import { showToast } from '../../../shared/stores/toastStore';
 import { useHealthStore } from '../../health-integration/store/healthStore';
 import { useProfileSetupStore } from '../../onboarding/store/profileSetupStore';
+import { gapFillPatch } from '../../onboarding/utils/onboarding';
+import { useProfile, useUpdateProfile } from '../../profile/hooks/use-profile';
 import { WorkoutBlock } from '../../ai-coach/components/blocks/WorkoutBlock';
-import { generateWorkoutPlan } from '../services/workoutPlanGenerator';
+import { generateWorkoutPlan, WorkoutGenerationRefusedError } from '../services/workoutPlanGenerator';
 import { workoutApi } from '../api/workout-api';
 import { refreshFitnessQueries } from '@/services/fitness-refresh';
 import { captureUserSession } from '@/services/user-session';
@@ -54,13 +56,17 @@ export function WorkoutGeneratorScreen() {
   const [equipment, setEquipment] = useState<string[]>(profile.equipment || ['Dumbbells', 'Bench']);
   const [phase, setPhase] = useState<'form' | 'generating' | 'result' | 'error'>('form');
   const [saving, setSaving] = useState(false);
+  const [refusal, setRefusal] = useState<WorkoutGenerationRefusedError | null>(null);
   const [result, setResult] = useState<WorkoutSession | null>(null);
   const [rationale, setRationale] = useState<string[]>([]);
   const { data: dashboard } = useDashboard();
+  const { data: serverProfile } = useProfile();
+  const { mutate: updateProfile } = useUpdateProfile();
   const recovery = dashboard?.summary.recoveryScore;
   const hasRecovery = recovery != null;
 
   const generate = async () => {
+    setRefusal(null);
     setPhase('generating');
     if (status === 'offline') {
       setPhase('error');
@@ -81,7 +87,11 @@ export function WorkoutGeneratorScreen() {
         `Equipment preference: ${equipment.join(', ')}. Review each movement and adjust your plan before training.`,
       ]);
       setPhase('result');
-    } catch {
+      // Progressive profile completion: remember these choices where the profile has none (best effort).
+      const patch = serverProfile && gapFillPatch(serverProfile, { equipment, durationMin: duration });
+      if (serverProfile && patch) updateProfile({ version: serverProfile.version, ...patch });
+    } catch (err) {
+      if (err instanceof WorkoutGenerationRefusedError) setRefusal(err);
       setPhase('error');
     }
   };
@@ -215,9 +225,8 @@ export function WorkoutGeneratorScreen() {
           <StatusBanner
             tone="error"
             title="Couldn’t generate a plan"
-            body="Review your choices and connection, then try creating your plan again."
-            actionLabel="Retry"
-            onAction={generate}
+            body={refusal?.message ?? 'Review your choices and connection, then try creating your plan again.'}
+            {...(refusal ? {} : { actionLabel: 'Retry', onAction: generate })}
           />
         )}
 

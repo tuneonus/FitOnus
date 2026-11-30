@@ -15,6 +15,8 @@ Use each component's `package.json` and lockfile for installed versions. The num
 
 Backend feature modules use `domain`, `application`, `infrastructure`, and `interface` layers. Import other modules through their public `index.ts`; wire implementations in composition roots. Mobile and admin changes belong with their feature. Reuse shared UI and API clients.
 
+Brand metadata (product name, support email, website and legal links) comes from `brand/brand.json`; edit it and run `node brand/sync.mjs` instead of editing the generated copies. See [brand configuration](brand/README.md).
+
 Keep migrations, tests, environment templates, assets, and build configuration. Keep local credentials and backups out of commits. Documentation changes do not require running database cleanup, seeding, migrations, or deployment commands.
 
 ## Verification

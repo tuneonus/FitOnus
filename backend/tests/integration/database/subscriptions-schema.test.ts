@@ -485,7 +485,7 @@ describe('UTC allowance periods (migration 0037)', () => {
   });
 
   it('rejects an unknown period', async () => {
-    await rejectsWith(periodStart('daily', '2026-11-30T00:00:00Z'), '22023');
+    await rejectsWith(periodStart('quarterly', '2026-11-30T00:00:00Z'), '22023');
   });
 });
 
@@ -505,7 +505,7 @@ describe('AI allowance policies and adjustments (migration 0037)', () => {
     await policy('free', 'weekly');
     await policy('free', 'monthly');
     await rejectsWith(policy('free', 'weekly'), UNIQUE);
-    await rejectsWith(policy('pro', 'daily'), CHECK);
+    await rejectsWith(policy('pro', 'quarterly'), CHECK);
     await rejectsWith(policy('pro', 'weekly', '{80,90,100}', -1), CHECK);
   });
 

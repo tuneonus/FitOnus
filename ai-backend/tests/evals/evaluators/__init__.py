@@ -1,4 +1,4 @@
-"""Evaluation metrics package for OnusFit AI."""
+"""Evaluation metrics package for FitOnus AI."""
 
 from tests.evals.evaluators.agent_advanced import AdvancedAgentEvaluator
 from tests.evals.evaluators.judge import (

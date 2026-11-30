@@ -43,6 +43,7 @@ from onusfit_ai.shared.checkpointing.runtime import (
 )
 from onusfit_ai.shared.config import Settings, configuration_problems, get_settings, is_production
 from onusfit_ai.shared.config.checkpointing import checkpoint_problems, read_checkpoint_settings
+from onusfit_ai.shared.contracts.brand import PRODUCT_NAME
 from onusfit_ai.shared.contracts.common import AudioInput, ImageInput, ModelSelection
 from onusfit_ai.shared.errors import register_error_handlers
 from onusfit_ai.shared.health import router as health_router
@@ -301,7 +302,7 @@ def create_app() -> FastAPI:
     internal service invoked exclusively by the Node.js backend.
     """
     app = FastAPI(
-        title="OnusFit AI Backend",
+        title=f"{PRODUCT_NAME} AI Backend",
         version=__version__,
         docs_url=None,
         redoc_url=None,

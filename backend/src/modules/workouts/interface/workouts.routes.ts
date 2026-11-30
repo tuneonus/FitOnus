@@ -29,6 +29,7 @@ import {
   deleteAiPlanThreadRequest,
   aiPlanThreadSchema,
   aiPlanThreadSummarySchema,
+  exerciseTaxonomySchema,
 } from './workouts.schemas.js';
 
 const tags = ['Workouts'];
@@ -54,6 +55,26 @@ export function createWorkoutMemberRoutes(basePath: string, controller: WorkoutM
           paginated: true,
         },
         handler: controller.listExercises,
+      }),
+
+      // 1b. Exercise taxonomy (registered before /exercises/:id so "taxonomy" is never taken for an id)
+      defineRoute({
+        method: 'get',
+        path: '/exercises/taxonomy',
+        summary: 'List exercise filter taxonomy',
+        description:
+          'Active muscle groups and equipment, in display order, with how many library exercises use each. Use a ' +
+          "term's slug as the muscle or equipment filter of GET /exercises (muscleRole=primary|secondary narrows " +
+          'the muscle filter).',
+        tags,
+        access: { kind: 'authenticated' },
+        response: {
+          status: 200,
+          description: 'Exercise taxonomy',
+          message: 'Exercise taxonomy retrieved successfully',
+          schema: exerciseTaxonomySchema,
+        },
+        handler: controller.getExerciseTaxonomy,
       }),
 
       // 2. Get Exercise Detail

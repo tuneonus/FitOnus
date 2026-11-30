@@ -51,7 +51,8 @@ describe('monetization end to end (real container + PostgreSQL, fake FCM)', () =
   const weekly = async (auth: LoggedIn) => {
     const res = await api().get(`${BASE}/me/ai-allowance`).set(auth.auth);
     expect(res.status).toBe(200);
-    return { planCode: res.body.data.planCode as string, ...res.body.data.windows[0] };
+    const window = (res.body.data.windows as { period: string; unitsUsed: number }[]).find((w) => w.period === 'weekly')!;
+    return { planCode: res.body.data.planCode as string, ...window };
   };
   const me = async (auth: LoggedIn) => (await api().get(`${BASE}/me`).set(auth.auth)).body.data;
   const runLifecycle = async () => (await ctx.container.subscriptions!.lifecycleWorker!.runOnce())!;

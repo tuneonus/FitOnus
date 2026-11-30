@@ -323,7 +323,7 @@ describe('admin subscriptions API over HTTP (real container + PostgreSQL)', () =
         .send({ unitLimit: 10, warningThresholds: [0] });
       expect(badThreshold.status).toBe(400);
       const badPeriod = await api()
-        .put(`${BASE}/plans/plus/allowances/daily`)
+        .put(`${BASE}/plans/plus/allowances/quarterly`)
         .set(admin.auth)
         .send({ unitLimit: 10 });
       expect(badPeriod.status).toBe(400);

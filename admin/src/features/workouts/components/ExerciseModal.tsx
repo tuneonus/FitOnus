@@ -15,36 +15,106 @@ import {
   initialUploadedImage,
   isHttpUrl,
 } from '../image-logic';
-import type { Exercise, CreateExerciseInput, UpdateExerciseInput } from '../types';
+import {
+  assignableTerms,
+  initialEquipmentId,
+  initialMuscleSelection,
+  namesForIds,
+  toggleMuscle,
+  type MuscleSelection,
+} from '../taxonomy-logic';
+import type {
+  Exercise,
+  CreateExerciseInput,
+  ExerciseTaxonomy,
+  MuscleRole,
+  TaxonomyTerm,
+  UpdateExerciseInput,
+} from '../types';
+import { BRAND } from '@/lib/brand';
 
 interface ExerciseModalProps {
   isOpen: boolean;
   onClose: () => void;
   exercise: Exercise | null; // null for Create, non-null for Edit
   onSubmit: (data: CreateExerciseInput | UpdateExerciseInput) => Promise<void>;
+  /** Managed muscle groups and equipment the exercise is assigned from. */
+  taxonomy: ExerciseTaxonomy;
+  isTaxonomyLoading: boolean;
+}
+
+/** Toggle chips for one muscle role. A muscle chosen in the other role is taken out of it (backend rule). */
+function MuscleRolePicker({
+  role,
+  label,
+  terms,
+  selection,
+  onToggle,
+}: {
+  role: MuscleRole;
+  label: string;
+  terms: readonly TaxonomyTerm[];
+  selection: MuscleSelection;
+  onToggle: (id: string, role: MuscleRole) => void;
+}) {
+  const chosen = selection[role];
+  return (
+    <fieldset>
+      <legend className="field-label">{label}</legend>
+      {terms.length === 0 ? (
+        <p className="text-xs text-ink-400">No muscle groups yet. Add them in the Taxonomy tab.</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {terms.map((term) => {
+            const selected = chosen.includes(term.id);
+            const position = chosen.indexOf(term.id) + 1;
+            return (
+              <button
+                key={term.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => onToggle(term.id, role)}
+                className={`btn btn-sm ${selected ? 'btn-primary' : 'btn-secondary'}`}
+              >
+                {selected && chosen.length > 1 ? `${position}. ` : ''}
+                {term.name}
+                {term.isActive ? '' : ' (inactive)'}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </fieldset>
+  );
 }
 
 function ExerciseForm({
   exercise,
   onClose,
   onSubmit,
+  taxonomy,
 }: {
   exercise: Exercise | null;
   onClose: () => void;
   onSubmit: (data: CreateExerciseInput | UpdateExerciseInput) => Promise<void>;
+  taxonomy: ExerciseTaxonomy;
 }) {
   const isEditing = Boolean(exercise);
 
   const [name, setName] = useState(exercise?.name || '');
   const [description, setDescription] = useState(exercise?.description || '');
   const [category, setCategory] = useState<string>(exercise?.category || 'strength');
-  const [primaryMuscles, setPrimaryMuscles] = useState(
-    exercise?.primaryMuscles?.join(', ') || exercise?.primaryMuscle || 'Chest'
-  );
-  const [secondaryMuscles, setSecondaryMuscles] = useState(
-    exercise?.secondaryMuscles?.join(', ') || ''
-  );
-  const [equipment, setEquipment] = useState(exercise?.equipment || 'Barbell');
+  // Muscles and equipment are picked from the managed taxonomy by term id; names are sent, as the API expects.
+  const [initialMuscles] = useState(() => initialMuscleSelection(exercise, taxonomy.muscleGroups));
+  const [muscles, setMuscles] = useState<MuscleSelection>(initialMuscles.selection);
+  const [equipmentId, setEquipmentId] = useState(() => initialEquipmentId(exercise, taxonomy.equipment));
+  // Inactive terms stay pickable only when this exercise already has them.
+  const muscleOptions = assignableTerms(taxonomy.muscleGroups, [
+    ...initialMuscles.selection.primary,
+    ...initialMuscles.selection.secondary,
+  ]);
+  const [initialEquipment] = useState(equipmentId);
+  const equipmentOptions = assignableTerms(taxonomy.equipment, initialEquipment ? [initialEquipment] : []);
   const [difficulty, setDifficulty] = useState<Exercise['difficulty']>(
     exercise?.difficulty || 'intermediate'
   );
@@ -75,13 +145,14 @@ function ExerciseForm({
       return;
     }
 
-    const parsedPrimary = primaryMuscles
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
+    const parsedPrimary = namesForIds(muscles.primary, taxonomy.muscleGroups);
     if (parsedPrimary.length === 0) {
-      setError('At least one primary muscle is required.');
+      setError('Choose at least one primary muscle group.');
+      return;
+    }
+    const equipmentName = taxonomy.equipment.find((term) => term.id === equipmentId)?.name;
+    if (!equipmentName) {
+      setError('Choose the equipment.');
       return;
     }
 
@@ -111,10 +182,7 @@ function ExerciseForm({
     setError(null);
 
     try {
-      const parsedSecondary = secondaryMuscles
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const parsedSecondary = namesForIds(muscles.secondary, taxonomy.muscleGroups);
 
       const parsedTips = tips
         .split('\n')
@@ -133,7 +201,7 @@ function ExerciseForm({
         primaryMuscles: parsedPrimary,
         primaryMuscle: parsedPrimary[0],
         secondaryMuscles: parsedSecondary,
-        equipment: equipment.trim(),
+        equipment: equipmentName,
         difficulty,
         isCompound,
         instructions: parsedInstructions,
@@ -198,50 +266,52 @@ function ExerciseForm({
         </div>
       </div>
 
-      {/* Row 2: Primary Muscles, Secondary Muscles, Equipment, Difficulty */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-        <div>
-          <label htmlFor="exercisemodal-field-3" className="field-label">
-            Primary Muscles *
-          </label>
-          <input
-            id="exercisemodal-field-3"
-            type="text"
-            required
-            value={primaryMuscles}
-            onChange={(e) => setPrimaryMuscles(e.target.value)}
-            placeholder="e.g. Chest, Triceps"
-            className="input"
-          />
-        </div>
+      {/* Row 2: Muscle groups (primary and secondary), from the managed taxonomy */}
+      <div className="space-y-3">
+        {initialMuscles.unmatched.length > 0 && (
+          <div className="alert alert-warning">
+            Saved muscles without a managed term: {initialMuscles.unmatched.join(', ')}. Add them in the Taxonomy tab
+            or choose terms below; they are replaced when you save.
+          </div>
+        )}
+        <MuscleRolePicker
+          role="primary"
+          label="Primary muscles *"
+          terms={muscleOptions}
+          selection={muscles}
+          onToggle={(id, role) => setMuscles((current) => toggleMuscle(current, id, role))}
+        />
+        <MuscleRolePicker
+          role="secondary"
+          label="Secondary muscles"
+          terms={muscleOptions}
+          selection={muscles}
+          onToggle={(id, role) => setMuscles((current) => toggleMuscle(current, id, role))}
+        />
+      </div>
 
-        <div>
-          <label htmlFor="exercisemodal-field-4" className="field-label">
-            Secondary Muscles
-          </label>
-          <input
-            id="exercisemodal-field-4"
-            type="text"
-            value={secondaryMuscles}
-            onChange={(e) => setSecondaryMuscles(e.target.value)}
-            placeholder="e.g. Shoulders, Abs"
-            className="input"
-          />
-        </div>
-
+      {/* Row 3: Equipment, Difficulty */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label htmlFor="exercisemodal-field-5" className="field-label">
-            Equipment
+            Equipment *
           </label>
-          <input
+          <select
             id="exercisemodal-field-5"
-            type="text"
             required
-            value={equipment}
-            onChange={(e) => setEquipment(e.target.value)}
-            placeholder="Barbell, Dumbbell, etc."
+            value={equipmentId}
+            onChange={(e) => setEquipmentId(e.target.value)}
             className="input"
-          />
+          >
+            <option value="" disabled>
+              Choose equipment…
+            </option>
+            {equipmentOptions.map((term) => (
+              <option key={term.id} value={term.id}>
+                {term.isActive ? term.name : `${term.name} (inactive)`}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>
@@ -261,7 +331,7 @@ function ExerciseForm({
         </div>
       </div>
 
-      {/* Row 3: Compound Movement Toggle & Description */}
+      {/* Row 4: Compound Movement Toggle & Description */}
       <div className="flex items-center gap-3 py-1">
         <label className="relative inline-flex items-center cursor-pointer">
           <input
@@ -419,6 +489,8 @@ export function ExerciseModal({
   onClose,
   exercise,
   onSubmit,
+  taxonomy,
+  isTaxonomyLoading,
 }: ExerciseModalProps) {
   const isEditing = Boolean(exercise);
 
@@ -429,16 +501,18 @@ export function ExerciseModal({
       title={isEditing ? 'Edit exercise' : 'Add exercise'}
       description={
         isEditing
-          ? 'Modify verified exercise details in the global OnusFit library.'
+          ? `Modify verified exercise details in the global ${BRAND.productName} library.`
           : 'Add a new verified exercise to the global library with form cues and targets.'
       }
       maxWidth="2xl"
     >
+      {/* Remounted once the taxonomy arrives, so the editor's starting muscles and equipment are matched to terms. */}
       <ExerciseForm
-        key={exercise?.id || 'new'}
+        key={`${exercise?.id || 'new'}:${isTaxonomyLoading ? 'loading' : 'ready'}`}
         exercise={exercise}
         onClose={onClose}
         onSubmit={onSubmit}
+        taxonomy={taxonomy}
       />
     </Modal>
   );

@@ -2,12 +2,18 @@
 
 import React from 'react';
 import { Search, Plus } from 'lucide-react';
+import type { ExerciseTaxonomy, MuscleRole, TaxonomyTerm } from '../types';
 
 interface ExerciseFilterBarProps {
   search: string;
   onSearchChange: (value: string) => void;
+  /** Options for the muscle and equipment filters (values are term slugs). */
+  taxonomy: ExerciseTaxonomy;
   muscle: string;
   onMuscleChange: (value: string) => void;
+  /** '' = either role. */
+  muscleRole: MuscleRole | '';
+  onMuscleRoleChange: (value: MuscleRole | '') => void;
   category: string;
   onCategoryChange: (value: string) => void;
   equipment: string;
@@ -18,11 +24,23 @@ interface ExerciseFilterBarProps {
   onOpenCreateModal: () => void;
 }
 
+/** Filter options from the managed taxonomy, by slug; inactive terms stay filterable for admins and are marked. */
+function termOptions(terms: readonly TaxonomyTerm[]) {
+  return terms.map((term) => (
+    <option key={term.id} value={term.slug}>
+      {term.isActive ? term.name : `${term.name} (inactive)`}
+    </option>
+  ));
+}
+
 export function ExerciseFilterBar({
   search,
   onSearchChange,
+  taxonomy,
   muscle,
   onMuscleChange,
+  muscleRole,
+  onMuscleRoleChange,
   category,
   onCategoryChange,
   equipment,
@@ -47,7 +65,7 @@ export function ExerciseFilterBar({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:flex lg:items-center">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:flex lg:items-center">
         <label htmlFor="exercise-muscle" className="sr-only">Muscle</label>
         <select
           value={muscle}
@@ -56,15 +74,19 @@ export function ExerciseFilterBar({
           className="input lg:w-36"
         >
           <option value="">All muscles</option>
-          <option value="chest">Chest</option>
-          <option value="back">Back</option>
-          <option value="quadriceps">Quadriceps</option>
-          <option value="hamstrings">Hamstrings</option>
-          <option value="glutes">Glutes</option>
-          <option value="shoulders">Shoulders</option>
-          <option value="biceps">Biceps</option>
-          <option value="triceps">Triceps</option>
-          <option value="abdominals">Abdominals</option>
+          {termOptions(taxonomy.muscleGroups)}
+        </select>
+        <label htmlFor="exercise-muscle-role" className="sr-only">Muscle role</label>
+        <select
+          value={muscleRole}
+          onChange={(e) => onMuscleRoleChange(e.target.value as MuscleRole | '')}
+          id="exercise-muscle-role"
+          className="input lg:w-36"
+          disabled={!muscle}
+        >
+          <option value="">Primary or secondary</option>
+          <option value="primary">Primary only</option>
+          <option value="secondary">Secondary only</option>
         </select>
         <label htmlFor="exercise-category" className="sr-only">Category</label>
         <select
@@ -88,12 +110,7 @@ export function ExerciseFilterBar({
           className="input lg:w-36"
         >
           <option value="">All equipment</option>
-          <option value="barbell">Barbell</option>
-          <option value="dumbbell">Dumbbell</option>
-          <option value="cable">Cable</option>
-          <option value="machine">Machine</option>
-          <option value="bodyweight">Bodyweight</option>
-          <option value="kettlebell">Kettlebell</option>
+          {termOptions(taxonomy.equipment)}
         </select>
         <label htmlFor="exercise-difficulty" className="sr-only">Difficulty</label>
         <select

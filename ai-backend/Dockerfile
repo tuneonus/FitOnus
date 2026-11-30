@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Production image for the OnusFit Python AI backend (FastAPI).
+# Production image for the FitOnus Python AI backend (FastAPI).
 # Build context: ai-backend/ (contains requirements.txt, pyproject.toml, README.md, src/).
 #
 # Multi-stage: pinned runtime packages and the application package are installed into an isolated
@@ -29,7 +29,7 @@ RUN /opt/venv/bin/pip install --no-cache-dir --no-deps . \
 
 FROM python:3.12-slim-bookworm AS runtime
 LABEL org.opencontainers.image.title="onusfit-ai-backend" \
-      org.opencontainers.image.description="OnusFit FastAPI AI inference service" \
+      org.opencontainers.image.description="FitOnus FastAPI AI inference service" \
       org.opencontainers.image.source="https://github.com/TuneOnus/FitOnus"
 # Unprivileged user: no shell, no home directory, nothing writable in the image layers.
 RUN groupadd --system --gid 10001 app \

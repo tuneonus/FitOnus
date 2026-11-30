@@ -8,6 +8,7 @@ import { Stepper } from '@/shared/components/ui/Stepper';
 import { SegmentedControl } from '@/shared/components/ui/SegmentedControl';
 import { showToast } from '@/shared/stores/toastStore';
 import { ProfileSetup, useProfileSetupStore } from '../../onboarding/store/profileSetupStore';
+import { birthdayString } from '../../onboarding/utils/onboarding';
 import { useTheme } from '@/hooks/use-theme';
 import { useProfile, useUpdateProfile } from '../hooks/use-profile';
 import { useAuthStore } from '@/features/auth/stores/auth-store';
@@ -27,9 +28,7 @@ export function PersonalInfoScreen() {
   const [draft, setDraft] = useState({
     name: store.name,
     sex: store.sex,
-    dob: `${store.dobYear}-${String(store.dobMonth).padStart(2, '0')}-${String(
-      store.dobDay,
-    ).padStart(2, '0')}`,
+    dob: birthdayString(store) ?? '',
     heightCm: store.heightCm,
     weightKg: store.weightKg,
   });
@@ -41,9 +40,7 @@ export function PersonalInfoScreen() {
       setDraft({
         name: serverProfile.name || store.name,
         sex: serverProfile.sex || store.sex,
-        dob:
-          serverProfile.dateOfBirth ||
-          `${store.dobYear}-${String(store.dobMonth).padStart(2, '0')}-${String(store.dobDay).padStart(2, '0')}`,
+        dob: serverProfile.dateOfBirth || birthdayString(store) || '',
         heightCm: serverProfile.heightCm ?? store.heightCm,
         weightKg: serverProfile.currentWeightKg ?? store.weightKg,
       });
@@ -56,6 +53,7 @@ export function PersonalInfoScreen() {
       return;
     }
     if (!draft.name.trim()) return setError('Enter your name.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.dob)) return setError('Enter your date of birth as YYYY-MM-DD.');
     const [y = 1995, m = 6, d = 15] = draft.dob.split('-').map(Number);
 
     if (isAuthenticated && serverProfile) {
@@ -123,7 +121,7 @@ export function PersonalInfoScreen() {
 
       <View style={styles.fieldBlock}>
         <Text style={[styles.fieldLabel, { color: colors.ink }]}>
-          Sex (used for calorie estimates)
+          Gender (used for calorie estimates)
         </Text>
         <SegmentedControl<ProfileSetup['sex']>
           options={[

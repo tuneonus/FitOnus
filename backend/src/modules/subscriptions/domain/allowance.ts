@@ -1,21 +1,22 @@
 /**
  * Subscription AI allowance rules (Monetization M03). Pure: no I/O, no clock.
  *
- * - Allowances are weighted units shared by all AI features, per plan, over UTC windows: weekly = Monday 00:00
- *   UTC to the next Monday, monthly = the 1st 00:00 UTC to the next 1st. A plan may have both; both are enforced.
- *   Yearly subscriptions use the monthly window, so they reset every month.
+ * - Allowances are weighted units shared by all AI features, per plan, over UTC windows: daily = midnight, weekly =
+ *   Monday midnight, monthly = the 1st midnight. Each active policy has its own database enforcement switch;
+ *   billing period does not change these calendar boundaries.
  * - The same boundaries are implemented in SQL by ai_allowance_period_start() (migration 0037).
  * - No limit is built in: a plan without a policy has no window and only the daily abuse limits apply.
  */
 
-export type AllowancePeriod = 'weekly' | 'monthly';
-export const ALLOWANCE_PERIODS: readonly AllowancePeriod[] = ['weekly', 'monthly'];
+export type AllowancePeriod = 'daily' | 'weekly' | 'monthly';
+export const ALLOWANCE_PERIODS: readonly AllowancePeriod[] = ['daily', 'weekly', 'monthly'];
 
 export interface AllowancePolicy {
   planCode: string;
   period: AllowancePeriod;
   unitLimit: number;
   warningThresholds: readonly number[];
+  isEnforced: boolean;
 }
 
 export interface AllowanceAdjustment {
@@ -38,9 +39,6 @@ export interface AllowanceWindow {
   warningThresholds: readonly number[];
 }
 
-/** Applied when a policy has no thresholds stored (the column defaults to the same values). */
-export const DEFAULT_WARNING_THRESHOLDS: readonly number[] = [80, 90, 100];
-
 const DAY_MS = 86_400_000;
 const isoDay = (instant: Date): string => instant.toISOString().slice(0, 10);
 
@@ -48,6 +46,10 @@ const isoDay = (instant: Date): string => instant.toISOString().slice(0, 10);
 export function utcPeriodBounds(period: AllowancePeriod, now: Date): { start: Date; end: Date } {
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth();
+  if (period === 'daily') {
+    const start = new Date(Date.UTC(year, month, now.getUTCDate()));
+    return { start, end: new Date(start.getTime() + DAY_MS) };
+  }
   if (period === 'monthly') {
     return { start: new Date(Date.UTC(year, month, 1)), end: new Date(Date.UTC(year, month + 1, 1)) };
   }
@@ -80,6 +82,8 @@ export function resolveAllowanceWindows(input: {
 
   for (const period of ALLOWANCE_PERIODS) {
     const policy = policies.find((p) => p.period === period);
+    // A disabled policy also disables member overrides for this period; consumption is still recorded.
+    if (policy?.isEnforced === false) continue;
     const forPeriod = adjustments.filter((a) => a.period === period);
     const override = forPeriod
       .filter((a) => a.adjustmentType === 'override' && inForce(a, now))
@@ -97,8 +101,7 @@ export function resolveAllowanceWindows(input: {
       periodStart: isoDay(start),
       periodEnd: isoDay(end),
       unitLimit: base + bonus,
-      warningThresholds:
-        policy && policy.warningThresholds.length > 0 ? policy.warningThresholds : DEFAULT_WARNING_THRESHOLDS,
+      warningThresholds: policy?.warningThresholds ?? [],
     });
   }
   return windows;

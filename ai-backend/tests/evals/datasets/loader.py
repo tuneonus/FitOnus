@@ -1,4 +1,4 @@
-"""Dataset loader and schema validation utility for OnusFit AI benchmark benchmarks."""
+"""Dataset loader and schema validation utility for FitOnus AI benchmark benchmarks."""
 
 import hashlib
 import json

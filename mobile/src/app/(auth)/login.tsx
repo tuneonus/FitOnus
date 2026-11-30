@@ -16,6 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { AuthService } from '@/features/auth/services/auth-service';
 import { loginSchema } from '@/features/auth/utils/auth-schemas';
 import { LoginRequest } from '@/features/auth/api/auth-repository';
+import { BRAND } from '../../shared/constants/brand';
 
 export default function LoginScreen() {
   const { colors } = useTheme();
@@ -61,7 +62,7 @@ export default function LoginScreen() {
             <Logo size={64} />
           </View>
           <Text variant="displaySmall" style={styles.title}>Welcome Back</Text>
-          <Text variant="bodyLarge" color="textSecondary">Sign in to continue to FitOnus</Text>
+          <Text variant="bodyLarge" color="textSecondary">{`Sign in to continue to ${BRAND.productName}`}</Text>
         </View>
 
         {globalError && (

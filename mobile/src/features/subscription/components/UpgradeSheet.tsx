@@ -48,7 +48,7 @@ export function UpgradeSheet({
   const description =
     window && pct != null
       ? `You've used ${pct}% of your ${window.period} AI allowance${countdown ? `. It resets in ${countdown}.` : '.'}`
-      : 'A bigger plan gives you a larger weekly and monthly AI allowance.';
+      : 'Compare daily and weekly AI access across plans.';
 
   return (
     <BottomSheet

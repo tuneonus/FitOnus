@@ -26,6 +26,7 @@ import {
   type NotificationKind,
   type NotificationSchedule,
 } from '../types/notification';
+import { BRAND } from '../../../shared/constants/brand';
 
 const workoutTimes = [
   '6:00 AM',
@@ -346,7 +347,7 @@ export function NotificationPreferencesScreen() {
       </View>
 
       {/* Updates sent by FitOnus (push + inbox). Each choice is saved to the server. */}
-      <Text style={[styles.sectionHeading, { color: colors.muted }]}>Updates from FitOnus</Text>
+      <Text style={[styles.sectionHeading, { color: colors.muted }]}>{`Updates from ${BRAND.productName}`}</Text>
       <View
         style={[
           styles.listCard,

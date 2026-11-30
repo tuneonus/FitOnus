@@ -35,6 +35,7 @@ function setup() {
     period: 'monthly',
     unitLimit,
     warningThresholds: [80, 90, 100],
+    isEnforced: true,
     isActive: true,
     createdBy: admin.userId,
     updatedBy: admin.userId,

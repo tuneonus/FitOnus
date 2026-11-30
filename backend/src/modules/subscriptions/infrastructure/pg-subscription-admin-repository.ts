@@ -33,6 +33,7 @@ interface PolicyRow {
   period: AllowancePeriod;
   unit_limit: number;
   warning_thresholds: number[];
+  is_enforced: boolean;
   is_active: boolean;
   created_by: string | null;
   updated_by: string | null;
@@ -67,7 +68,7 @@ interface AdjustmentRow {
 
 const MEMBER_COLUMNS = 'id, email, display_name, role, status, created_at';
 const POLICY_COLUMNS =
-  'id, plan_code, period, unit_limit, warning_thresholds, is_active, created_by, updated_by, created_at, updated_at';
+  'id, plan_code, period, unit_limit, warning_thresholds, is_enforced, is_active, created_by, updated_by, created_at, updated_at';
 const WEIGHT_COLUMNS = 'id, action_type, units, is_active, deactivated_at, created_by, created_at';
 const ADJUSTMENT_COLUMNS =
   'id, user_id, adjustment_type, period, unit_amount, starts_at, ends_at, reason, created_by, revoked_at, revoked_by, created_at';
@@ -87,6 +88,7 @@ const toPolicy = (r: PolicyRow): AllowancePolicyRecord => ({
   period: r.period,
   unitLimit: r.unit_limit,
   warningThresholds: [...r.warning_thresholds].sort((a, b) => a - b),
+  isEnforced: r.is_enforced,
   isActive: r.is_active,
   createdBy: r.created_by,
   updatedBy: r.updated_by,
@@ -184,14 +186,22 @@ export class PgSubscriptionAdminRepository implements SubscriptionAdminRepositor
     planCode: string;
     period: AllowancePeriod;
     unitLimit: number;
-    warningThresholds: readonly number[];
+    warningThresholds?: readonly number[];
+    isEnforced?: boolean;
     actorId: string;
   }): Promise<AllowancePolicyRecord> {
+    const values: unknown[] = [input.planCode, input.period, input.unitLimit, input.actorId];
+    const thresholdsSql =
+      input.warningThresholds === undefined
+        ? 'DEFAULT'
+        : `$${values.push(input.warningThresholds)}::smallint[]`;
+    const enforcementSql =
+      input.isEnforced === undefined ? 'DEFAULT' : `$${values.push(input.isEnforced)}::boolean`;
     const { rows } = await this.db.query<PolicyRow>(
-      `INSERT INTO ai_allowance_policies (plan_code, period, unit_limit, warning_thresholds, created_by, updated_by)
-       VALUES ($1, $2, $3, $4::smallint[], $5, $5)
+      `INSERT INTO ai_allowance_policies (plan_code, period, unit_limit, warning_thresholds, is_enforced, created_by, updated_by)
+       VALUES ($1, $2, $3, ${thresholdsSql}, ${enforcementSql}, $4, $4)
        RETURNING ${POLICY_COLUMNS}`,
-      [input.planCode, input.period, input.unitLimit, input.warningThresholds, input.actorId],
+      values,
     );
     return toPolicy(rows[0]!);
   }

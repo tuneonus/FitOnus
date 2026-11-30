@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useWelcomeTheme, type WelcomePalette } from '../screens/welcome.styles';
+import { BRAND } from '../../../shared/constants/brand';
 
 const gradientStopsFor = (welcomePalette: WelcomePalette) => ({
   photo: [
@@ -31,7 +32,7 @@ export function WelcomeBrand() {
       style={styles.brand}
       accessible
       accessibilityRole="image"
-      accessibilityLabel="FitOnus. AI Fitness and Wellness."
+      accessibilityLabel={`${BRAND.productName}. AI Fitness and Wellness.`}
     >
       <Svg width={36} height={54} viewBox="0 0 44 64" aria-hidden>
         <Path

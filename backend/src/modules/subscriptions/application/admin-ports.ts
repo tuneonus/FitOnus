@@ -17,6 +17,7 @@ export interface AllowancePolicyRecord {
   period: AllowancePeriod;
   unitLimit: number;
   warningThresholds: number[];
+  isEnforced: boolean;
   isActive: boolean;
   createdBy: string | null;
   updatedBy: string | null;
@@ -95,7 +96,8 @@ export interface SubscriptionAdminRepository {
     planCode: string;
     period: AllowancePeriod;
     unitLimit: number;
-    warningThresholds: readonly number[];
+    warningThresholds?: readonly number[];
+    isEnforced?: boolean;
     actorId: string;
   }): Promise<AllowancePolicyRecord>;
 

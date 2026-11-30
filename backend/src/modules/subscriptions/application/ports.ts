@@ -56,6 +56,9 @@ export interface NewSubscriptionEvent {
   reason?: string | null;
   details?: Record<string, unknown>;
   occurredAt: Date;
+  /** Set for events caused by a provider webhook; (provider, providerEventId) is unique, so it is recorded once. */
+  provider?: 'revenuecat' | 'razorpay';
+  providerEventId?: string;
 }
 
 /** A ₹0 billing record documenting a complimentary grant, extension or plan change. */
@@ -96,8 +99,16 @@ export interface SubscriptionRepository {
    * inside a unit of work, before reading the live subscription.
    */
   lockMember(userId: string): Promise<void>;
-  /** The member's single live subscription (any live status), or null. `forUpdate` row-locks it. */
-  findLiveSubscription(userId: string, options?: { forUpdate?: boolean }): Promise<Subscription | null>;
+  /**
+   * Every live subscription of the member (any live status, any provider), oldest first. A member may hold one
+   * complimentary grant and store subscriptions at the same time; entitlement picks the best (migration 0040).
+   */
+  findLiveSubscriptions(userId: string): Promise<Subscription[]>;
+  /**
+   * The member's live administrator-managed (complimentary, provider 'manual') subscription, or null. There is at
+   * most one. `forUpdate` row-locks it.
+   */
+  findLiveManagedSubscription(userId: string, options?: { forUpdate?: boolean }): Promise<Subscription | null>;
 
   insertSubscription(input: NewSubscription): Promise<Subscription>;
   /**

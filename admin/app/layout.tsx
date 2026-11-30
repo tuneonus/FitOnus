@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/features/auth';
 import { ToastProvider } from '@/context/ToastContext';
+import { BRAND } from '@/lib/brand';
 
 export const metadata: Metadata = {
-  title: 'OnusFit Admin',
-  description: 'Administrative console for the OnusFit fitness platform.',
+  title: `${BRAND.productName} Admin`,
+  description: `Administrative console for the ${BRAND.productName} fitness platform.`,
 };
 
 export const dynamic = 'force-dynamic';

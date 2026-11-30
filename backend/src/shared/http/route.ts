@@ -46,6 +46,11 @@ export interface RouteSpec<T> {
    * route keeps the small limit, so this is the only place a bigger limit is granted.
    */
   bodyLimit?: string;
+  /**
+   * Keeps the exact request bytes on `req.rawBody` (e.g. to verify a webhook signature over them). Requires
+   * `bodyLimit`, so the route's own parser (not the application-wide one) reads the body.
+   */
+  rawBody?: boolean;
   /** When true, handler streams directly (e.g. text/event-stream) after setting headers and flushes. */
   streaming?: boolean;
   response: {
@@ -127,8 +132,21 @@ export function buildRouter(routes: readonly AnyRouteSpec[], deps: { authenticat
     const chain: RequestHandler[] = [...(spec.middleware ?? [])];
     if (spec.access.kind !== 'public') chain.push(deps.authenticate);
     if (spec.access.kind === 'permission') chain.push(requirePermission(spec.access.permission));
+    if (spec.rawBody && !spec.bodyLimit) throw new Error(`Route ${spec.path}: rawBody needs bodyLimit`);
     if (spec.bodyLimit) {
-      chain.push(express.json({ limit: spec.bodyLimit, strict: true }));
+      chain.push(
+        express.json({
+          limit: spec.bodyLimit,
+          strict: true,
+          ...(spec.rawBody
+            ? {
+                verify: (req: Request, _res: Response, buf: Buffer) => {
+                  req.rawBody = buf;
+                },
+              }
+            : {}),
+        }),
+      );
       // Body parsers resume the request from stream callbacks, which can drop the async context that carries the
       // correlation id (see bindRequestCorrelation), so it is bound again after this parser.
       chain.push(bindRequestCorrelation);

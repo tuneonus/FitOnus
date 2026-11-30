@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Panel } from '@/components/ui/Panel';
 import type { RecentUserItem } from '../types';
+import { BRAND } from '@/lib/brand';
 
 interface RecentUsersTableProps {
   users: RecentUserItem[];
@@ -16,7 +17,7 @@ export function RecentUsersTable({ users }: RecentUsersTableProps) {
   return (
     <Panel
       title="Recent registrations"
-      description="Latest members to join OnusFit"
+      description={`Latest members to join ${BRAND.productName}`}
       icon={<Users />}
       flush
       actions={

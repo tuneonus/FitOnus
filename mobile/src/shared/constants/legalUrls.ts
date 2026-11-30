@@ -1,9 +1,10 @@
-/** Official TuneOnus web URLs for FitOnus legal and support pages. */
+import { BRAND } from './brand';
+/** Official legal and support pages, from the shared brand configuration (brand/brand.json). */
 export const LEGAL_URLS = {
-  privacy: 'https://www.tuneonus.com/privacy/onusfit',
-  terms: 'https://www.tuneonus.com/onusfit/terms',
-  support: 'https://www.tuneonus.com/onusfit/support',
-  deleteAccount: 'https://www.tuneonus.com/onusfit/delete-account',
-  appWebsite: 'https://www.tuneonus.com/apps/onusfit',
+  privacy: BRAND.urls.privacy,
+  terms: BRAND.urls.terms,
+  support: BRAND.urls.support,
+  deleteAccount: BRAND.urls.deleteAccount,
+  appWebsite: BRAND.urls.website,
 } as const;
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { idempotencyHeadersSchema } from '../../../shared/http/schemas.js';
 import { uploadedPublicImageSchema } from '../../../shared/images/public-image-schema.js';
 import { EXERCISE_DIFFICULTIES } from '../domain/exercise.js';
+import { MUSCLE_ROLES, TAXONOMY_KINDS, TAXONOMY_NAME_MAX_LENGTH } from '../domain/exercise-taxonomy.js';
 import { EXTERNAL_URL_MAX_LENGTH, isExerciseImageKey, isHttpUrl } from '../domain/exercise-image.js';
 import { isWorkoutCoverKey } from '../domain/workout-cover.js';
 import { PR_RECORD_TYPES } from '../domain/personal-record.js';
@@ -19,6 +20,17 @@ export const exerciseViewSchema = z.object({
   primaryMuscles: z.array(z.string()),
   secondaryMuscles: z.array(z.string()),
   equipment: z.string(),
+  // Managed taxonomy terms (migration 0042). The name fields above stay for older clients and the AI tools.
+  muscleGroups: z.array(
+    z.object({
+      id: z.string().uuid(),
+      slug: z.string(),
+      name: z.string(),
+      role: z.enum(MUSCLE_ROLES),
+    }),
+  ),
+  equipmentId: z.string().uuid().nullable(),
+  equipmentSlug: z.string().nullable(),
   category: z.string(),
   difficulty: z.enum(EXERCISE_DIFFICULTIES),
   isCompound: z.boolean(),
@@ -128,13 +140,68 @@ export const workoutSessionViewSchema = z.object({
 export const listExercisesRequest = {
   query: z.object({
     search: z.string().trim().max(100).optional(),
+    // A muscle group slug or name (any case); muscleRole narrows it to primary or secondary use.
     muscle: z.string().trim().optional(),
+    muscleRole: z.enum(MUSCLE_ROLES).optional(),
     category: z.string().trim().optional(),
+    // An equipment slug or name (any case).
     equipment: z.string().trim().optional(),
     difficulty: z.enum(EXERCISE_DIFFICULTIES).optional(),
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
   }),
+};
+
+// --- Exercise taxonomy (muscle groups and equipment) ---
+
+export const taxonomyTermSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  name: z.string(),
+  sortOrder: z.number().int(),
+  isActive: z.boolean(),
+  /** Live (not deleted) exercises using the term. */
+  exerciseCount: z.number().int().nonnegative(),
+});
+
+export const exerciseTaxonomySchema = z.object({
+  muscleGroups: z.array(taxonomyTermSchema),
+  equipment: z.array(taxonomyTermSchema),
+});
+
+const taxonomyNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(TAXONOMY_NAME_MAX_LENGTH)
+  .refine((name) => /[\p{L}\p{N}]/u.test(name), 'Must contain a letter or digit');
+
+const taxonomyKindParams = z.object({ kind: z.enum(TAXONOMY_KINDS) });
+
+export const createTaxonomyTermRequest = {
+  params: taxonomyKindParams,
+  body: z.object({
+    name: taxonomyNameSchema,
+    sortOrder: z.number().int().min(0).max(100_000).optional(),
+  }),
+};
+
+export const updateTaxonomyTermRequest = {
+  params: taxonomyKindParams.extend({ id: z.string().uuid() }),
+  body: z
+    .object({
+      name: taxonomyNameSchema.optional(),
+      sortOrder: z.number().int().min(0).max(100_000).optional(),
+      isActive: z.boolean().optional(),
+    })
+    .refine(
+      (body) => Object.values(body).some((value) => value !== undefined),
+      'Send at least one field to change',
+    ),
+};
+
+export const deleteTaxonomyTermRequest = {
+  params: taxonomyKindParams.extend({ id: z.string().uuid() }),
 };
 
 export const getExerciseRequest = {
@@ -288,6 +355,7 @@ export const createExerciseAdminRequest = {
     instructions: z.array(z.string().trim().min(1)).min(1),
     tips: z.array(z.string().trim()).default([]),
     commonMistakes: z.array(z.string().trim()).default([]),
+    // Names (or slugs) of managed taxonomy terms; unknown or inactive ones are refused with 422.
     primaryMuscles: z.array(z.string().trim().min(1)).min(1),
     secondaryMuscles: z.array(z.string().trim()).default([]),
     equipment: z.string().trim().min(1).max(50),

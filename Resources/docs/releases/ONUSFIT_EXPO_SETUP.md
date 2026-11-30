@@ -1,4 +1,4 @@
-# OnusFit — new Expo project and DEV Internal Testing setup
+# FitOnus — new Expo project and DEV Internal Testing setup
 
 Date: 2026-11-10 (Asia/Kolkata).
 
@@ -11,7 +11,7 @@ The user explicitly approved **project creation and verified linkage only** afte
 | Expo identity | `@tuneonus/onusfit` |
 | Owner | `tuneonus` (`eas whoami` confirmed account Owner access) |
 | New EAS project UUID | `17a2344d-80a9-4fd9-8b88-589ed4801e4b` |
-| App display name | `OnusFit` |
+| App display name | `FitOnus` |
 | Local Expo slug | `onusfit` |
 | Android application ID | `com.tuneonus.onusfit` |
 | iOS bundle ID | `com.tuneonus.onusfit` |
@@ -21,7 +21,7 @@ The user explicitly approved **project creation and verified linkage only** afte
 | EAS environment for this profile | `preview`; this selects server environment variables, not a debug Android variant |
 | Old project retained | `@tuneonus/FitOnus`, UUID `ede4995a-e0ad-4753-9932-e2f9cfabb0bf` |
 
-Creation used the installed supported `eas project:init --account tuneonus --json --non-interactive --no-icon` command in an isolated temporary project context with no previous EAS ID. No `--force`, replacement of the old project, new app scaffolding, dependency installation or signing setup was used. The returned new UUID was independently queried and verified for owner/slug before the repository's ID was replaced. EAS project slug/name is `onusfit`; the app's display name remains `OnusFit` in Expo configuration.
+Creation used the installed supported `eas project:init --account tuneonus --json --non-interactive --no-icon` command in an isolated temporary project context with no previous EAS ID. No `--force`, replacement of the old project, new app scaffolding, dependency installation or signing setup was used. The returned new UUID was independently queried and verified for owner/slug before the repository's ID was replaced. EAS project slug/name is `onusfit`; the app's display name remains `FitOnus` in Expo configuration.
 
 ## Files changed in this setup
 
@@ -63,10 +63,10 @@ Google Play Console registration for this package remains **unverified** because
 Required next gate:
 
 1. Owner checks the intended Play Console account's All apps for `com.tuneonus.onusfit`. If it exists, record its **upload certificate SHA-256** and **app-signing certificate SHA-256** separately from App integrity → App signing.
-2. Confirm the correct identity mapping: OnusFit / owner tuneonus / package com.tuneonus.onusfit / new Expo UUID above. Do not select a TuneStack key or infer approval from an alias.
-3. Explicitly approve either a dedicated new OnusFit upload-key creation/configuration, or use of an existing key identified by its approved public SHA-256. No creation/import/reset happens without that approval.
+2. Confirm the correct identity mapping: FitOnus / owner tuneonus / package com.tuneonus.onusfit / new Expo UUID above. Do not select a TuneStack key or infer approval from an alias.
+3. Explicitly approve either a dedicated new FitOnus upload-key creation/configuration, or use of an existing key identified by its approved public SHA-256. No creation/import/reset happens without that approval.
 4. After approval, store encrypted keystore backups outside this repository and build archive; keep passwords separately in a password manager and a second protected backup. Never paste private material into chat or commit it.
-5. Before any first AAB upload, use `jarsigner -verify /absolute/path/OnusFit.aab` and `keytool -printcert -jarfile /absolute/path/OnusFit.aab` to compare the artifact's public signer against the approved **upload** certificate. Separately confirm package/versionCode and Play's application-signing certificate. Stop on mismatch instead of resetting credentials.
+5. Before any first AAB upload, use `jarsigner -verify /absolute/path/FitOnus.aab` and `keytool -printcert -jarfile /absolute/path/FitOnus.aab` to compare the artifact's public signer against the approved **upload** certificate. Separately confirm package/versionCode and Play's application-signing certificate. Stop on mismatch instead of resetting credentials.
 6. A cloud build requires separate explicit approval after signing is configured. No EAS build/submit/upload was started.
 
 ## Validation

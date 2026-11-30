@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '../../../database/transaction.js';
+import { BRAND } from '../../../config/brand.js';
 import type { UnitOfWork } from '../../../shared/application/unit-of-work.js';
 import { AppError } from '../../../shared/errors/app-error.js';
 import type {
@@ -177,7 +178,7 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
 
     const maintenance = getTypedSetting(map, 'app.maintenance', {
       enabled: false,
-      message: 'OnusFit is currently undergoing scheduled maintenance. Please check back shortly.',
+      message: `${BRAND.productName} is currently undergoing scheduled maintenance. Please check back shortly.`,
       expectedEndTime: null,
     });
 
@@ -187,7 +188,7 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
 
     const forceUpdate = getTypedSetting(map, 'app.force_update', {
       enabled: false,
-      updateMessage: 'A new version of OnusFit is required to continue.',
+      updateMessage: `A new version of ${BRAND.productName} is required to continue.`,
       storeUrl: '',
     });
 
@@ -334,8 +335,9 @@ export class PgAppSettingsRepository implements AppSettingsRepository {
           unitLimit: w.unitLimit,
           unitsUsed: used.rows[i]?.units_used ?? 0,
         }));
-        // A feature weighted 0 costs nothing, so no allowance refuses it.
-        const exhausted = units > 0 ? windowUsage.find((w) => w.unitsUsed + units > w.unitLimit) : undefined;
+        const exhausted = windowUsage.find(
+          (w) => w.unitsUsed >= w.unitLimit || w.unitsUsed + units > w.unitLimit,
+        );
         if (exhausted) return { allowed: false, reason: 'allowance_limit', ...snapshot, window: exhausted };
       }
 

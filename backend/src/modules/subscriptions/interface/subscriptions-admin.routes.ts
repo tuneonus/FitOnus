@@ -196,7 +196,7 @@ export function createSubscriptionsAdminRoutes(
       route({
         method: 'put',
         path: '/plans/:planCode/allowances/:period',
-        summary: "Set a plan's weekly or monthly AI allowance",
+        summary: "Set a plan's daily, weekly or monthly AI allowance",
         description: 'Replaces the active policy (the previous one is kept as history). Applies from the next AI request.',
         access: manage,
         request: setPolicyRequest,
@@ -207,7 +207,7 @@ export function createSubscriptionsAdminRoutes(
       route({
         method: 'delete',
         path: '/plans/:planCode/allowances/:period',
-        summary: "Remove a plan's weekly or monthly AI allowance",
+        summary: "Remove a plan's daily, weekly or monthly AI allowance",
         description: 'Afterwards only the daily abuse limits apply to that plan and period.',
         access: manage,
         request: removePolicyRequest,

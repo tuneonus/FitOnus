@@ -5,9 +5,14 @@ import type { WorkoutAdminController } from './admin-workouts.controller.js';
 import {
   createAdminTemplateRequest,
   createExerciseAdminRequest,
+  createTaxonomyTermRequest,
   deleteAdminTemplateRequest,
   deleteExerciseAdminRequest,
+  deleteTaxonomyTermRequest,
+  exerciseTaxonomySchema,
   exerciseViewSchema,
+  taxonomyTermSchema,
+  updateTaxonomyTermRequest,
   listAdminTemplatesRequest,
   listExercisesRequest,
   updateAdminTemplateRequest,
@@ -94,7 +99,7 @@ export function createWorkoutAdminRoutes(
           message: 'Exercise created successfully',
           schema: exerciseViewSchema,
         },
-        errorStatuses: [400, 401, 403],
+        errorStatuses: [400, 401, 403, 422],
         handler: controller.createExercise,
       }),
 
@@ -113,7 +118,7 @@ export function createWorkoutAdminRoutes(
           message: 'Exercise updated successfully',
           schema: exerciseViewSchema,
         },
-        errorStatuses: [400, 401, 403, 404],
+        errorStatuses: [400, 401, 403, 404, 422],
         handler: controller.updateExercise,
       }),
 
@@ -134,6 +139,83 @@ export function createWorkoutAdminRoutes(
         },
         errorStatuses: [401, 403, 404],
         handler: controller.deleteExercise,
+      }),
+
+      // 3b. Exercise taxonomy: muscle groups and equipment (kind = muscle-groups | equipment)
+      defineRoute({
+        method: 'get',
+        path: '/taxonomy',
+        summary: 'Admin List Exercise Taxonomy',
+        description:
+          'Every muscle group and equipment term, active and inactive, in display order, with the number of live ' +
+          'exercises using each.',
+        tags,
+        access: { kind: 'permission', permission: 'admin:access' },
+        response: {
+          status: 200,
+          description: 'Exercise taxonomy',
+          message: 'Exercise taxonomy retrieved successfully',
+          schema: exerciseTaxonomySchema,
+        },
+        errorStatuses: [401, 403],
+        handler: controller.listTaxonomy,
+      }),
+      defineRoute({
+        method: 'post',
+        path: '/taxonomy/:kind',
+        summary: 'Admin Create Taxonomy Term',
+        description:
+          'Add a muscle group or equipment term. Its slug is derived from the name and never changes. Names are ' +
+          'unique ignoring case (409 TAXONOMY_TERM_EXISTS). Without sortOrder the term goes to the end.',
+        tags,
+        access: { kind: 'permission', permission: 'admin:access' },
+        request: createTaxonomyTermRequest,
+        response: {
+          status: 201,
+          description: 'Term created',
+          message: 'Taxonomy term created successfully',
+          schema: taxonomyTermSchema,
+        },
+        errorStatuses: [400, 401, 403, 409],
+        handler: controller.createTaxonomyTerm,
+      }),
+      defineRoute({
+        method: 'put',
+        path: '/taxonomy/:kind/:id',
+        summary: 'Admin Update Taxonomy Term',
+        description:
+          'Rename, reorder, activate or deactivate a term. A rename shows on every exercise that uses the term. An ' +
+          'inactive term stays on its exercises but cannot be newly assigned and is hidden from member filters.',
+        tags,
+        access: { kind: 'permission', permission: 'admin:access' },
+        request: updateTaxonomyTermRequest,
+        response: {
+          status: 200,
+          description: 'Term updated',
+          message: 'Taxonomy term updated successfully',
+          schema: taxonomyTermSchema,
+        },
+        errorStatuses: [400, 401, 403, 404, 409],
+        handler: controller.updateTaxonomyTerm,
+      }),
+      defineRoute({
+        method: 'delete',
+        path: '/taxonomy/:kind/:id',
+        summary: 'Admin Delete Taxonomy Term',
+        description:
+          'Permanently remove a term that no exercise (including soft-deleted ones) uses. A term in use answers ' +
+          '409 TAXONOMY_TERM_IN_USE: deactivate it instead.',
+        tags,
+        access: { kind: 'permission', permission: 'admin:access' },
+        request: deleteTaxonomyTermRequest,
+        response: {
+          status: 204,
+          description: 'Term deleted',
+          message: 'Taxonomy term deleted successfully',
+          schema: z.object({ success: z.boolean() }),
+        },
+        errorStatuses: [401, 403, 404, 409],
+        handler: controller.deleteTaxonomyTerm,
       }),
 
       // 4. List System Templates

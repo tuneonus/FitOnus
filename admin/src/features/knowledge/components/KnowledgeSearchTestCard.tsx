@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { knowledgeApi } from '../api';
 import type { KnowledgeCategory, KnowledgeSearchResponse } from '../types';
+import { BRAND } from '@/lib/brand';
 
 const SAMPLE_QUERIES = [
   'How many sets per muscle group per week for hypertrophy?',
@@ -85,7 +86,7 @@ export function KnowledgeSearchTestCard() {
             AI Coach Grounding & Hybrid Retrieval Lab
           </h2>
           <p className="text-xs text-ink-400 mt-1">
-            Simulate how the FitOnus AI Coach retrieves knowledge. Executes pgvector dense similarity +
+            Simulate how the {BRAND.productName} AI Coach retrieves knowledge. Executes pgvector dense similarity +
             PostgreSQL full-text search combined via Reciprocal Rank Fusion (RRF).
           </p>
         </div>

@@ -35,7 +35,10 @@ export function usePlans() {
     queryKey: [...SUBSCRIPTION_QUERY_KEYS.plans, userId],
     queryFn: subscriptionApi.getPlans,
     enabled: !!userId,
-    staleTime: 60 * 60_000,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
     retry,
   });
   const fromApi = query.data?.available ? query.data.data.plans : null;
@@ -51,6 +54,8 @@ export function useAiUsage() {
     enabled: !!userId,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
+    refetchOnMount: 'always',
+    refetchInterval: 60_000,
     retry,
   });
 }

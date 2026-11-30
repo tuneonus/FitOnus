@@ -113,6 +113,10 @@ describe('exercise response schemas', () => {
     primaryMuscles: [],
     secondaryMuscles: [],
     equipment: 'barbell',
+    // Taxonomy fields (migration 0042): an exercise not linked to lookup terms yet.
+    muscleGroups: [],
+    equipmentId: null,
+    equipmentSlug: null,
     category: 'strength',
     difficulty: 'beginner',
     isCompound: true,

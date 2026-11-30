@@ -33,6 +33,7 @@ Keep the context needed to maintain the application: agent instructions, product
 - [Engineering roadmap](ai/AI_ENGINEERING_ROADMAP.md)
 - [Complete AI engineering audit](ai/ONUSFIT_AI_ENGINEERING_AUDIT.md)
 - [AI implementation roadmap](ai/ONUSFIT_AI_IMPLEMENTATION_ROADMAP.md)
+- [AI production readiness roadmap (Phase 10 audit)](ai/AI_PRODUCTION_READINESS_ROADMAP.md)
 - [AI learning guides](ai-learning/existing-ai-engineering/00-learning-index.md)
 - [Phase 09: AI Agent Fundamentals](ai-learning/phase-09-ai-agent-fundamentals.md)
 - [Phase 10: LangGraph Agent Workflows](ai-learning/phase-10-langgraph-agent-workflows.md)
@@ -93,6 +94,7 @@ The architecture proposal and roadmap describe planned work. They do not indicat
 ## Operations
 
 - [mobile-release-readiness.md](operations/mobile-release-readiness.md)
+- [user-testing-readiness.md](operations/user-testing-readiness.md): Play Internal Testing on DEV — readiness audit, blockers and remediation phases (2026-11-29)
 - [production-database.md](operations/production-database.md)
 
 ## Release setup
@@ -110,6 +112,7 @@ The architecture proposal and roadmap describe planned work. They do not indicat
 - [api.md](../../backend/docs/api.md)
 - [architecture.md](../../backend/docs/architecture.md)
 - [authentication.md](../../backend/docs/authentication.md)
+- [consents.md](../../backend/docs/consents.md): the three-screen onboarding contract, resume and missing-profile handling, `MEMBER_MIN_AGE` age eligibility, and versioned Terms and health-data consent (migration 0044)
 - [database.md](../../backend/docs/database.md)
 - [deployment.md](../../backend/docs/deployment.md)
 - [design/analytics.md](../../backend/docs/design/analytics.md)
@@ -122,7 +125,8 @@ The architecture proposal and roadmap describe planned work. They do not indicat
 - [new-module-guide.md](../../backend/docs/new-module-guide.md)
 - [private-media.md](../../backend/docs/private-media.md): private member pictures (profile picture, progress photos): the separate private bucket and its credentials, signed-URL reads, ownership rules, the deletion queue and worker, the 50-photo limit, and how to test without real storage
 - [notifications.md](../../backend/docs/notifications.md)
-- [subscriptions.md](../../backend/docs/subscriptions.md): plans, complimentary subscriptions, server-side entitlement, weighted weekly/monthly AI allowances, and the audited administrator API (endpoints, rules, tests)
+- [subscriptions.md](../../backend/docs/subscriptions.md): plans, complimentary subscriptions, server-side entitlement, configurable daily/weekly/monthly weighted AI allowances, and the audited administrator API (endpoints, rules, tests)
+- [revenuecat-webhook.md](../../backend/docs/revenuecat-webhook.md): RevenueCat webhook (Test Store and Google Play sandbox): configuration, app/environment filters, authentication, event handling, ordering, billing records and overlap with complimentary grants
 - [semantic-cache.md](../../backend/docs/semantic-cache.md): the opt-in AI Coach semantic response cache: per-member pgvector similarity lookup and encrypted Redis answers, eligibility and security rules, invalidation, failure handling, configuration, measured cache-path benchmarks and how to run them
 - [agent-memory.md](../../backend/docs/agent-memory.md): AI Coach long-term memory: consent and approval, lifecycle and expiry, supersession (conflict resolution), lexical + vector deduplication, embeddings and hybrid retrieval, background maintenance, tests
 - [redis.md](../../backend/docs/redis.md): optional Redis for multiple API instances (shared rate limits, AI burst limit, coach-stream dedup and encrypted replay, tool-token replay), the fail-open/fail-closed policy per endpoint, key namespaces and TTLs, metrics, Render Key Value deployment, and real-server tests
@@ -134,6 +138,8 @@ The architecture proposal and roadmap describe planned work. They do not indicat
 - [design-system.md](../../mobile/docs/design-system.md): the glass design system: light and dark tokens, layout scale and the shared component kit
 - [push-notifications.md](../../mobile/docs/push-notifications.md)
 - [private-photos.md](../../mobile/docs/private-photos.md): profile picture and progress photos on the phone: signed URLs, image-cache keys and sign-out clearing, upload, picker configuration, and the live screens
+- [revenuecat-test-store.md](../../mobile/docs/revenuecat-test-store.md): RevenueCat Test Store purchases (development builds only): dashboard setup, identity, backend-confirmed entitlement and development build steps
+- [google-play-billing.md](../../mobile/docs/google-play-billing.md): Google Play billing through RevenueCat (M08-C): SDK key by build environment, Play plan changes, sandbox/production separation, and the step-by-step Play Console, RevenueCat, backend and EAS setup
 - [WORKOUT_ASSET_STANDARD.md](WORKOUT_ASSET_STANDARD.md): workout exercise image display, 5:4 aspect ratio standard, static WebP, character consistency, and stable ID mapping
 - [Notification integration patches](../../mobile/docs/notification-integration-patches/)
 

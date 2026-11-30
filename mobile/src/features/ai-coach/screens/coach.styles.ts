@@ -96,6 +96,7 @@ function createCoachStyles(u: DesignUnit, p: GlassTheme) {
     // Composer
     footer: { paddingTop: u(8), paddingHorizontal: u(12), backgroundColor: p.bg },
     composer: { flexDirection: 'row', alignItems: 'center', gap: u(10), width: '100%', maxWidth: GLASS_MAX_LAYOUT_WIDTH - u(24), alignSelf: 'center' },
+    composerNotice: { width: '100%', maxWidth: GLASS_MAX_LAYOUT_WIDTH - u(24), alignSelf: 'center' },
     inputPill: {
       flex: 1,
       minHeight: u(44),

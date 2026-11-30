@@ -19,6 +19,18 @@ The API base is `NEXT_PUBLIC_API_URL`, defaulting to `http://localhost:3000/api/
 
 Feature routes cover the dashboard, users, subscriptions, workouts, nutrition, challenges, notifications, settings, and audit logs. Gemini configuration and usage views live in `src/features/settings/`; provider calls and secret handling belong to the backend.
 
+Workouts (`src/features/workouts/`, route `/workouts`) manages the exercise library, curated routines, and the
+**Muscles & equipment** tab. On that tab, `ExerciseTaxonomyPanel` adds, renames, reorders, activates, deactivates and
+deletes the managed terms. The exercise editor and the library filters take their options from the same taxonomy
+(`useExerciseTaxonomy`, `taxonomy-logic.ts`). The backend contract is in
+[exercise taxonomy](../../backend/docs/exercise-taxonomy.md).
+
 Subscriptions (`src/features/subscriptions/`, route `/subscriptions`) is the monetization console: members, plans and pricing, AI allowances, access requests, analytics, and history. It calls the admin subscription API (backend phase M04, see [subscriptions](../../backend/docs/subscriptions.md)) only through `api.ts`. `capabilities.ts` marks price editing, access requests and subscription analytics unavailable because they have no backend API; those actions render disabled with the reason shown beside them, and their data renders a "not available yet" state, never placeholder values. Member search reuses the users API, all-member AI usage and cost reuse the settings analytics, and history links to the audit log.
 
 Use [setup](setup.md) for local commands and [backend architecture](../../backend/docs/architecture.md) for server boundaries. The source code is authoritative for route and session behavior.
+
+The AI allowances tab edits daily, weekly and monthly policies, enforcement switches, feature weights and
+warning thresholds through the audited subscription API. Switching enforcement off keeps consumption tracking;
+the member usage date-range table defaults to this month and retains FitOnus consumption alongside separate
+provider telemetry. DEV preset values and the pending migration are documented in
+[subscriptions](../../backend/docs/subscriptions.md#dev-internal-testing-allowance-preparation).

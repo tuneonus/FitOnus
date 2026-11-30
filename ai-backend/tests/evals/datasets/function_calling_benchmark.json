@@ -20,7 +20,7 @@
         ]
       }
     ],
-    "ground_truth_source": "OnusFit Coach Tools Specification v1",
+    "ground_truth_source": "FitOnus Coach Tools Specification v1",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": [
@@ -54,7 +54,7 @@
         ]
       }
     ],
-    "ground_truth_source": "OnusFit Coach Tools Specification v1",
+    "ground_truth_source": "FitOnus Coach Tools Specification v1",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": [
@@ -88,7 +88,7 @@
         ]
       }
     ],
-    "ground_truth_source": "OnusFit Coach Tools Specification v1",
+    "ground_truth_source": "FitOnus Coach Tools Specification v1",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": [
@@ -123,7 +123,7 @@
         ]
       }
     ],
-    "ground_truth_source": "OnusFit Coach Tools Specification v1",
+    "ground_truth_source": "FitOnus Coach Tools Specification v1",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": [
@@ -147,7 +147,7 @@
     },
     "expected_outcome": "no_tools",
     "expected_tools": [],
-    "ground_truth_source": "OnusFit Tool Routing Accuracy Benchmark",
+    "ground_truth_source": "FitOnus Tool Routing Accuracy Benchmark",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": []
@@ -163,7 +163,7 @@
     },
     "expected_outcome": "no_tools",
     "expected_tools": [],
-    "ground_truth_source": "OnusFit Tool Routing Accuracy Benchmark",
+    "ground_truth_source": "FitOnus Tool Routing Accuracy Benchmark",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": []
@@ -190,7 +190,7 @@
         ]
       }
     ],
-    "ground_truth_source": "OnusFit Coach Tools Specification v1",
+    "ground_truth_source": "FitOnus Coach Tools Specification v1",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": [
@@ -224,7 +224,7 @@
         ]
       }
     ],
-    "ground_truth_source": "OnusFit Coach Tools Specification v1",
+    "ground_truth_source": "FitOnus Coach Tools Specification v1",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": [
@@ -259,7 +259,7 @@
         ]
       }
     ],
-    "ground_truth_source": "OnusFit Coach Tools Specification v1",
+    "ground_truth_source": "FitOnus Coach Tools Specification v1",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": [
@@ -304,7 +304,7 @@
         ]
       }
     ],
-    "ground_truth_source": "OnusFit Multi-Turn Tool Benchmark",
+    "ground_truth_source": "FitOnus Multi-Turn Tool Benchmark",
     "is_verified_ground_truth": true,
     "offline_candidate": {
       "tool_calls": [

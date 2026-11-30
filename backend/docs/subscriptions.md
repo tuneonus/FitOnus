@@ -3,17 +3,69 @@
 The `subscriptions` module (`src/modules/subscriptions/`) owns plans, member subscriptions, entitlements and the
 weighted AI allowance. Migration `0037_create_subscriptions_and_ai_allowances.sql` creates its tables;
 `0038_create_subscription_access_requests_and_lifecycle_notices.sql` adds access requests and lifecycle notices.
+`0040_add_revenuecat_subscription_sync.sql` lets complimentary and store subscriptions overlap and adds the
+RevenueCat webhook ledger ([revenuecat-webhook.md](revenuecat-webhook.md)).
+
+## DEV internal-testing allowance preparation
+
+Migration `0045_add_daily_ai_allowance_policies.sql` adds daily windows and a separate `is_enforced` switch to each
+policy. It changes no plan values, prices, subscriptions, feature weights, or consumption counters. It is prepared
+only: applying it or changing existing DEV configuration requires separate approval. Do not apply it to production
+as part of this work. Check migration numbering again against other sessions before any approved application.
+
+The pending DEV data is [dev-ai-allowances.json](../scripts/fixtures/dev-ai-allowances.json). It is test/setup data,
+never an application fallback. After separate approval, configure the DEV Admin Panel → Subscriptions → AI allowances:
+
+| Plan | Daily | Weekly | Daily/weekly enforcement | Monthly enforcement |
+| --- | ---: | ---: | --- | --- |
+| Free | 5 | 20 | On | Off |
+| Plus | 15 | 50 | On | Off |
+| Pro | 30 | 100 | On | Off |
+
+Keep the existing monthly value when switching monthly enforcement off. If a monthly policy does not exist,
+create it with enforcement off; its stored limit does not affect admission while off. Keep the configured warning
+thresholds at 80, 90 and 100 percent, and feature weights at Chat 1, Voice Meal 2, Food Photo 3, Workout Generation 5.
+Future changes to these values and switches use the same audited Admin Panel/API; no rebuild is required.
+
+All windows use UTC: daily resets at 00:00 UTC, weekly on Monday at 00:00 UTC, monthly on the first at 00:00 UTC.
+Mobile renders reset timestamps in the device timezone with an offset. It displays daily/weekly percentages,
+Free as Standard AI usage, and paid-plan ratios calculated from live enforced plan policies. Missing, disabled or
+zero Free baselines produce no invented ratio. The plan catalogue and usage refresh on mount/focus and every minute.
+
+Disabling enforcement retains the policy, threshold configuration and consumption history, and disables member
+overrides for that period. Re-enabling checks all consumption already recorded in the current window. Removing a
+policy is different: a standalone member override can still supply that period's limit.
+
+Monthly admin analytics still aggregate the ledger for the selected date range (this month by default), independently
+of the enforcement switches. The member API also retains monthly consumption for compatible clients. FitOnus weighted
+consumption is never calculated from provider requests, tokens, retries or cost. Existing daily request-abuse caps
+in Settings → AI remain separate; for example, a per-feature request cap may be reached before a plan's weighted
+allowance. Review those DEV settings separately if that restricts the intended test scenario.
+
+Missing/corrupt active feature weights fail closed for AI with `AI_UNAVAILABLE`; non-AI routes remain accessible.
+Undispatched failures refund requests and allowance consumption. Dispatched failures stay charged once; retries
+inside one admitted request do not add FitOnus charges. Cache hits refund allowance consumption but retain the
+request count. An exhausted enforced window blocks even a zero-weight AI action; insufficient remaining allowance
+blocks only actions that do not fit. Upgrades and expiration resolve the new plan against existing calendar usage.
+
+Deploying code that reads `is_enforced` requires migration 0045 first. Older mobile builds may not understand daily
+periods; validate the matching DEV build before internal testing. No migration, preset or remote setting is applied
+by the test or build commands, except migrations inside explicitly authorized disposable local test fixtures.
 
 - **Entitlement** is always resolved on the server from `user_subscriptions` at read time. A subscription stops
   granting access at `expires_at` even before the expiry sweep (`ExpireElapsedSubscriptionsUseCase`) records it.
-  Members without a live subscription get the default plan (`free`).
-- **AI allowance**: each AI request costs its feature's weight in units (seeded: `coach_chat` 1, `voice_meal` 2,
-  `meal_photo` 3, `workout_generator` 5). Weekly windows reset Monday 00:00 UTC and monthly windows reset on the 1st at
-  00:00 UTC. The quota ledger is `user_ai_usage.allowance_units`. Semantic-cache hits cost 0 units. The per-feature
-  daily limits (`AI_QUOTA_EXCEEDED`) still apply. An exhausted weekly or monthly window answers `AI_ALLOWANCE_EXCEEDED`.
+  Members without a live subscription get the default plan (`free`). A member may hold one live complimentary
+  subscription and store subscriptions at the same time; the best plan among those that grant access wins (higher
+  tier, then the store subscription, then the later expiry). See
+  [revenuecat-webhook.md](revenuecat-webhook.md#overlap-with-complimentary-grants).
+- **AI allowance**: each AI request costs its active database feature weight. The quota ledger is
+  `user_ai_usage.allowance_units`, tracked even with enforcement off. Semantic-cache hits cost 0 units. Separate
+  request-abuse limits (`AI_QUOTA_EXCEEDED`) still apply. An exhausted or insufficient enforced daily, weekly or
+  monthly window answers `AI_ALLOWANCE_EXCEEDED`.
 - **No allowance limits are seeded.** A plan without an active policy for a period has no limit for that period.
-- Administrators can change only `manual` (complimentary) subscriptions. Store subscriptions will belong to their
-  provider adapter.
+- Administrators can change only `manual` (complimentary) subscriptions. Store subscriptions change only through
+  their provider (the RevenueCat webhook). Grant, extend, change plan and revoke act on the member's complimentary
+  subscription, and a grant may sit next to a store subscription.
 
 ## Member API
 
@@ -25,7 +77,7 @@ user id. Responses use the standard envelope `{ success, data, message }`. Times
 ### `GET /plans`
 
 Active plans in tier order (plus the caller's current plan if it has been retired), with active prices and the
-allowance configured for each period. `unitLimit: null` means the plan has no limit for that period; only the daily
+allowance configured for each period. `unitLimit: null` means enforcement is off or no policy exists for that period; the daily
 abuse limits apply. Limits come only from `ai_allowance_policies`; none are seeded.
 
 ```ts
@@ -35,7 +87,7 @@ abuse limits apply. Limits come only from `ai_allowance_policies`; none are seed
     code: string; name: string; description: string | null; tierRank: number; isDefault: boolean;
     isCurrent: boolean;
     prices: { billingPeriod: 'monthly' | 'yearly'; currency: string; amountMinor: number }[];
-    allowances: { period: 'weekly' | 'monthly'; unitLimit: number | null; warningThresholds: number[] }[]; // both periods
+    allowances: { period: 'daily' | 'weekly' | 'monthly'; unitLimit: number | null; warningThresholds: number[] }[];
   }[];
 }
 ```
@@ -76,8 +128,8 @@ Resolved by the same allowance service the AI quota enforces (plan policy, overr
 {
   asOf: string;
   planCode: string;
-  windows: {                          // always two entries: weekly, then monthly
-    period: 'weekly' | 'monthly';
+  windows: {                          // daily, weekly, monthly; consumption retained for every period
+    period: 'daily' | 'weekly' | 'monthly';
     periodStart: string; periodEnd: string;   // UTC days, [start, end)
     resetsAt: string;                 // periodEnd at 00:00 UTC
     unitLimit: number | null;         // null: no limit for this period (usage is still reported)
@@ -180,7 +232,7 @@ change rolls back. Request bodies are strict: unknown fields fail with `400 VALI
 | POST   | `/members/:userId/adjustments`                      | manage | `{ type, period, units, startsAt?, endsAt?, reason }`, returns 201                 |
 | POST   | `/members/:userId/adjustments/:adjustmentId/revoke` | manage | `{ reason? }`                                                                      |
 | GET    | `/plans`                                            | read   | Plans with active prices and active allowance policies                             |
-| PUT    | `/plans/:planCode/allowances/:period`               | manage | `{ unitLimit, warningThresholds? }` (default `[80, 90, 100]`)                      |
+| PUT    | `/plans/:planCode/allowances/:period`               | manage | `{ unitLimit, warningThresholds?, isEnforced? }`; omitted fields preserve the previous policy, or use database defaults for a new one |
 | DELETE | `/plans/:planCode/allowances/:period`               | manage | Removes the limit for that period                                                  |
 | GET    | `/feature-weights`                                  | read   | Current and historical weights                                                     |
 | PUT    | `/feature-weights/:action`                          | manage | `{ units }` (0-1000), applies from the next request                                |
@@ -212,8 +264,9 @@ AdminAccessRequest = {
   (`subscription.grant` or `subscription.change_plan`), the `subscription.access_request_approve` audit row, the
   decision and the member's notice commit in one transaction; any failure rolls all of it back. `note` is internal
   (stored as the grant note and the decision note).
-- Approve answers `409 CONFLICT` (`already_on_plan`) when the member already has the requested plan or a higher one,
-  and `409 INVALID_STATE_TRANSITION` (`provider_managed`) when a store manages their subscription. Approving or
+- Approve answers `409 CONFLICT` (`already_on_plan`) when the member's current plan (complimentary or store) is
+  already the requested plan or a higher one. A store subscription on a lower plan stays, and the grant sits next to
+  it. Approving or
   rejecting a decided request answers `409 INVALID_STATE_TRANSITION` (`not_pending`). An unknown id answers `404`.
 - **Reject** records `reason`, writes `subscription.access_request_reject` and notifies the member. The push says
   only that the request was declined; the reason is shown in the app with the request.
@@ -257,10 +310,14 @@ Each step is a transaction over at most 100 rows claimed with `FOR UPDATE SKIP L
 it. Each pass does the following:
 
 1. **Expiry sweep**: records elapsed live subscriptions as `expired` (event `expired`, actor `system`) and queues the
-   "plan has ended" notice. An expiry recorded lazily by an administrator operation sends no notice.
+   "plan has ended" notice. An expiry recorded lazily by an administrator operation sends no notice. An auto-renewing
+   store subscription is swept 24 hours after its period ends, to leave time for the renewal webhook. When another
+   subscription keeps the member on the same or a higher tier, no notice is sent; otherwise the notice names the plan
+   they are now on.
 2. **Expiry reminder**: for `active`, non-renewing subscriptions that end within 3 days and lasted longer than 3 days,
    records `subscription_expiry_reminders (subscription_id, expires_at)` and queues "plan ends soon". An extension
-   changes `expires_at`, so the new expiry gets its own reminder.
+   changes `expires_at`, so the new expiry gets its own reminder. No reminder is sent when another subscription
+   still covers the member at that expiry on the same or a higher tier.
 3. **Usage warnings**: the AI quota records each threshold crossing (default 80/90/100%; a policy may set others) in
    `ai_allowance_warning_deliveries`, once per member, plan, window and threshold (migration 0039), so a plan change
    within a window gets the new plan's own warnings, and returning to an earlier plan does not repeat its warnings.
@@ -308,8 +365,11 @@ or routed on tap until the app adds them.
   - `tests/integration/http/subscriptions-lifecycle.http.test.ts`, which covers access requests (duplicates,
     concurrency, idempotency, cancellation), approve/reject with audit rows and rollback, review permissions and
     paging, and the lifecycle pass (expiry, reminders, usage warnings, inbox delivery)
+  - `tests/integration/http/subscriptions-revenuecat-webhook.http.test.ts`, which covers the RevenueCat webhook (see
+    [revenuecat-webhook.md](revenuecat-webhook.md#tests))
 
 ## Not built yet
 
-- Store/payment provider adapters (RevenueCat)
+- Production store integration (Google Play / App Store products, production webhook, RevenueCat REST
+  reconciliation); M08-B covers the RevenueCat Test Store in development only
 - Mobile inbox and tap routing for the `subscription` category (see the mobile follow-up above)

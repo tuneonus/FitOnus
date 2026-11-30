@@ -5,6 +5,7 @@ import { ChevronRight, Dumbbell, HeartPulse, Moon, Scale, type LucideIcon } from
 import { useNavigation } from '@/app/navigation/NavigationContext';
 import { CardSheen, GlassGradient } from '@/shared/components/glass';
 import { useActivityStyles } from '../screens/activity.styles';
+import { SLEEP_RECOVERY_ENABLED } from '@/shared/constants/featureFlags';
 
 type Props = {
   workoutLine: string;
@@ -45,42 +46,46 @@ export function ActivityLinks({ workoutLine, recovery, sleep, weight }: Props) {
         {chevron}
       </Pressable>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Recovery. ${recovery}`}
-        onPress={() => navigate('recovery')}
-        style={({ pressed }) => [s.recoveryCard, pressed && s.pressed]}
-      >
-        <CardSheen />
-        <Photo source={require('../../../../assets/images/activity-recovery.jpg')} width="38%" />
-        <IconBox icon={HeartPulse} bg="#1F4D35" fg="#3DDC84" size={u(20)} large />
-        <View style={s.linkCopy}>
-          <Text style={s.linkTitle}>Recovery</Text>
-          <Text style={s.linkBody} numberOfLines={1}>
-            {recovery}
-          </Text>
-        </View>
-        {chevron}
-      </Pressable>
-
-      <View style={s.halfRow}>
+      {SLEEP_RECOVERY_ENABLED && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Sleep. ${sleep}`}
-          onPress={() => navigate('sleep')}
-          style={({ pressed }) => [s.halfCard, pressed && s.pressed]}
+          accessibilityLabel={`Recovery. ${recovery}`}
+          onPress={() => navigate('recovery')}
+          style={({ pressed }) => [s.recoveryCard, pressed && s.pressed]}
         >
-          <GlassGradient stops={[[0, p.tint('#162544'), 1], [1, p.tint('#0F1A30'), 1]]} />
-          <Photo source={require('../../../../assets/images/activity-sleep.jpg')} width="56%" fade={p.tint('#162544')} />
-          <IconBox icon={Moon} bg="#2A3C7A" fg="#A7B0FF" size={u(17)} filled />
-          <View style={s.halfCopy}>
-            <Text style={s.linkTitle}>Sleep</Text>
-            <Text style={s.linkBody} numberOfLines={2}>
-              {sleep}
+          <CardSheen />
+          <Photo source={require('../../../../assets/images/activity-recovery.jpg')} width="38%" />
+          <IconBox icon={HeartPulse} bg="#1F4D35" fg="#3DDC84" size={u(20)} large />
+          <View style={s.linkCopy}>
+            <Text style={s.linkTitle}>Recovery</Text>
+            <Text style={s.linkBody} numberOfLines={1}>
+              {recovery}
             </Text>
           </View>
-          {halfChevron}
+          {chevron}
         </Pressable>
+      )}
+
+      <View style={s.halfRow}>
+        {SLEEP_RECOVERY_ENABLED && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Sleep. ${sleep}`}
+            onPress={() => navigate('sleep')}
+            style={({ pressed }) => [s.halfCard, pressed && s.pressed]}
+          >
+            <GlassGradient stops={[[0, p.tint('#162544'), 1], [1, p.tint('#0F1A30'), 1]]} />
+            <Photo source={require('../../../../assets/images/activity-sleep.jpg')} width="56%" fade={p.tint('#162544')} />
+            <IconBox icon={Moon} bg="#2A3C7A" fg="#A7B0FF" size={u(17)} filled />
+            <View style={s.halfCopy}>
+              <Text style={s.linkTitle}>Sleep</Text>
+              <Text style={s.linkBody} numberOfLines={2}>
+                {sleep}
+              </Text>
+            </View>
+            {halfChevron}
+          </Pressable>
+        )}
 
         <Pressable
           accessibilityRole="button"

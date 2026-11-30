@@ -1,6 +1,7 @@
 import { apiClient } from '@/services/api-client';
 import type {
   Exercise,
+  ExerciseTaxonomy,
   WorkoutPlanSummaryView,
   WorkoutPlanDetailView,
   SaveWorkoutSessionInput,
@@ -10,8 +11,12 @@ import type {
 
 export interface ExerciseListParams {
   search?: string;
+  /** A muscle group slug (or name). */
   muscle?: string;
+  /** Narrows `muscle` to exercises where it is the primary (or secondary) target. */
+  muscleRole?: 'primary' | 'secondary';
   category?: string;
+  /** An equipment slug (or name). */
   equipment?: string;
   difficulty?: string;
   page?: number;
@@ -29,6 +34,65 @@ export interface WorkoutSessionsParams {
   limit?: number;
 }
 
+/** An exercise as the API sends it (backend `exerciseViewSchema`); fields added later are optional. */
+interface ExerciseWire {
+  id: string;
+  name: string;
+  description?: string | null;
+  instructions?: string[];
+  tips?: string[];
+  category?: string;
+  primaryMuscles?: string[];
+  secondaryMuscles?: string[];
+  equipment?: string;
+  muscleGroups?: { id: string; slug: string; name: string; role: 'primary' | 'secondary' }[];
+  equipmentSlug?: string | null;
+  difficulty?: string;
+  imageUrl?: string | null;
+  imageKey?: string | null;
+  videoUrl?: string | null;
+  updatedAt?: string;
+}
+
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+/**
+ * One mapping for the list and the detail. Names come from `primaryMuscles`/`secondaryMuscles`, which the API has always
+ * sent (an older mapping read a `primaryMuscle` field that never existed, so every exercise showed as "Full body"). The
+ * taxonomy slugs are kept so local filtering matches the server's filters.
+ */
+export function toExercise(ex: ExerciseWire): Exercise {
+  const primaryMuscles = ex.primaryMuscles ?? [];
+  const secondaryMuscles = ex.secondaryMuscles ?? [];
+  const primary = primaryMuscles[0];
+  const groups = ex.muscleGroups ?? [];
+  return {
+    id: ex.id,
+    name: ex.name,
+    muscle: primary ? capitalize(primary) : 'Full body',
+    equipment: ex.equipment ? capitalize(ex.equipment) : 'Barbell',
+    level: ex.difficulty ? capitalize(ex.difficulty) : 'Intermediate',
+    secondary: secondaryMuscles,
+    primaryMuscles,
+    instructions: ex.instructions || [],
+    cues: ex.tips || [],
+    secondaryMuscles,
+    primaryMuscleSlugs: groups.filter((g) => g.role === 'primary').map((g) => g.slug),
+    // Optional fields are left out rather than set to undefined (exactOptionalPropertyTypes).
+    ...(ex.difficulty !== undefined ? { difficulty: ex.difficulty } : {}),
+    ...(ex.imageUrl ? { image: ex.imageUrl } : {}),
+    ...(ex.description !== undefined ? { description: ex.description } : {}),
+    ...(ex.category !== undefined ? { category: ex.category } : {}),
+    ...(primary !== undefined ? { primaryMuscle: primary } : {}),
+    ...(ex.equipmentSlug ? { equipmentSlug: ex.equipmentSlug } : {}),
+    ...(ex.tips !== undefined ? { tips: ex.tips } : {}),
+    ...(ex.videoUrl !== undefined ? { videoUrl: ex.videoUrl } : {}),
+    ...(ex.imageUrl !== undefined ? { imageUrl: ex.imageUrl } : {}),
+    ...(ex.imageKey !== undefined ? { imageKey: ex.imageKey } : {}),
+    ...(ex.updatedAt !== undefined ? { updatedAt: ex.updatedAt } : {}),
+  };
+}
+
 export const workoutApi = {
   // 1. List Exercises
   async getExercises(params: ExerciseListParams = {}): Promise<{
@@ -38,63 +102,30 @@ export const workoutApi = {
     totalPages: number;
   }> {
     const res = await apiClient.get('/workouts/exercises', { params });
-    const data = res.data?.data || [];
+    const data: ExerciseWire[] = res.data?.data || [];
     const meta = res.data?.meta || {};
     return {
-      exercises: data.map((ex: any) => ({
-        id: ex.id,
-        name: ex.name,
-        muscle: ex.primaryMuscle ? (ex.primaryMuscle.charAt(0).toUpperCase() + ex.primaryMuscle.slice(1)) : 'Full body',
-        equipment: ex.equipment ? (ex.equipment.charAt(0).toUpperCase() + ex.equipment.slice(1)) : 'Barbell',
-        level: ex.difficulty ? (ex.difficulty.charAt(0).toUpperCase() + ex.difficulty.slice(1)) : 'Intermediate',
-        difficulty: ex.difficulty,
-        secondary: ex.secondaryMuscles || [],
-        primaryMuscles: ex.primaryMuscle ? [ex.primaryMuscle] : [],
-        instructions: ex.instructions || [],
-        cues: ex.tips || [],
-        image: ex.imageUrl || undefined,
-        slug: ex.slug,
-        description: ex.description,
-        category: ex.category,
-        primaryMuscle: ex.primaryMuscle,
-        secondaryMuscles: ex.secondaryMuscles,
-        tips: ex.tips,
-        videoUrl: ex.videoUrl,
-        imageUrl: ex.imageUrl,
-        isCustom: ex.isCustom,
-      })),
+      exercises: data.map(toExercise),
       total: meta.total ?? data.length,
       page: meta.page ?? 1,
       totalPages: meta.totalPages ?? 1,
     };
   },
 
+  // 1b. Exercise filter taxonomy (active muscle groups and equipment, with usage counts)
+  async getExerciseTaxonomy(): Promise<ExerciseTaxonomy> {
+    const res = await apiClient.get('/workouts/exercises/taxonomy');
+    const data = res.data?.data;
+    return {
+      muscleGroups: Array.isArray(data?.muscleGroups) ? data.muscleGroups : [],
+      equipment: Array.isArray(data?.equipment) ? data.equipment : [],
+    };
+  },
+
   // 2. Get Exercise Detail
   async getExerciseById(id: string): Promise<Exercise> {
     const res = await apiClient.get(`/workouts/exercises/${id}`);
-    const ex = res.data?.data;
-    return {
-      id: ex.id,
-      name: ex.name,
-      muscle: ex.primaryMuscle ? (ex.primaryMuscle.charAt(0).toUpperCase() + ex.primaryMuscle.slice(1)) : 'Full body',
-      equipment: ex.equipment ? (ex.equipment.charAt(0).toUpperCase() + ex.equipment.slice(1)) : 'Barbell',
-      level: ex.difficulty ? (ex.difficulty.charAt(0).toUpperCase() + ex.difficulty.slice(1)) : 'Intermediate',
-      difficulty: ex.difficulty,
-      secondary: ex.secondaryMuscles || [],
-      primaryMuscles: ex.primaryMuscle ? [ex.primaryMuscle] : [],
-      instructions: ex.instructions || [],
-      cues: ex.tips || [],
-      image: ex.imageUrl || undefined,
-      slug: ex.slug,
-      description: ex.description,
-      category: ex.category,
-      primaryMuscle: ex.primaryMuscle,
-      secondaryMuscles: ex.secondaryMuscles,
-      tips: ex.tips,
-      videoUrl: ex.videoUrl,
-      imageUrl: ex.imageUrl,
-      isCustom: ex.isCustom,
-    };
+    return toExercise(res.data?.data);
   },
 
   // 3. List Workout Plans / Templates

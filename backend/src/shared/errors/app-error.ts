@@ -48,7 +48,7 @@ export type ErrorCode =
   | 'CONFLICT'
   | 'RATE_LIMITED'
   | 'AI_QUOTA_EXCEEDED'
-  // Weekly/monthly subscription AI allowance used up (Monetization M03); AI_QUOTA_EXCEEDED stays the daily abuse limit.
+  // Enforced subscription AI allowance exhausted or insufficient (Monetization M03); AI_QUOTA_EXCEEDED stays the daily abuse limit.
   | 'AI_ALLOWANCE_EXCEEDED'
   | 'AI_UNAVAILABLE'
   | 'FEATURE_DISABLED'
@@ -71,6 +71,16 @@ export type ErrorCode =
   | 'AI_PLAN_THREAD_NOT_RECOVERABLE'
   | 'AI_PLAN_NOT_APPROVABLE'
   | 'AI_PLAN_REVISION_LIMIT_REACHED'
+  // Exercise taxonomy (Content Management C01)
+  | 'TAXONOMY_TERM_UNKNOWN'
+  | 'TAXONOMY_TERM_INACTIVE'
+  | 'TAXONOMY_TERM_EXISTS'
+  | 'TAXONOMY_TERM_IN_USE'
+  // Onboarding eligibility and consent
+  | 'AGE_NOT_ELIGIBLE'
+  | 'TERMS_VERSION_MISMATCH'
+  | 'CONSENT_VERSION_MISMATCH'
+  | 'HEALTH_CONSENT_REQUIRED'
   | 'SERVICE_UNAVAILABLE'
   | 'INTERNAL_ERROR';
 

@@ -11,7 +11,7 @@ import {
   type PasswordResetFailureEvent,
 } from './modules/auth/index.js';
 import { createHealthRoutes } from './modules/health/health.routes.js';
-import { createProfileModule } from './modules/profile/index.js';
+import { createProfileModule, CURRENT_LEGAL_VERSIONS, PgConsentRepository } from './modules/profile/index.js';
 import {
   createNutritionModule,
   PythonMealPhotoService,
@@ -170,6 +170,8 @@ export function createContainer(
           },
         }
       : undefined;
+  // One versioned consent store: registration records the accepted Terms, the profile module everything after.
+  const memberConsents = new PgConsentRepository(database);
   const auth = createAuthModule({
     basePath: `${API_PREFIX}/auth`,
     db: database,
@@ -177,6 +179,7 @@ export function createContainer(
     passwordHasher,
     keyedHasher,
     accounts: users.accounts,
+    terms: { currentVersion: CURRENT_LEGAL_VERSIONS.terms, acceptances: memberConsents },
     config: config.auth,
     limiters: rateLimiters,
     passwordReset,
@@ -201,6 +204,8 @@ export function createContainer(
     basePath: `${API_PREFIX}/profile`,
     db: database,
     uow,
+    minimumAge: config.members.minimumAge,
+    consents: memberConsents,
     privateMedia,
     limiters: memberImageLimiters,
     ...(logger ? { logger } : {}),
@@ -263,6 +268,10 @@ export function createContainer(
     },
     adminBasePath: `${API_PREFIX}/admin/subscriptions`,
     memberBasePath: `${API_PREFIX}/subscriptions`,
+    // M08-B: RevenueCat webhook, mounted only when REVENUECAT_WEBHOOK_AUTHORIZATION is configured.
+    ...(config.subscriptions.revenueCat
+      ? { revenueCat: { basePath: `${API_PREFIX}/webhooks/revenuecat`, ...config.subscriptions.revenueCat, logger } }
+      : {}),
   });
 
   const appSettings = createAppSettingsModule({
@@ -532,6 +541,7 @@ export function createContainer(
       notifications.adminRoutes,
       ...(subscriptions.adminRoutes ? [subscriptions.adminRoutes] : []),
       ...(subscriptions.memberRoutes ? [subscriptions.memberRoutes] : []),
+      ...(subscriptions.webhookRoutes ? [subscriptions.webhookRoutes] : []),
       notifications.internalRoutes,
       ...(knowledge.adminRoutes ? [knowledge.adminRoutes] : []),
     ],
