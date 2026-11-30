@@ -121,7 +121,7 @@ export function PersonalInfoScreen() {
 
       <View style={styles.fieldBlock}>
         <Text style={[styles.fieldLabel, { color: colors.ink }]}>
-          Sex (used for calorie estimates)
+          Gender (used for calorie estimates)
         </Text>
         <SegmentedControl<ProfileSetup['sex']>
           options={[

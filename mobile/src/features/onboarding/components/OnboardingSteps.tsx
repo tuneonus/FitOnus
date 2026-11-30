@@ -72,7 +72,7 @@ function BirthdayField() {
   );
 }
 
-/** Screen 1 of 3: name, date of birth and sex. Sized to fit one phone screen without scrolling. */
+/** Screen 1 of 3: name, date of birth and gender (stored as `sex`). Sized to fit one phone screen without scrolling. */
 export function AboutYouStep() {
   const { colors } = useTheme();
   const { name, sex, update } = useProfileSetupStore();
@@ -91,7 +91,7 @@ export function AboutYouStep() {
       />
       <BirthdayField />
       <View style={styles.field}>
-        <Text style={[styles.fieldLabel, { color: colors.ink }]}>Sex</Text>
+        <Text style={[styles.fieldLabel, { color: colors.ink }]}>Gender</Text>
         <SegmentedControl<ProfileSetup['sex']>
           options={[
             { value: 'male', label: 'Male' },
