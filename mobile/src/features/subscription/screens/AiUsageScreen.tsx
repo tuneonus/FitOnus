@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshControl, Text, View } from 'react-native';
-import { Gauge, Sparkles, Timer } from 'lucide-react-native';
+import { Gauge, Sparkles } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
 import {
   GlassButton,
@@ -11,75 +11,47 @@ import {
   GlassLoading,
   GlassScreen,
   GlassSectionHeader,
-  GlassSegmented,
 } from '@/shared/components/glass';
-import { ProgressRing } from '@/shared/components/charts/ProgressRing';
 import { UsageBar } from '../components/UsageBar';
 import { UsageWarningBanner } from '../components/UsageWarningBanner';
 import { UpgradeSheet } from '../components/UpgradeSheet';
 import { featureIcon } from '../components/feature-icons';
+import { useLimitAction } from '../hooks/use-limit-action';
 import { useNow } from '../hooks/use-now';
 import { useAiUsage, useMySubscription } from '../hooks/use-subscription';
-import type { AllowancePeriod, AllowanceWindow } from '../types/subscription';
+import type { AllowanceWindow } from '../types/subscription';
 import {
   bindingWindow,
   featureLabel,
   formatCountdown,
-  formatResetDate,
+  formatResetWhen,
   formatUnits,
-  isExhausted,
+  formatUpdatedAgo,
   periodLabel,
-  remainingUnits,
   usagePercent,
   warningLevel,
 } from '../utils/subscription-format';
 import { usageColor, useSubscriptionStyles } from './subscription.styles';
 
-function WindowSummary({ w, now }: { w: AllowanceWindow; now: number }) {
-  const { s, u, g } = useSubscriptionStyles();
+/** One allowance window as a plan usage limit: name, % used, a thin bar and when it resets. */
+function LimitRow({ w, now }: { w: AllowanceWindow; now: number }) {
+  const { s, g } = useSubscriptionStyles();
   const pct = usagePercent(w);
   const color = usageColor(g, warningLevel(pct));
-  const left = remainingUnits(w);
   const countdown = formatCountdown(w.resetsAt, now);
-
+  const resets = countdown ? `Resets in ${countdown} · ${formatResetWhen(w.resetsAt, now)}` : 'Resetting now';
   return (
-    <GlassCard>
-      <View style={s.ringCard}>
-        <ProgressRing size={u(112)} strokeWidth={u(10)} value={(pct ?? 0) / 100} color={color} trackColor={g.track}>
-          <Text style={s.ringPct}>{pct != null ? `${pct}%` : '—'}</Text>
-          <Text style={s.ringLabel}>Used</Text>
-        </ProgressRing>
-        <View style={s.flex}>
-          <Text style={s.statLabel}>{periodLabel(w.period)} AI allowance</Text>
-          <Text style={s.statBig}>
-            {w.unitsUsed}
-            {w.unitLimit != null ? ` / ${w.unitLimit}` : ''}
-            <Text style={s.statUnit}> units</Text>
-          </Text>
-          <View style={s.divider} />
-          <View style={[s.row, s.gapMd]}>
-            <View style={s.flex}>
-              <Text style={s.statLabel}>Remaining</Text>
-              <Text style={s.statSmall}>
-                {left != null ? left : '—'}
-                {left != null ? <Text style={s.statUnit}> units</Text> : null}
-              </Text>
-            </View>
-            <View style={s.flex}>
-              <Text style={s.statLabel}>Resets on</Text>
-              <Text style={s.statSmall}>{formatResetDate(w.resetsAt)}</Text>
-            </View>
-          </View>
-        </View>
+    <View
+      accessible
+      accessibilityLabel={`${periodLabel(w.period)} limit, ${pct != null ? `${pct}% used` : 'no limit set'}. ${resets}`}
+    >
+      <View style={s.limitHead}>
+        <Text style={s.limitTitle}>{periodLabel(w.period)} limit</Text>
+        <Text style={s.limitPct}>{pct != null ? `${pct}% used` : 'Not set'}</Text>
       </View>
-      <View style={[s.meta, { marginTop: u(12) }]}>
-        <View style={s.metaItem}>
-          <Timer size={u(13)} color={g.muted} strokeWidth={2} />
-          <Text style={s.metaText}>{countdown ? `Resets in ${countdown}` : 'Resetting now'}</Text>
-        </View>
-        {w.unitLimit == null ? <Text style={s.metaText}>No allowance set for this window yet</Text> : null}
-      </View>
-    </GlassCard>
+      <UsageBar percent={pct ?? 0} color={color} />
+      <Text style={s.limitSub}>{w.unitLimit == null ? 'No limit set for this window yet' : resets}</Text>
+    </View>
   );
 }
 
@@ -89,18 +61,21 @@ export function AiUsageScreen() {
   const usage = useAiUsage();
   const me = useMySubscription();
   const now = useNow();
-  const [picked, setPicked] = useState<AllowancePeriod | null>(null);
-
   const data = usage.data?.available ? usage.data.data : null;
   const windows = data?.windows ?? [];
   const binding = bindingWindow(windows);
-  const selected = windows.find((w) => w.period === picked) ?? binding;
-  // Both windows are enforced: surface another window that has run out even while this one is shown.
-  const otherExhausted = windows.filter((w) => w !== selected && isExhausted(w));
+  const updated = formatUpdatedAgo(usage.dataUpdatedAt, now);
   const currentPlan = me.data?.available ? me.data.data.plan.code : null;
   const isTopTier = currentPlan === 'pro';
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const openUpgrade = isTopTier ? undefined : () => setUpgradeOpen(true);
+  const { actionFor } = useLimitAction();
+  const [upgradeFor, setUpgradeFor] = useState<AllowanceWindow | null>(null);
+  // Renew after an ended subscription; Upgrade only when a higher plan lifts this window's limit.
+  const promptFor = (w: AllowanceWindow) => {
+    const action = actionFor(w.period, w.unitLimit);
+    if (action === 'renew') return { onUpgrade: () => navigate('subscriptionExpired'), upgradeLabel: 'Renew' };
+    if (action === 'upgrade') return { onUpgrade: () => setUpgradeFor(w) };
+    return {};
+  };
   const openLimit = () => navigate('aiLimitReached');
 
   // A window that has reset needs fresh numbers.
@@ -111,7 +86,7 @@ export function AiUsageScreen() {
   }, [anyReset, now, refetch]);
 
   const header = (
-    <GlassHeader onBack={goBack} title="AI Usage" subtitle="Weighted AI units across your weekly and monthly allowances" />
+    <GlassHeader onBack={goBack} title="Usage" subtitle="Your plan’s AI usage limits" />
   );
 
   let body: React.ReactNode;
@@ -131,7 +106,7 @@ export function AiUsageScreen() {
         />
       </GlassCard>
     );
-  } else if (!selected) {
+  } else if (!binding) {
     body = (
       <GlassCard>
         <GlassEmpty icon={Gauge} title="No AI allowance on your plan yet" body="Your current daily AI limits still apply." />
@@ -141,21 +116,17 @@ export function AiUsageScreen() {
     const maxFeature = Math.max(1, ...(data.byFeature ?? []).map((f) => f.unitsUsed));
     body = (
       <>
-        {windows.length > 1 ? (
-          <GlassSegmented
-            label="Allowance window"
-            options={windows.map((w) => [w.period, periodLabel(w.period)] as const)}
-            value={selected.period}
-            onChange={setPicked}
-          />
-        ) : null}
-
-        <WindowSummary w={selected} now={now} />
-
-        <UsageWarningBanner window={selected} now={now} onUpgrade={openUpgrade} onLimitDetails={openLimit} />
-        {otherExhausted.map((w) => (
-          <UsageWarningBanner key={w.period} window={w} now={now} onUpgrade={openUpgrade} onLimitDetails={openLimit} />
+        {windows.map((w) => (
+          <UsageWarningBanner key={w.period} window={w} now={now} {...promptFor(w)} onLimitDetails={openLimit} />
         ))}
+
+        <GlassSectionHeader title="Plan usage limits" />
+        <GlassCard style={{ gap: u(16) }}>
+          {windows.map((w) => (
+            <LimitRow key={w.period} w={w} now={now} />
+          ))}
+        </GlassCard>
+        {updated ? <Text style={s.note}>Last updated {updated}</Text> : null}
 
         <GlassSectionHeader title="Usage by Feature" />
         {data.byFeature && data.byFeature.length ? (
@@ -219,9 +190,9 @@ export function AiUsageScreen() {
     >
       {body}
       <UpgradeSheet
-        open={upgradeOpen}
-        onClose={() => setUpgradeOpen(false)}
-        window={selected}
+        open={upgradeFor != null}
+        onClose={() => setUpgradeFor(null)}
+        window={upgradeFor}
         currentPlan={currentPlan}
         now={now}
       />

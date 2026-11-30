@@ -18,10 +18,19 @@ export type AllowanceBlock = {
 /** Without a reset time (no details), a block holds only until usage is re-read or this long passes. */
 export const UNKNOWN_RESET_BLOCK_MS = 60_000;
 
+/**
+ * A daily AI limit refusal (AI_QUOTA_EXCEEDED). The daily limit is a fair-use cap set in app settings, the same on
+ * every plan, so an upgrade does not lift it; only its reset (00:00 UTC) does.
+ */
+export type DailyLimitBlock = { at: number; scope: 'feature' | 'total' | null; resetsAt: string };
+
 type AllowanceGateState = {
   block: AllowanceBlock | null;
+  dailyBlock: DailyLimitBlock | null;
   sheetOpen: boolean;
   reportExceeded: (details: unknown, at?: number) => void;
+  reportDailyLimit: (details: unknown, at?: number) => void;
+  clearDaily: () => void;
   openSheet: () => void;
   closeSheet: () => void;
   clear: () => void;
@@ -44,6 +53,23 @@ export function blockFromDetails(details: unknown, at: number): AllowanceBlock {
     periodStart: str(d.periodStart),
     resetsAt: str(d.resetsAt),
   };
+}
+
+/** Reads AI_QUOTA_EXCEEDED `details`; without a usable `resetsAt` the block lasts until the next 00:00 UTC. */
+export function dailyBlockFromDetails(details: unknown, at: number): DailyLimitBlock {
+  const d = (typeof details === 'object' && details !== null ? details : {}) as Record<string, unknown>;
+  const scope = d.scope === 'feature' || d.scope === 'total' ? d.scope : null;
+  const sent = str(d.resetsAt);
+  const resetsAt =
+    sent && Number.isFinite(Date.parse(sent)) && Date.parse(sent) > at
+      ? sent
+      : new Date(Math.floor(at / 86_400_000) * 86_400_000 + 86_400_000).toISOString();
+  return { at, scope, resetsAt };
+}
+
+/** A daily limit refusal that has not reset yet. */
+export function isDailyLimitActive(block: DailyLimitBlock | null, now: number = Date.now()): boolean {
+  return !!block && Date.parse(block.resetsAt) > now;
 }
 
 export function blockExpiresAt(block: AllowanceBlock): number {
@@ -118,8 +144,11 @@ export function isCoachBlockedLocally(block: AllowanceBlock | null, now: number 
 
 export const useAllowanceGateStore = create<AllowanceGateState>((set) => ({
   block: null,
+  dailyBlock: null,
   sheetOpen: false,
   reportExceeded: (details, at = Date.now()) => set({ block: blockFromDetails(details, at), sheetOpen: true }),
+  reportDailyLimit: (details, at = Date.now()) => set({ dailyBlock: dailyBlockFromDetails(details, at) }),
+  clearDaily: () => set({ dailyBlock: null }),
   openSheet: () => set({ sheetOpen: true }),
   closeSheet: () => set({ sheetOpen: false }),
   clear: () => set({ block: null }),

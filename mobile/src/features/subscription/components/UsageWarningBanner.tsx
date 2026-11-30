@@ -11,11 +11,14 @@ export function UsageWarningBanner({
   window,
   now,
   onUpgrade,
+  upgradeLabel = 'Upgrade',
   onLimitDetails,
 }: {
   window: AllowanceWindow;
   now: number;
   onUpgrade?: (() => void) | undefined;
+  /** 'Renew' after the subscription has ended. */
+  upgradeLabel?: string | undefined;
   onLimitDetails?: (() => void) | undefined;
 }) {
   const copy = warningCopy(window, now);
@@ -23,7 +26,7 @@ export function UsageWarningBanner({
   const action =
     copy.level === 100
       ? onLimitDetails && { actionLabel: 'Details', onAction: onLimitDetails }
-      : onUpgrade && { actionLabel: 'Upgrade', onAction: onUpgrade };
+      : onUpgrade && { actionLabel: upgradeLabel, onAction: onUpgrade };
   return (
     <StatusBanner tone={copy.level === 100 ? 'error' : 'warning'} title={copy.title} body={copy.body} {...(action || {})} />
   );

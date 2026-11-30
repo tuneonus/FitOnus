@@ -101,5 +101,40 @@ function createSubscriptionStyles(u: DesignUnit, g: GlassTheme) {
     actions: { gap: u(8) },
     featureUnits: { ...t('small'), color: g.inkSoft },
     note: { ...t('small'), color: g.muted, paddingHorizontal: u(2) },
+
+    // Compact plan row (Profile)
+    planRow: { flexDirection: 'row', alignItems: 'center', gap: u(11) },
+    planRowTile: {
+      width: u(34),
+      height: u(34),
+      borderRadius: u(10),
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: g.tint('#4A2E12'),
+    },
+    planRowName: { ...t('cardTitle'), color: g.ink },
+
+    // Plan usage limits (AI Usage)
+    limitHead: { flexDirection: 'row', alignItems: 'baseline', gap: u(10) },
+    limitTitle: { ...t('cardTitle'), color: g.ink, flex: 1 },
+    limitPct: { ...t('small'), color: g.inkSoft, fontWeight: '600' },
+    limitSub: { ...t('small'), color: g.muted, marginTop: u(6) },
+
+    // One-line limit notice above the Coach composer
+    notice: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: u(8),
+      minHeight: u(34),
+      borderRadius: u(12),
+      borderWidth: 1,
+      paddingLeft: u(11),
+      paddingRight: u(6),
+      paddingVertical: u(6),
+      marginBottom: u(8),
+    },
+    noticeText: { ...t('small'), flex: 1 },
+    noticeAction: { ...t('small'), fontWeight: '700', color: g.amberText, paddingHorizontal: u(4) },
+    noticeClose: { padding: u(4) },
   });
 }

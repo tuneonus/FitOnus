@@ -125,6 +125,36 @@ export function formatResetDate(resetsAt: string): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function clockTime(d: Date): string {
+  const h = d.getHours();
+  const m = d.getMinutes();
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * When a limit resets, in local time, the way a short status line reads it: "5:30 AM" within a day, "Mon 5:30 AM"
+ * within a week, else "1 Dec".
+ */
+export function formatResetWhen(resetsAt: string, now: number = Date.now()): string {
+  const d = new Date(resetsAt);
+  const ms = d.getTime() - now;
+  if (Number.isNaN(ms)) return '—';
+  if (ms < 86_400_000) return clockTime(d);
+  if (ms < 6 * 86_400_000) return `${WEEKDAYS[d.getDay()]} ${clockTime(d)}`;
+  return formatResetDate(resetsAt);
+}
+
+/** "just now", "5 min ago", "2 hr ago" for when usage was last read; null without a time. */
+export function formatUpdatedAgo(at: number, now: number = Date.now()): string | null {
+  if (!at) return null;
+  const mins = Math.floor((now - at) / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  return `${Math.floor(mins / 60)} hr ago`;
+}
+
 /** Warning copy for a window at or above 80%; null below. */
 export function warningCopy(w: AllowanceWindow, now: number = Date.now()): { level: WarningLevel; title: string; body: string } | null {
   const pct = usagePercent(w);

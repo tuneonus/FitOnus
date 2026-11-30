@@ -5,7 +5,7 @@ import { useNavigation, useRouteParams } from '@/app/navigation/NavigationContex
 import { StatusBanner } from '@/shared/components/ui/StatusBanner';
 import { useHealthStore } from '@/features/health-integration/store/healthStore';
 import { useCoachAllowanceGate } from '@/features/subscription/hooks/use-coach-allowance-gate';
-import { formatCountdown, formatResetDate } from '@/features/subscription/utils/subscription-format';
+import { CoachLimitNotice } from '@/features/subscription/components/CoachLimitNotice';
 import { useCoachStore } from '../store/coachStore';
 import { CoachHero } from '../components/CoachHero';
 import { CoachWelcome } from '../components/CoachWelcome';
@@ -23,13 +23,16 @@ export function CoachScreen() {
     useCoachStore();
   const offline = useHealthStore((st) => st.status === 'offline');
   const allowance = useCoachAllowanceGate();
-  const { blocked: allowanceBlocked, openSheet: openUpgrade } = allowance;
-  // At the AI allowance limit every entry point offers the upgrade instead of sending.
+  const { blocked: allowanceBlocked, dailyBlocked, openSheet: openUpgrade } = allowance;
+  // At the AI allowance limit every entry point offers the upgrade instead of sending; at the daily limit (the same
+  // on every plan) nothing sends until it resets. The notice above the composer says which and when.
   const ask = useCallback(
-    (text: string) => (allowanceBlocked ? openUpgrade() : send(text)),
-    [allowanceBlocked, openUpgrade, send],
+    (text: string) => {
+      if (allowanceBlocked) openUpgrade();
+      else if (!dailyBlocked) send(text);
+    },
+    [allowanceBlocked, dailyBlocked, openUpgrade, send],
   );
-  const resetIn = allowance.resetsAt ? formatCountdown(allowance.resetsAt, allowance.now) : null;
   const sentParam = useRef(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const welcome = messages.length === 0;
@@ -77,19 +80,6 @@ export function CoachScreen() {
                   body="The coach needs a connection to answer. Your messages will fail until you reconnect."
                 />
               ) : null}
-              {allowanceBlocked ? (
-                <StatusBanner
-                  tone="error"
-                  title={allowance.period ? `Your ${allowance.period} AI allowance is used up` : 'Your AI allowance is used up'}
-                  body={
-                    allowance.resetsAt
-                      ? `Coach is paused until ${formatResetDate(allowance.resetsAt)}.${resetIn ? ` Resets in ${resetIn}.` : ''}`
-                      : 'Coach is paused until your allowance resets.'
-                  }
-                  actionLabel="Upgrade"
-                  onAction={openUpgrade}
-                />
-              ) : null}
               {welcome ? (
                 <CoachWelcome onAsk={ask} />
               ) : (
@@ -116,10 +106,13 @@ export function CoachScreen() {
 
           {/* Sits above the floating tab bar, matching Screen's footer padding. */}
           <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 12) + 84 }]}>
+            <View style={s.composerNotice}>
+              <CoachLimitNotice gate={allowance} onUpgrade={openUpgrade} onRenew={() => navigate('subscriptionExpired')} />
+            </View>
             <Composer
               onSend={ask}
               onVoice={() => navigate('voiceCoach')}
-              disabled={busy || allowanceBlocked}
+              disabled={busy || allowanceBlocked || dailyBlocked}
               streaming={streaming}
               onStop={stopGeneration}
             />

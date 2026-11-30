@@ -8,12 +8,17 @@ import {
   blockFromDetails,
   blockWindow,
   coachGate,
+  dailyBlockFromDetails,
   isCoachBlockedLocally,
+  isDailyLimitActive,
   useAllowanceGateStore,
 } from '../src/features/subscription/stores/allowance-gate-store';
 import type { AiUsage, AllowanceWindow } from '../src/features/subscription/types/subscription';
 import { apiClient } from '../src/services/api-client';
 import { useCoachStore } from '../src/features/ai-coach/store/coachStore';
+import { coachLimitNotice, limitAction } from '../src/features/subscription/utils/limit-notice';
+import type { SubscriptionPlan } from '../src/features/subscription/types/subscription';
+import { formatResetWhen, formatUpdatedAgo } from '../src/features/subscription/utils/subscription-format';
 
 const NOW = Date.parse('2026-11-27T09:00:00Z');
 const RESET = '2026-11-30T00:00:00.000Z';
@@ -173,13 +178,120 @@ describe('Allowance refusal handling', () => {
   });
 });
 
+describe('Daily coach limit', () => {
+  it('reads resetsAt from AI_QUOTA_EXCEEDED details and falls back to the next 00:00 UTC', () => {
+    const at = Date.parse('2026-11-30T10:00:00Z');
+    const sent = dailyBlockFromDetails({ scope: 'feature', resetsAt: '2026-12-01T00:00:00.000Z' }, at);
+    assert.equal(sent.scope, 'feature');
+    assert.equal(sent.resetsAt, '2026-12-01T00:00:00.000Z');
+    assert.equal(dailyBlockFromDetails(undefined, at).resetsAt, '2026-12-01T00:00:00.000Z');
+    assert.equal(dailyBlockFromDetails({ resetsAt: '2026-11-29T00:00:00Z' }, at).resetsAt, '2026-12-01T00:00:00.000Z');
+    assert.equal(isDailyLimitActive(sent, at), true);
+    assert.equal(isDailyLimitActive(sent, Date.parse('2026-12-01T00:00:01Z')), false);
+  });
+
+  it('records a coach daily refusal and holds sends without opening the upgrade sheet', () => {
+    useAllowanceGateStore.setState({ block: null, sheetOpen: false });
+    useAllowanceGateStore.getState().reportDailyLimit({ scope: 'feature', resetsAt: new Date(Date.now() + 3_600_000).toISOString() });
+    useCoachStore.setState({ messages: [], busy: false });
+    useCoachStore.getState().send('Plan my legs day');
+    assert.equal(useCoachStore.getState().messages.length, 0);
+    assert.equal(useAllowanceGateStore.getState().sheetOpen, false);
+    useAllowanceGateStore.getState().clearDaily();
+    assert.equal(useAllowanceGateStore.getState().dailyBlock, null);
+  });
+
+  it('wires AI_QUOTA_EXCEEDED from the coach stream into the gate', () => {
+    const store = readFileSync(join(__dirname, '../src/features/ai-coach/store/coachStore.ts'), 'utf8');
+    assert.match(store, /sseErr\?\.code === 'AI_QUOTA_EXCEEDED'\) useAllowanceGateStore\.getState\(\)\.reportDailyLimit/);
+  });
+});
+
+describe('Coach limit notice', () => {
+  const now = Date.parse('2026-11-30T10:00:00Z');
+  const weekly = (unitsUsed: number, extra: Partial<AllowanceWindow> = {}): AllowanceWindow => ({
+    period: 'weekly',
+    periodStart: '2026-11-30',
+    resetsAt: '2026-12-07T00:00:00.000Z',
+    unitLimit: 100,
+    unitsUsed,
+    unitsRemaining: Math.max(0, 100 - unitsUsed),
+    ...extra,
+  });
+  const base = { blocked: false, period: null, resetsAt: null, dailyResetsAt: null, actionFor: () => 'upgrade' as const, now };
+
+  it('shows nothing below 80%', () => {
+    assert.equal(coachLimitNotice({ ...base, windows: [weekly(79)] }), null);
+    assert.equal(coachLimitNotice({ ...base, windows: [] }), null);
+  });
+
+  it('warns at 80% (dismissible) and 90% (persistent) with an upgrade link', () => {
+    const at80 = coachLimitNotice({ ...base, windows: [weekly(85)] })!;
+    assert.equal(at80.tone, 'warning');
+    assert.match(at80.text, /used 85% of your weekly limit · resets /);
+    assert.equal(at80.action, 'upgrade');
+    assert.ok(at80.dismissKey);
+    const at90 = coachLimitNotice({ ...base, windows: [weekly(92)] })!;
+    assert.equal(at90.dismissKey, null);
+    assert.equal(coachLimitNotice({ ...base, actionFor: () => null, windows: [weekly(92)] })!.action, null);
+    assert.equal(coachLimitNotice({ ...base, actionFor: () => 'renew', windows: [weekly(92)] })!.action, 'renew');
+  });
+
+  it('puts an exhausted allowance first, then the daily limit (no upgrade)', () => {
+    const resetsAt = '2026-12-07T00:00:00.000Z';
+    const blocked = coachLimitNotice({ ...base, blocked: true, period: 'weekly', resetsAt, dailyResetsAt: resetsAt, windows: [] })!;
+    assert.equal(blocked.tone, 'error');
+    assert.match(blocked.text, /^Weekly limit reached · resets /);
+    assert.equal(blocked.action, 'upgrade');
+    const daily = coachLimitNotice({ ...base, dailyResetsAt: '2026-12-01T00:00:00.000Z', windows: [weekly(85)] })!;
+    assert.match(daily.text, /^Daily coach limit reached · resets /);
+    assert.equal(daily.action, null);
+    assert.equal(daily.dismissKey, null);
+  });
+
+  it('offers Renew when ended and Upgrade only when a higher plan lifts the limit', () => {
+    const plan = (code: 'free' | 'plus' | 'pro', tierRank: number, weekly?: number | null): SubscriptionPlan => ({
+      code,
+      name: code,
+      description: null,
+      tierRank,
+      isDefault: code === 'free',
+      prices: [],
+      ...(weekly === undefined ? {} : { allowances: [{ period: 'weekly' as const, unitLimit: weekly }] }),
+    });
+    const plans = [plan('free', 0, 50), plan('plus', 1, 200), plan('pro', 2, 200)];
+    const args = { ended: false, plans, period: 'weekly' as const };
+    assert.equal(limitAction({ ...args, ended: true, currentTierRank: 2, unitLimit: 200 }), 'renew');
+    assert.equal(limitAction({ ...args, currentTierRank: 0, unitLimit: 50 }), 'upgrade');
+    // Plus → Pro has the same weekly limit, so an upgrade would not help; the top plan has nothing to offer.
+    assert.equal(limitAction({ ...args, currentTierRank: 1, unitLimit: 200 }), null);
+    assert.equal(limitAction({ ...args, currentTierRank: 2, unitLimit: 200 }), null);
+    // Unlimited or unknown allowances on a higher plan count as lifting it; with no window any higher plan does.
+    assert.equal(limitAction({ ...args, plans: [plan('plus', 1, 200), plan('pro', 2, null)], currentTierRank: 1, unitLimit: 200 }), 'upgrade');
+    assert.equal(limitAction({ ...args, plans: [plan('plus', 1), plan('pro', 2)], currentTierRank: 1, unitLimit: 200 }), 'upgrade');
+    assert.equal(limitAction({ ...args, period: null, currentTierRank: 1, unitLimit: null }), 'upgrade');
+  });
+
+  it('formats reset times and freshness like a status line', () => {
+    const local = new Date(now + 2 * 3_600_000);
+    local.setMinutes(5);
+    assert.match(formatResetWhen(local.toISOString(), now), /^\d{1,2}:05 (AM|PM)$/);
+    assert.match(formatResetWhen(new Date(now + 3 * 86_400_000).toISOString(), now), /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2}:\d{2} (AM|PM)$/);
+    assert.match(formatResetWhen(new Date(now + 20 * 86_400_000).toISOString(), now), /^\d{1,2} [A-Z][a-z]{2}$/);
+    assert.equal(formatUpdatedAgo(now - 10_000, now), 'just now');
+    assert.equal(formatUpdatedAgo(now - 5 * 60_000, now), '5 min ago');
+    assert.equal(formatUpdatedAgo(0, now), null);
+  });
+});
+
 describe('Allowance gate wiring', () => {
   const read = (p: string) => readFileSync(join(__dirname, '../src', p), 'utf8');
 
   it('mounts the upgrade host app-wide and gates every Coach entry point', () => {
     assert.match(read('app/AppShell.tsx'), /<AllowanceUpgradeHost \/>/);
     const coach = read('features/ai-coach/screens/CoachScreen.tsx');
-    assert.match(coach, /disabled=\{busy \|\| allowanceBlocked\}/);
+    assert.match(coach, /disabled=\{busy \|\| allowanceBlocked \|\| dailyBlocked\}/);
+    assert.match(coach, /<CoachLimitNotice gate=\{allowance\} onUpgrade=\{openUpgrade\} onRenew=\{\(\) => navigate\('subscriptionExpired'\)\} \/>/);
     assert.match(coach, /onSend=\{ask\}/);
     assert.match(coach, /<CoachWelcome onAsk=\{ask\} \/>/);
     assert.match(coach, /onFollowUp=\{ask\}/);
