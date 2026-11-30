@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { CalendarDays, ChevronDown, Dumbbell, Sprout, Trophy } from 'lucide-react-native';
+import {
+  CalendarDays,
+  ChevronDown,
+  Dumbbell,
+  Sprout,
+  Trophy,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { BottomSheet } from '@/shared/components/ui/BottomSheet';
 import { Button } from '@/shared/components/ui/Button';
 import { SegmentedControl } from '@/shared/components/ui/SegmentedControl';
@@ -8,7 +15,7 @@ import { TextField } from '@/shared/components/ui/TextField';
 import { useProfileSetupStore, type ProfileSetup } from '../store/profileSetupStore';
 import { experienceLevels, fitnessGoals, workoutPlaces } from '../constants/options';
 import { useTheme } from '@/hooks/use-theme';
-import { MeasurementInput, SetupChoice, SetupNote, SetupPill } from './OnboardingControls';
+import { MeasurementInput, SetupPill } from './OnboardingControls';
 import { bodyGoalStartingValues, isValidBirthday } from '../utils/onboarding';
 import { formatBirthday, type CalendarDate } from '../utils/birthday-calendar';
 import { BirthdayCalendar } from './BirthdayCalendar';
@@ -125,7 +132,7 @@ export function BodyGoalStep() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <View style={styles.screen}>
+    <View style={styles.compactScreen}>
       <View style={styles.measureRow}>
         <View style={styles.measureCell}>
           <MeasurementInput
@@ -152,7 +159,7 @@ export function BodyGoalStep() {
         </View>
       </View>
       <View style={styles.stack}>
-        <SectionTitle caption="Pick the one that matters most right now. You can change it later.">
+        <SectionTitle caption="You can change it later.">
           Main goal
         </SectionTitle>
         <View style={styles.wrap}>
@@ -171,35 +178,93 @@ export function BodyGoalStep() {
   );
 }
 
+/** A compact selectable tile (icon over label) for one row of choices. */
+function ChoiceTile({
+  icon: Icon,
+  title,
+  caption,
+  selected,
+  onPress,
+}: {
+  icon: LucideIcon;
+  title: string;
+  caption?: string | undefined;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <TouchableOpacity
+      accessibilityRole="radio"
+      accessibilityLabel={caption ? `${title}, ${caption}` : title}
+      accessibilityState={{ checked: selected }}
+      activeOpacity={0.75}
+      onPress={onPress}
+      style={[
+        styles.tile,
+        {
+          backgroundColor: selected ? colors.primaryLight : colors.surface,
+          borderColor: selected ? colors.accentStrong : colors.line,
+        },
+      ]}
+    >
+      <View style={[styles.tileIcon, { backgroundColor: selected ? colors.accent : colors.surface2 }]}>
+        <Icon size={18} color={selected ? colors.accentInk : colors.muted} strokeWidth={1.9} />
+      </View>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileTitle, { color: colors.ink }]}>
+        {title}
+      </Text>
+      {caption ? (
+        <Text numberOfLines={1} style={[styles.tileCaption, { color: colors.muted }]}>
+          {caption}
+        </Text>
+      ) : null}
+    </TouchableOpacity>
+  );
+}
+
+// Short forms of the experience descriptions, sized for a three-across row.
+const experienceCaptions: Record<string, string> = {
+  beginner: 'New or returning',
+  intermediate: '1–3 years',
+  advanced: '3+ years',
+};
+const experienceIcons: Record<string, LucideIcon> = {
+  beginner: Sprout,
+  intermediate: Dumbbell,
+  advanced: Trophy,
+};
+
 /** Screen 3 of 3 (skippable): experience, where they train and how many days a week. */
 export function TrainingStep() {
   const { colors } = useTheme();
   const { experience, place, daysPerWeek, update } = useProfileSetupStore();
-  const icons = [Sprout, Dumbbell, Trophy];
   return (
-    <View style={styles.screen}>
+    <View style={styles.compactScreen}>
       <View style={styles.stack}>
         <SectionTitle>Experience</SectionTitle>
-        {experienceLevels.map((level, index) => (
-          <SetupChoice
-            key={level.value}
-            title={level.label}
-            description={level.description}
-            icon={icons[index]}
-            selected={experience === level.value}
-            onPress={() => update({ experience: level.value })}
-          />
-        ))}
+        <View style={styles.tileRow}>
+          {experienceLevels.map((level) => (
+            <ChoiceTile
+              key={level.value}
+              icon={experienceIcons[level.value]!}
+              title={level.label}
+              caption={experienceCaptions[level.value]}
+              selected={experience === level.value}
+              onPress={() => update({ experience: level.value })}
+            />
+          ))}
+        </View>
       </View>
       <View style={styles.stack}>
         <SectionTitle>Where you train</SectionTitle>
-        <View style={styles.wrap}>
+        <View style={styles.tileRow}>
           {workoutPlaces.map((item) => (
-            <SetupPill
+            <ChoiceTile
               key={item.value}
-              label={item.label}
+              icon={item.icon}
+              title={item.label}
               selected={place === item.value}
-              multi={false}
               onPress={() => update({ place: item.value })}
             />
           ))}
@@ -230,21 +295,31 @@ export function TrainingStep() {
           ))}
         </View>
       </View>
-      <SetupNote>Equipment, session length and food preferences can wait. We’ll ask when they matter.</SetupNote>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { gap: 24 },
   stack: { gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sectionHead: { gap: 4 },
   sectionTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
   caption: { fontSize: 12.5, lineHeight: 19 },
-  measureRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  // Side by side on wide screens, stacked on phones (each needs ~210pt for −, value, +).
-  measureCell: { flexGrow: 1, flexBasis: 230 },
+  measureRow: { flexDirection: 'row', gap: 12 },
+  measureCell: { flex: 1 },
+  tileRow: { flexDirection: 'row', gap: 8 },
+  tile: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 18,
+    borderWidth: 1.5,
+  },
+  tileIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  tileTitle: { fontSize: 13, fontWeight: '700', letterSpacing: -0.2 },
+  tileCaption: { fontSize: 11, lineHeight: 14 },
   compactScreen: { gap: 18 },
   field: { gap: 8 },
   // Matches the shared TextField label and input box.

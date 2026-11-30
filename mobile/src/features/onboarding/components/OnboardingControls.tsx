@@ -170,6 +170,23 @@ export function MeasurementInput({
   };
   if (compact) {
     const showError = !valid && (touched || draft.length > 0);
+    const adjustButton = (direction: -1 | 1) => {
+      const atLimit = valid && (direction < 0 ? value <= min : value >= max);
+      const Icon = direction < 0 ? Minus : Plus;
+      return (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`${direction < 0 ? 'Decrease' : 'Increase'} ${label.toLowerCase()}`}
+          disabled={atLimit}
+          accessibilityState={{ disabled: atLimit }}
+          onPress={() => adjust(direction * step)}
+          style={[styles.compactAdjust, { backgroundColor: colors.surface2, opacity: atLimit ? 0.4 : 1 }]}
+        >
+          <Icon size={18} color={colors.ink} />
+        </TouchableOpacity>
+      );
+    };
+    // Value on top, − and + below: narrow enough for two measurements side by side on a phone.
     return (
       <View style={styles.compactWrap}>
         <Text style={[styles.measurementLabel, { color: colors.muted }]}>{label.toUpperCase()}</Text>
@@ -182,16 +199,6 @@ export function MeasurementInput({
             },
           ]}
         >
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`Decrease ${label.toLowerCase()}`}
-            disabled={valid && value <= min}
-            accessibilityState={{ disabled: valid && value <= min }}
-            onPress={() => adjust(-step)}
-            style={[styles.adjust, { backgroundColor: colors.surface2, opacity: valid && value <= min ? 0.4 : 1 }]}
-          >
-            <Minus size={20} color={colors.ink} />
-          </TouchableOpacity>
           <View style={styles.compactValueRow}>
             <TextInput
               accessibilityLabel={`${label} in ${unit}`}
@@ -215,16 +222,10 @@ export function MeasurementInput({
             />
             <Text style={[styles.unit, { color: colors.muted }]}>{unit}</Text>
           </View>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`Increase ${label.toLowerCase()}`}
-            disabled={valid && value >= max}
-            accessibilityState={{ disabled: valid && value >= max }}
-            onPress={() => adjust(step)}
-            style={[styles.adjust, { backgroundColor: colors.surface2, opacity: valid && value >= max ? 0.4 : 1 }]}
-          >
-            <Plus size={20} color={colors.ink} />
-          </TouchableOpacity>
+          <View style={styles.compactAdjustRow}>
+            {adjustButton(-1)}
+            {adjustButton(1)}
+          </View>
         </View>
         {showError && (
           <Text accessibilityLiveRegion="polite" style={[styles.compactHint, { color: colors.bad }]}>
@@ -364,12 +365,12 @@ const styles = StyleSheet.create({
   },
   tileCheck: { position: 'absolute', right: 14, top: 16 },
   pill: {
-    minHeight: 46,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 15,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
     borderRadius: 16,
     borderWidth: 1,
   },
@@ -423,18 +424,13 @@ const styles = StyleSheet.create({
   adjustHint: { fontSize: 11.5, flex: 1, textAlign: 'center' },
   rangeHint: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
   compactWrap: { gap: 8 },
-  compactCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    padding: 10,
-  },
-  compactValueRow: { flex: 1, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 },
+  compactCard: { borderRadius: 20, borderWidth: 1.5, padding: 10, gap: 6 },
+  compactAdjustRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  compactAdjust: { flex: 1, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  compactValueRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 4 },
   compactValue: {
-    minWidth: 72,
-    fontSize: 30,
+    minWidth: 56,
+    fontSize: 28,
     fontWeight: '700',
     textAlign: 'center',
     letterSpacing: -1,
