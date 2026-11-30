@@ -277,6 +277,8 @@ describe('FitOnus Admin Application Settings Audit & Security Verification', () 
       updateProfile: { execute: vi.fn() } as any,
       saveOnboardingStep: { execute: vi.fn() } as any,
       completeOnboarding: { execute: vi.fn() } as any,
+      getConsents: { execute: vi.fn() } as any,
+      recordConsent: { execute: vi.fn() } as any,
       getSettings: { execute: vi.fn().mockResolvedValue(defaultSettings) } as any,
       updateSettings: {
         execute: vi.fn().mockImplementation(async (_actor, patch) => ({

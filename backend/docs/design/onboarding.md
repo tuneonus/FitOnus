@@ -2,6 +2,8 @@
 
 > Retained feature design. Verify contracts against the current source, schemas, migrations, and tests before making changes; planning sections and validation counts describe the original implementation phase.
 
+> **Superseded flow (2026-11-30):** the 15-step wizard described below has been replaced by a three-screen onboarding (About you, Body & goal, Training with "Skip for now") with progressive profile completion, server-side age eligibility and versioned consents. The current contract is in [../consents.md](../consents.md). The legacy step ids are still accepted for older app builds.
+
 > **Document Status:** Complete Architecture & API Specification  
 > **Target Subsystem:** User Profiles, Onboarding Wizard, Fitness Preferences & Settings  
 > **Evaluation Date:** November 4, 2026  

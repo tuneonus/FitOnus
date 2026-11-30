@@ -8,7 +8,7 @@ import type { RouteGroup } from '../../../src/shared/http/route.js';
 const noDb = { query: async () => Promise.reject(new Error('no database in this test')) };
 const noUow = { run: async <T>(work: () => Promise<T>) => work() };
 
-const profile = createProfileModule({ basePath: '/api/v1/profile', db: noDb as never, uow: noUow }).routes;
+const profile = createProfileModule({ basePath: '/api/v1/profile', db: noDb as never, uow: noUow, minimumAge: 18 }).routes;
 const progress = createProgressModule({ basePath: '/api/v1/progress', db: noDb as never }).routes;
 
 const find = (group: RouteGroup, method: string, path: string) =>
@@ -71,6 +71,7 @@ describe('member photo routes', () => {
       basePath: '/api/v1/profile',
       db: noDb as never,
       uow: noUow,
+      minimumAge: 18,
       limiters: { memberImageUploads: limiter },
     }).routes;
     expect(find(withLimiter, 'put', '/avatar')!.middleware).toEqual([limiter]);

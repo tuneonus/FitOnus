@@ -136,6 +136,7 @@ export function MeasurementInput({
   min,
   max,
   step = 1,
+  compact = false,
 }: {
   value: number;
   onChange: (value: number) => void;
@@ -144,10 +145,14 @@ export function MeasurementInput({
   min: number;
   max: number;
   step?: number;
+  /** One row (−, value, +) without the ruler, for screens that ask for several measurements. */
+  compact?: boolean;
 }) {
   const { colors } = useTheme();
-  const [draft, setDraft] = useState(String(value));
+  // A missing measurement (0 / NaN) shows as empty, never as a number the member did not enter.
+  const [draft, setDraft] = useState(Number.isFinite(value) && value > 0 ? String(value) : '');
   const [focused, setFocused] = useState(false);
+  const [touched, setTouched] = useState(false);
   const valid = Number.isFinite(value) && value >= min && value <= max;
   const adjust = (amount: number) => {
     const next = Math.min(
@@ -155,8 +160,75 @@ export function MeasurementInput({
       Math.max(min, Math.round(((Number.isFinite(value) ? value : min) + amount) * 10) / 10),
     );
     setDraft(String(next));
+    setTouched(true);
     onChange(next);
   };
+  if (compact) {
+    const showError = !valid && (touched || draft.length > 0);
+    return (
+      <View style={styles.compactWrap}>
+        <Text style={[styles.measurementLabel, { color: colors.muted }]}>{label.toUpperCase()}</Text>
+        <View
+          style={[
+            styles.compactCard,
+            {
+              backgroundColor: colors.surface,
+              borderColor: showError ? colors.bad : focused ? colors.accentStrong : colors.line,
+            },
+          ]}
+        >
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Decrease ${label.toLowerCase()}`}
+            disabled={valid && value <= min}
+            accessibilityState={{ disabled: valid && value <= min }}
+            onPress={() => adjust(-step)}
+            style={[styles.adjust, { backgroundColor: colors.surface2, opacity: valid && value <= min ? 0.4 : 1 }]}
+          >
+            <Minus size={20} color={colors.ink} />
+          </TouchableOpacity>
+          <View style={styles.compactValueRow}>
+            <TextInput
+              accessibilityLabel={`${label} in ${unit}`}
+              value={draft}
+              placeholder="–"
+              placeholderTextColor={colors.muted}
+              keyboardType="decimal-pad"
+              maxLength={6}
+              selectTextOnFocus
+              onFocus={() => setFocused(true)}
+              onBlur={() => {
+                setFocused(false);
+                setTouched(true);
+              }}
+              onChangeText={(text) => {
+                const next = text.replace(',', '.');
+                setDraft(next);
+                onChange(next.trim() ? Number(next) : NaN);
+              }}
+              style={[styles.compactValue, { color: showError ? colors.bad : colors.ink }]}
+            />
+            <Text style={[styles.unit, { color: colors.muted }]}>{unit}</Text>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Increase ${label.toLowerCase()}`}
+            disabled={valid && value >= max}
+            accessibilityState={{ disabled: valid && value >= max }}
+            onPress={() => adjust(step)}
+            style={[styles.adjust, { backgroundColor: colors.surface2, opacity: valid && value >= max ? 0.4 : 1 }]}
+          >
+            <Plus size={20} color={colors.ink} />
+          </TouchableOpacity>
+        </View>
+        {showError && (
+          <Text accessibilityLiveRegion="polite" style={[styles.compactHint, { color: colors.bad }]}>
+            Enter {min}–{max} {unit}.
+          </Text>
+        )}
+      </View>
+    );
+  }
   return (
     <View style={styles.measurement}>
       <View
@@ -345,4 +417,24 @@ const styles = StyleSheet.create({
   },
   adjustHint: { fontSize: 11.5, flex: 1, textAlign: 'center' },
   rangeHint: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  compactWrap: { gap: 8 },
+  compactCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    padding: 10,
+  },
+  compactValueRow: { flex: 1, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 },
+  compactValue: {
+    minWidth: 72,
+    fontSize: 30,
+    fontWeight: '700',
+    textAlign: 'center',
+    letterSpacing: -1,
+    paddingVertical: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  compactHint: { fontSize: 12, lineHeight: 18 },
 });

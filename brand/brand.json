@@ -11,5 +11,9 @@
     "terms": "https://www.tuneonus.com/onusfit/terms",
     "deleteAccount": "https://www.tuneonus.com/onusfit/delete-account",
     "androidStore": "https://play.google.com/store/apps/details?id=com.tuneonus.onusfit"
+  },
+  "legal": {
+    "termsVersion": "2026-11-30",
+    "healthDataConsentVersion": "2026-11-30"
   }
 }

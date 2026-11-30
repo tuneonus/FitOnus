@@ -117,6 +117,7 @@ describe('e-mail configuration', () => {
       HMAC_SECRET: 'Qz9'.repeat(15),
       CORS_ORIGINS: 'https://app.example.org',
       AUTH_PUBLIC_REGISTRATION: 'false',
+      MEMBER_MIN_AGE: '18',
     };
     expect(loadConfig(production).email.provider).toBe('none');
     expect(

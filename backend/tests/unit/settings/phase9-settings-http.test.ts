@@ -54,6 +54,8 @@ describe('Phase 9.2: Settings, Preferences & Secure Account Deletion HTTP API', 
       updateProfile: { execute: vi.fn() } as any,
       saveOnboardingStep: { execute: vi.fn() } as any,
       completeOnboarding: { execute: vi.fn() } as any,
+      getConsents: { execute: vi.fn() } as any,
+      recordConsent: { execute: vi.fn() } as any,
       getSettings: { execute: vi.fn().mockResolvedValue(defaultSettingsView) } as any,
       updateSettings: {
         execute: vi.fn().mockImplementation(async (_actor, patch) => ({

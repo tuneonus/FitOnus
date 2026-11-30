@@ -112,6 +112,7 @@ The architecture proposal and roadmap describe planned work. They do not indicat
 - [api.md](../../backend/docs/api.md)
 - [architecture.md](../../backend/docs/architecture.md)
 - [authentication.md](../../backend/docs/authentication.md)
+- [consents.md](../../backend/docs/consents.md): the three-screen onboarding contract, resume and missing-profile handling, `MEMBER_MIN_AGE` age eligibility, and versioned Terms and health-data consent (migration 0044)
 - [database.md](../../backend/docs/database.md)
 - [deployment.md](../../backend/docs/deployment.md)
 - [design/analytics.md](../../backend/docs/design/analytics.md)

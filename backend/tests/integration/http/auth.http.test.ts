@@ -5,6 +5,7 @@ import { createApp } from '../../../src/app.js';
 import { PgUnitOfWork } from '../../../src/database/transaction.js';
 import { createAuthenticate } from '../../../src/middleware/authenticate.js';
 import { createAuthModule } from '../../../src/modules/auth/index.js';
+import { CURRENT_LEGAL_VERSIONS, PgConsentRepository } from '../../../src/modules/profile/index.js';
 import { createUserAccountsApi } from '../../../src/modules/users/application/accounts.js';
 import { PgUserRepository } from '../../../src/modules/users/infrastructure/pg-user-repository.js';
 import { createLogger } from '../../../src/shared/logging/logger.js';
@@ -13,6 +14,8 @@ import { HmacKeyedHasher } from '../../../src/shared/security/hmac-keyed-hasher.
 import { flush, RecordingNotifier } from '../../unit/auth/support/password-reset-fakes.js';
 import { ensurePasswordResetSchema } from '../../unit/auth/support/password-reset-schema.js';
 import { createTestContext, login, seedUser, type TestContext } from '../../helpers/test-app.js';
+
+const TERMS_VERSION = CURRENT_LEGAL_VERSIONS.terms;
 
 describe('auth API', () => {
   let ctx: TestContext;
@@ -29,6 +32,7 @@ describe('auth API', () => {
       email: 'New.Person@Example.org',
       displayName: 'New Person',
       password: 'a sufficiently long password',
+      acceptedTermsVersion: TERMS_VERSION,
     });
     expect(response.status).toBe(201);
     expect(response.headers['cache-control']).toBe('no-store');
@@ -44,6 +48,35 @@ describe('auth API', () => {
     expect(me.status).toBe(200);
     expect(me.body.data).toMatchObject({ email: 'new.person@example.org', role: 'member' });
     expect(JSON.stringify(me.body)).not.toMatch(/password/i);
+
+    // The ticked Terms version is stored with the account, as a sign-up acceptance.
+    const consents = await ctx.db.pool.query(
+      `SELECT consent_type, document_version, granted, source FROM member_consents WHERE user_id = $1`,
+      [me.body.data.id],
+    );
+    expect(consents.rows).toEqual([
+      { consent_type: 'terms', document_version: TERMS_VERSION, granted: true, source: 'signup' },
+    ]);
+  });
+
+  it('refuses sign-up without the Terms version in force and creates no account', async () => {
+    const stale = await api().post('/api/v1/auth/register').send({
+      email: 'stale.terms@example.org',
+      displayName: 'Stale',
+      password: 'a sufficiently long password',
+      acceptedTermsVersion: '2020-01-01',
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error.code).toBe('TERMS_VERSION_MISMATCH');
+
+    const missing = await api().post('/api/v1/auth/register').send({
+      email: 'stale.terms@example.org',
+      displayName: 'Stale',
+      password: 'a sufficiently long password',
+    });
+    expect(missing.status).toBe(400);
+    const users = await ctx.db.pool.query(`SELECT 1 FROM users WHERE email = 'stale.terms@example.org'`);
+    expect(users.rowCount).toBe(0);
   });
 
   it('rejects duplicate registration and weak passwords', async () => {
@@ -51,13 +84,14 @@ describe('auth API', () => {
       email: 'new.person@example.org',
       displayName: 'Again',
       password: 'a sufficiently long password',
+      acceptedTermsVersion: TERMS_VERSION,
     });
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.error.code).toBe('EMAIL_ALREADY_EXISTS');
 
     const weak = await api()
       .post('/api/v1/auth/register')
-      .send({ email: 'w@example.org', displayName: 'W', password: 'short' });
+      .send({ email: 'w@example.org', displayName: 'W', password: 'short', acceptedTermsVersion: TERMS_VERSION });
     expect(weak.status).toBe(400);
     expect(weak.body.error.code).toBe('VALIDATION_FAILED');
   });
@@ -223,7 +257,12 @@ describe('auth API defaults', () => {
   it('keeps self-registration disabled by default', async () => {
     const response = await request(ctx.app)
       .post('/api/v1/auth/register')
-      .send({ email: 'x@example.org', displayName: 'X', password: 'a sufficiently long password' });
+      .send({
+        email: 'x@example.org',
+        displayName: 'X',
+        password: 'a sufficiently long password',
+        acceptedTermsVersion: TERMS_VERSION,
+      });
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe('REGISTRATION_DISABLED');
   });
@@ -264,6 +303,7 @@ describe('password reset OTP flow over HTTP (test notifier, real PostgreSQL)', (
       passwordHasher: new Argon2PasswordHasher(),
       keyedHasher: new HmacKeyedHasher(ctx.config.security.hmacSecret),
       accounts: createUserAccountsApi(new PgUserRepository(database)),
+      terms: { currentVersion: TERMS_VERSION, acceptances: new PgConsentRepository(database) },
       config: ctx.config.auth,
       limiters: ctx.container.rateLimiters,
       passwordReset: { notifier, minResponseMs: 0 },

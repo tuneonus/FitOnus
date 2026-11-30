@@ -11,6 +11,7 @@ import { QuickActions } from '../components/QuickActions';
 import { TodayWorkout } from '../components/TodayWorkout';
 import { DailyStats } from '../components/DailyStats';
 import { CoachEntry } from '../components/CoachEntry';
+import { ProfileCompletionCard } from '../components/ProfileCompletionCard';
 import { HomeSkeleton } from '../components/HomeSkeleton';
 import { useHomeOverview } from '../hooks/use-home-overview';
 import { localDateKey } from '../utils/home-overview';
@@ -88,6 +89,7 @@ export function HomeScreen() {
             onLogMeal={() => openToday('foodSearch')}
             onLogWater={() => openToday('nutrition')}
           />
+          <ProfileCompletionCard />
           <TodayWorkout />
           <DailyStats
             summary={summary}

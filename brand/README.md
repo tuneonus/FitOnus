@@ -1,8 +1,10 @@
 # Brand configuration
 
 `brand.json` is the single source of truth for FitOnus brand metadata: the product and parent brand names, the
-tagline, the Play Store title, the support email, and the website, support, privacy, terms, account-deletion and
-Play Store links.
+tagline, the Play Store title, the support email, the website, support, privacy, terms, account-deletion and
+Play Store links, and the versions of the Terms and the health-data consent text (`legal.*`, `YYYY-MM-DD`). The
+backend records which legal version a member accepted, so publish a new Terms text with a new `legal.termsVersion`
+(see `backend/docs/consents.md`).
 
 ## How it reaches each app
 

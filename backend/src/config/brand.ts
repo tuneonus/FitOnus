@@ -13,6 +13,10 @@ export const BRAND = {
     deleteAccount: 'https://www.tuneonus.com/onusfit/delete-account',
     androidStore: 'https://play.google.com/store/apps/details?id=com.tuneonus.onusfit',
   },
+  legal: {
+    termsVersion: '2026-11-30',
+    healthDataConsentVersion: '2026-11-30',
+  },
 } as const;
 
 export type Brand = typeof BRAND;

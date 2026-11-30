@@ -358,6 +358,7 @@ jobs:
             -e CORS_ORIGINS=https://fit-onus.vercel.app \
             -e LOG_PRETTY=false \
             -e AUTH_PUBLIC_REGISTRATION=false \
+            -e MEMBER_MIN_AGE=18 \
             -e AI_BACKEND_URL=http://127.0.0.1:10000 \
             -e AI_BACKEND_SERVICE_SECRET="$AI_SEC" \
             fitonus-backend:ci >/dev/null

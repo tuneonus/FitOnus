@@ -25,6 +25,15 @@ let users: InMemoryUserRepository;
 let sessions: InMemorySessionRepository;
 let deps: ReturnType<typeof build>;
 
+const TERMS_VERSION = '2026-11-30';
+/** Records what registration asked the consent store to persist. */
+const termsAcceptances = {
+  recorded: [] as { userId: string; version: string }[],
+  async recordSignupAcceptance(userId: string, version: string) {
+    this.recorded.push({ userId, version });
+  },
+};
+
 function build() {
   const tokens = new FakeAccessTokenService();
   const keyedHasher = new FakeKeyedHasher();
@@ -62,11 +71,13 @@ function build() {
         issuer,
         uow: new FakeUnitOfWork(),
         publicRegistrationEnabled: enabled,
+        terms: { currentVersion: TERMS_VERSION, acceptances: termsAcceptances },
       }),
   };
 }
 
 beforeEach(() => {
+  termsAcceptances.recorded = [];
   users = new InMemoryUserRepository();
   sessions = new InMemorySessionRepository();
   deps = build();
@@ -201,7 +212,12 @@ describe('session management and password change', () => {
 
 describe('registration policy', () => {
   it('is disabled unless explicitly enabled and always creates members', async () => {
-    const input = { email: 'new@example.org', displayName: 'New', password: 'a long enough password' };
+    const input = {
+      email: 'new@example.org',
+      displayName: 'New',
+      password: 'a long enough password',
+      acceptedTermsVersion: TERMS_VERSION,
+    };
     await expect(deps.register(false).execute(input, meta)).rejects.toMatchObject({
       code: 'REGISTRATION_DISABLED',
     });
@@ -209,5 +225,22 @@ describe('registration policy', () => {
     const tokens = await deps.register(true).execute(input, meta);
     const actor = await deps.authenticate.execute(tokens.accessToken);
     expect(actor).toEqual(createActor({ userId: actor.userId, sessionId: tokens.sessionId, role: 'member' }));
+    // The accepted Terms version is recorded for the new account, inside the registration transaction.
+    expect(termsAcceptances.recorded).toEqual([{ userId: actor.userId, version: TERMS_VERSION }]);
+  });
+
+  it('refuses a Terms version that is not the one in force, before creating anything', async () => {
+    const input = {
+      email: 'stale@example.org',
+      displayName: 'Stale',
+      password: 'a long enough password',
+      acceptedTermsVersion: '2020-01-01',
+    };
+    await expect(deps.register(true).execute(input, meta)).rejects.toMatchObject({
+      code: 'TERMS_VERSION_MISMATCH',
+      details: { currentVersion: TERMS_VERSION },
+    });
+    expect(termsAcceptances.recorded).toEqual([]);
+    expect(await users.findByEmail('stale@example.org')).toBeNull();
   });
 });

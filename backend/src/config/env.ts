@@ -68,6 +68,9 @@ const appSchema = databaseSchema.extend({
   REFRESH_TOKEN_TTL_DAYS: integer(30, 1, 90),
   HMAC_SECRET: secret,
   AUTH_PUBLIC_REGISTRATION: booleanString('false'),
+  // Minimum member age in whole years, enforced on every date of birth the API accepts. 18 is the DEV/internal-testing
+  // policy; production must state its own value. 13 is the floor the user_profiles_dob_valid CHECK already enforces.
+  MEMBER_MIN_AGE: integer(18, 13, 100),
   RATE_LIMIT_WINDOW_MS: integer(900_000, 1_000, 86_400_000),
   RATE_LIMIT_MAX: integer(300, 1, 100_000),
   AUTH_RATE_LIMIT_MAX: integer(10, 1, 10_000),
@@ -257,6 +260,8 @@ export type AppConfig = {
     refreshTokenTtlDays: number;
     publicRegistration: boolean;
   };
+  /** Member eligibility policy (MEMBER_MIN_AGE). */
+  members: { minimumAge: number };
   security: { hmacSecret: string };
   gemini: { apiKey?: string; model: string; fallbackModel: string };
   /** Internal Python AI backend (serves AI Coach chat). url/serviceSecret are required to start the server. */
@@ -309,6 +314,9 @@ function productionIssues(parsed: z.output<typeof appSchema>, env: Env): string[
   if (parsed.LOG_PRETTY) issues.push('LOG_PRETTY: must be false in production');
   if (env.AUTH_PUBLIC_REGISTRATION === undefined) {
     issues.push('AUTH_PUBLIC_REGISTRATION: must be set explicitly in production');
+  }
+  if (env.MEMBER_MIN_AGE === undefined) {
+    issues.push('MEMBER_MIN_AGE: must be set explicitly in production (the member age eligibility policy)');
   }
   return issues;
 }
@@ -624,6 +632,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       refreshTokenTtlDays: parsed.REFRESH_TOKEN_TTL_DAYS,
       publicRegistration: parsed.AUTH_PUBLIC_REGISTRATION,
     },
+    members: { minimumAge: parsed.MEMBER_MIN_AGE },
     security: { hmacSecret: parsed.HMAC_SECRET },
     gemini: {
       apiKey: parsed.GEMINI_API_KEY,

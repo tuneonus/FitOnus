@@ -19,6 +19,8 @@ import { StatusBanner } from '../../../shared/components/ui/StatusBanner';
 import { showToast } from '../../../shared/stores/toastStore';
 import { useHealthStore } from '../../health-integration/store/healthStore';
 import { useProfileSetupStore } from '../../onboarding/store/profileSetupStore';
+import { gapFillPatch } from '../../onboarding/utils/onboarding';
+import { useProfile, useUpdateProfile } from '../../profile/hooks/use-profile';
 import { WorkoutBlock } from '../../ai-coach/components/blocks/WorkoutBlock';
 import { generateWorkoutPlan, WorkoutGenerationRefusedError } from '../services/workoutPlanGenerator';
 import { workoutApi } from '../api/workout-api';
@@ -58,6 +60,8 @@ export function WorkoutGeneratorScreen() {
   const [result, setResult] = useState<WorkoutSession | null>(null);
   const [rationale, setRationale] = useState<string[]>([]);
   const { data: dashboard } = useDashboard();
+  const { data: serverProfile } = useProfile();
+  const { mutate: updateProfile } = useUpdateProfile();
   const recovery = dashboard?.summary.recoveryScore;
   const hasRecovery = recovery != null;
 
@@ -83,6 +87,9 @@ export function WorkoutGeneratorScreen() {
         `Equipment preference: ${equipment.join(', ')}. Review each movement and adjust your plan before training.`,
       ]);
       setPhase('result');
+      // Progressive profile completion: remember these choices where the profile has none (best effort).
+      const patch = serverProfile && gapFillPatch(serverProfile, { equipment, durationMin: duration });
+      if (serverProfile && patch) updateProfile({ version: serverProfile.version, ...patch });
     } catch (err) {
       if (err instanceof WorkoutGenerationRefusedError) setRefusal(err);
       setPhase('error');

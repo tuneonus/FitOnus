@@ -1,7 +1,9 @@
 import { defineRoute, type RouteGroup } from '../../../shared/http/route.js';
 import type { ProfileController } from './profile.controller.js';
 import {
+  consentStatusSchema,
   onboardingCompleteSchema,
+  recordConsentRequest,
   saveOnboardingStepRequest,
   updateProfileRequest,
   updateSettingsRequest,
@@ -46,7 +48,7 @@ export function createProfileRoutes(basePath: string, controller: ProfileControl
           message: 'Fitness profile updated',
           schema: userProfileSchema,
         },
-        errorStatuses: [400, 409],
+        errorStatuses: [400, 409, 422],
         handler: controller.updateMe,
       }),
       defineRoute({
@@ -64,7 +66,7 @@ export function createProfileRoutes(basePath: string, controller: ProfileControl
           message: 'Onboarding step progress saved',
           schema: userProfileSchema,
         },
-        errorStatuses: [400],
+        errorStatuses: [400, 403, 422],
         handler: controller.saveOnboardingStep,
       }),
       defineRoute({
@@ -81,7 +83,7 @@ export function createProfileRoutes(basePath: string, controller: ProfileControl
           message: 'Onboarding completed successfully',
           schema: onboardingCompleteSchema,
         },
-        errorStatuses: [400],
+        errorStatuses: [400, 422],
         handler: controller.completeOnboarding,
       }),
       defineRoute({
@@ -113,8 +115,42 @@ export function createProfileRoutes(basePath: string, controller: ProfileControl
           message: 'User settings updated',
           schema: userSettingsSchema,
         },
-        errorStatuses: [400],
+        errorStatuses: [400, 403],
         handler: controller.updateSettings,
+      }),
+      defineRoute({
+        method: 'get',
+        path: '/consents',
+        summary: 'Get the current member consent status',
+        description:
+          'Which Terms version the member accepted and their latest health-data consent decision, against the versions in force. AI Coach memory consent is separate (settings privacyCoachSharing).',
+        tags,
+        access: { kind: 'authenticated' },
+        response: {
+          status: 200,
+          description: 'Consent status',
+          message: 'Consent status retrieved',
+          schema: consentStatusSchema,
+        },
+        handler: controller.getConsents,
+      }),
+      defineRoute({
+        method: 'post',
+        path: '/consents',
+        summary: 'Record a versioned consent decision',
+        description:
+          'Appends a Terms acceptance or a health-data grant/withdrawal for the version in force. Withdrawing health-data consent also turns health and wearable syncing off.',
+        tags,
+        access: { kind: 'authenticated' },
+        request: recordConsentRequest,
+        response: {
+          status: 200,
+          description: 'Updated consent status',
+          message: 'Consent recorded',
+          schema: consentStatusSchema,
+        },
+        errorStatuses: [400, 409],
+        handler: controller.recordConsent,
       }),
     ],
   };

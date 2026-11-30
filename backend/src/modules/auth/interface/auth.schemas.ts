@@ -8,7 +8,13 @@ const newPassword = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH)
 const existingPassword = z.string().min(1).max(1_024);
 
 export const registerRequest = {
-  body: z.strictObject({ email, displayName: z.string().trim().min(1).max(100), password: newPassword }),
+  body: z.strictObject({
+    email,
+    displayName: z.string().trim().min(1).max(100),
+    password: newPassword,
+    // The Terms and Privacy Policy version the member ticked on the sign-up screen (brand.json legal.termsVersion).
+    acceptedTermsVersion: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be a YYYY-MM-DD document version'),
+  }),
 };
 
 export const loginRequest = { body: z.strictObject({ email, password: existingPassword }) };

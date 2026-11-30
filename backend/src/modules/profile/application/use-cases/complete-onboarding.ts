@@ -1,11 +1,12 @@
 import type { Actor } from '../../../../shared/auth/actor.js';
 import { AppError } from '../../../../shared/errors/app-error.js';
-import { MetabolicCalculator } from '../../domain/metabolic-calculator.js';
+import { savedTargetsFor } from '../../domain/onboarding-targets.js';
+import { assertEligibleDateOfBirth } from '../eligibility.js';
 import type { ProfileRepository } from '../ports.js';
 import type { OnboardingCompleteView } from '../profile-view.js';
 
 export class CompleteOnboardingUseCase {
-  constructor(private readonly deps: { profileRepo: ProfileRepository }) {}
+  constructor(private readonly deps: { profileRepo: ProfileRepository; minimumAge: number }) {}
 
   async execute(actor: Actor): Promise<OnboardingCompleteView> {
     const data = await this.deps.profileRepo.ensureProfile(actor.userId);
@@ -30,6 +31,7 @@ export class CompleteOnboardingUseCase {
     // Required fields check
     if (!profile.isReadyForOnboardingCompletion()) {
       const missing: string[] = [];
+      if (profile.dateOfBirth === null) missing.push('dateOfBirth');
       if (profile.heightCm === null) missing.push('height');
       if (profile.currentWeightKg === null) missing.push('weight');
       if (profile.primaryGoal === null) missing.push('primaryGoal');
@@ -42,18 +44,24 @@ export class CompleteOnboardingUseCase {
       );
     }
 
-    const age = profile.age ?? 25;
-    const weightKg = Number(profile.currentWeightKg);
-    const heightCm = Number(profile.heightCm);
+    // A member who paused onboarding before the age policy existed, or under a lower one, is re-checked here.
+    assertEligibleDateOfBirth(profile.dateOfBirth!, this.deps.minimumAge);
 
-    const metrics = MetabolicCalculator.calculateTargets({
-      weightKg,
-      heightCm,
-      age,
+    // Never from an assumed age: date of birth is required above. Training days may be unknown (Training Preferences
+    // was skipped); the calculator then uses its sedentary multiplier, and later profile edits refresh the targets.
+    const metrics = savedTargetsFor({
+      dateOfBirth: profile.dateOfBirth,
+      heightCm: Number(profile.heightCm),
+      weightKg: Number(profile.currentWeightKg),
       sex: profile.sex,
-      goal: profile.primaryGoal!,
+      goal: profile.primaryGoal,
       workoutDaysPerWeek: profile.workoutDaysPerWeek,
     });
+    if (!metrics) {
+      throw new AppError('validation', 'VALIDATION_FAILED', 'Cannot complete onboarding: date of birth is unreadable.', {
+        missing: ['dateOfBirth'],
+      });
+    }
 
     await this.deps.profileRepo.completeOnboarding(actor.userId, {
       dailyCalorieTarget: metrics.dailyCalorieTarget,

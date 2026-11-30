@@ -28,16 +28,18 @@ type ProfileSetupState = ProfileSetup & {
   reset: () => void;
 };
 
+// Date of birth and goal start empty (NaN / '') so onboarding never submits a guessed age or goal: both change the
+// member's calorie target. For a signed-in member, height and weight come from the profile (0 until entered).
 const initialSetup: ProfileSetup = {
   name: '',
   sex: 'unspecified',
-  dobDay: 1,
-  dobMonth: 1,
-  dobYear: 2000,
+  dobDay: NaN,
+  dobMonth: NaN,
+  dobYear: NaN,
   heightCm: 170,
   weightKg: 70,
   experience: 'beginner',
-  goal: 'maintain',
+  goal: '',
   place: 'gym',
   daysPerWeek: 3,
   equipment: [],

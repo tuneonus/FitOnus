@@ -12,6 +12,7 @@ import type {
   PasswordResetNotifier,
   PasswordResetTokenRepository,
   SessionRepository,
+  TermsAcceptancePort,
   UserAccountsPort,
 } from './application/ports.js';
 import { SessionIssuer } from './application/session-issuer.js';
@@ -40,6 +41,7 @@ export type {
   PasswordResetNotifier,
   PasswordResetTokenRepository,
   SessionRepository,
+  TermsAcceptancePort,
   UserAccountsPort,
 } from './application/ports.js';
 export type { PasswordResetSettings } from './domain/password-reset.js';
@@ -81,6 +83,8 @@ export function createAuthModule(deps: {
   passwordHasher: PasswordHasher;
   keyedHasher: KeyedHasher;
   accounts: UserAccountsPort;
+  /** The Terms version in force and where a new member's acceptance of it is recorded. */
+  terms: { currentVersion: string; acceptances: TermsAcceptancePort };
   config: AppConfig['auth'];
   limiters: AuthRateLimiters;
   clock?: Clock;
@@ -126,6 +130,7 @@ export function createAuthModule(deps: {
       issuer,
       uow: deps.uow,
       publicRegistrationEnabled: deps.config.publicRegistration,
+      terms: deps.terms,
     }),
     login: new LoginUseCase({
       accounts: deps.accounts,

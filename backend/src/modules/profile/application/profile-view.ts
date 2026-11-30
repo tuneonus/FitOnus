@@ -7,6 +7,7 @@ import type {
   WorkoutPlace,
 } from '../domain/fitness-profile.js';
 import { MetabolicCalculator, type MetabolicMetrics } from '../domain/metabolic-calculator.js';
+import { ageFrom } from '../domain/onboarding-targets.js';
 import type { Language, ThemeMode, UnitSystem, UserSettings } from '../domain/user-settings.js';
 import type { ProfileWithIdentity } from './ports.js';
 
@@ -63,8 +64,9 @@ export interface OnboardingCompleteView {
 export function toProfileView(data: ProfileWithIdentity): UserProfileView {
   const { profile, name } = data;
   let calculatedTargets: MetabolicMetrics | null = null;
-  const age = profile.age ?? 25;
-  if (profile.heightCm && profile.currentWeightKg && profile.primaryGoal) {
+  // Only from the member's real inputs: with no date of birth there is no age, so no targets (never an assumed 25).
+  const age = ageFrom(profile.dateOfBirth);
+  if (age !== null && profile.heightCm && profile.currentWeightKg && profile.primaryGoal) {
     calculatedTargets = MetabolicCalculator.calculateTargets({
       weightKg: Number(profile.currentWeightKg),
       heightCm: Number(profile.heightCm),

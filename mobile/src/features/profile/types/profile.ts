@@ -4,7 +4,11 @@ export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced';
 export type WorkoutPlace = 'gym' | 'home' | 'outdoor' | 'mixed';
 export type DietType = 'none' | 'vegetarian' | 'eggetarian' | 'vegan' | 'pescatarian';
 
+/** Saved onboarding step: the three current screens, plus the legacy ids older builds and paused members have. */
 export type OnboardingStep =
+  | 'about'
+  | 'bodyGoal'
+  | 'training'
   | 'intro'
   | 'personal'
   | 'dob'

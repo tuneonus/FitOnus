@@ -13,9 +13,8 @@ import { useProfileSetupStore } from '@/features/onboarding/store/profileSetupSt
 export const PROFILE_QUERY_KEY = ['profile', 'me'] as const;
 
 export function syncStoreWithProfile(p: UserProfileView) {
-  let dobDay = 1;
-  let dobMonth = 1;
-  let dobYear = 2000;
+  // Without a saved date of birth keep what the member may be typing (empty by default), never a placeholder date.
+  let { dobDay, dobMonth, dobYear } = useProfileSetupStore.getState();
   if (p.dateOfBirth) {
     const parts = p.dateOfBirth.split('-').map(Number);
     if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
