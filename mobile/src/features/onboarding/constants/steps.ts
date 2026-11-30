@@ -32,7 +32,7 @@ export const onboardingSteps: {
     label: 'Training',
     title: 'How do you like to train?',
     subtitle: 'Helps your coach plan sessions you can keep up with.',
-    hint: 'Not sure yet? Skip for now and add it later.',
+    hint: 'Not sure yet? Tap Skip and add it later.',
     skippable: true,
   },
 ];

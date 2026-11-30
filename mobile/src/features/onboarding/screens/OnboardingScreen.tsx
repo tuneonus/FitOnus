@@ -30,6 +30,7 @@ import {
   useProfile,
 } from '@/features/profile/hooks/use-profile';
 import { AboutYouStep, BodyGoalStep, TrainingStep } from '../components/OnboardingSteps';
+import { SkipPill } from '../components/SkipPill';
 import {
   canContinueOnboarding,
   getStepPayload,
@@ -201,7 +202,15 @@ export function OnboardingScreen() {
             </TouchableOpacity>
           </View>
           <Logo size={30} withWordmark />
-          <View style={styles.headerSide} />
+          <View style={[styles.headerSide, styles.headerRight]}>
+            {step.skippable && (
+              <SkipPill
+                accessibilityHint="Finishes setup without training preferences. You can add them later."
+                disabled={saving || waitingForProfile}
+                onPress={() => void handleNext(true)}
+              />
+            )}
+          </View>
         </View>
         <View style={styles.progressArea}>
           <View style={styles.progressMeta}>
@@ -304,17 +313,6 @@ export function OnboardingScreen() {
             disabled={!canContinue || waitingForProfile}
             onPress={() => void handleNext()}
           />
-          {step.skippable && (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityHint="Finishes setup without training preferences. You can add them later."
-              disabled={saving || waitingForProfile}
-              onPress={() => void handleNext(true)}
-              style={styles.skipButton}
-            >
-              <Text style={[styles.skipText, { color: colors.muted }]}>Skip for now</Text>
-            </TouchableOpacity>
-          )}
           {index === 0 && (
             <TouchableOpacity
               accessibilityRole="button"
@@ -353,7 +351,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  headerSide: { width: 52 },
+  // Wide enough for the Skip pill on the right; equal on both sides so the logo stays centred.
+  headerSide: { width: 80 },
+  headerRight: { alignItems: 'flex-end' },
   backButton: {
     width: 40,
     height: 40,
@@ -362,8 +362,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skipButton: { minHeight: 44, alignSelf: 'center', paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  skipText: { fontSize: 14, fontWeight: '600' },
   accountLink: { alignSelf: 'center', minHeight: 28, justifyContent: 'center', paddingHorizontal: 12 },
   accountText: { fontSize: 12.5, fontWeight: '500', textAlign: 'center' },
   progressArea: { paddingTop: 12, paddingBottom: 10 },
