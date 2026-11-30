@@ -472,6 +472,21 @@ describe('access requests (M07-A)', () => {
 describe('monetization screen wiring', () => {
   const read = (p: string) => readFileSync(join(SRC, p), 'utf8');
 
+  it('compares AI access on Choose Your Plan without technical counts or unsupported promises', () => {
+    const plans = read('features/subscription/screens/PlansScreen.tsx');
+    for (const label of ['Basic AI usage', 'Extended AI usage', 'Highest AI usage']) {
+      assert.ok(plans.includes(label), label);
+    }
+    assert.match(plans, /Everything in Free, plus:/);
+    assert.match(plans, /Everything in Plus, plus:/);
+    assert.match(plans, /AI usage limits apply to every plan/);
+    assert.match(plans, /See Usage for/);
+    assert.doesNotMatch(plans, /formatUnits|unitLimit|plan\.allowances|unlimited|full power|faster progress/i);
+    // Shared marketing copy still serves the upgrade sheet; this screen uses its own factual comparison.
+    assert.doesNotMatch(plans, /presentation\.(tagline|highlights)/);
+    assert.match(plans, /comparison\.highlights\.map/);
+  });
+
   it('registers every monetization route', () => {
     const routes = read('app/navigation/routes.ts');
     const registry = read('app/routes/screenRegistry.tsx');

@@ -19,7 +19,6 @@ import { accessRequestErrorMessage, isRequestable, pendingRequest } from '../uti
 import {
   bestYearlySaving,
   formatInr,
-  formatUnits,
   monthlyEquivalentMinor,
   priceFor,
 } from '../utils/subscription-format';
@@ -32,6 +31,31 @@ const PLAN_ICON: Record<PlanCode, { icon: LucideIcon; color: string; tint: strin
   pro: { icon: Crown, color: '#FFB21E', tint: '#4A2E12' },
   plus: { icon: Zap, color: '#FF9414', tint: '#4A2E12' },
   free: { icon: Leaf, color: '#2ED47A', tint: '#15402B' },
+};
+
+// Keep this comparison local to Choose Your Plan; other subscription screens share PLAN_PRESENTATION.
+const PLAN_COMPARISON: Record<PlanCode, { tagline: string; includes: string; highlights: string[] }> = {
+  pro: {
+    tagline: 'For frequent AI support',
+    includes: 'Everything in Plus, plus:',
+    highlights: ['Highest AI usage', 'The most AI access for coaching, meals and workouts'],
+  },
+  plus: {
+    tagline: 'For regular AI support',
+    includes: 'Everything in Free, plus:',
+    highlights: ['Extended AI usage', 'More AI access for coaching, meals and workouts'],
+  },
+  free: {
+    tagline: 'For getting started',
+    includes: 'Included in Free:',
+    highlights: [
+      'Basic AI usage',
+      'AI Coach chat',
+      'Meal photo analysis and voice meal logging',
+      'AI workout planning',
+      'Core fitness tracking',
+    ],
+  },
 };
 
 function PlanCard({
@@ -51,10 +75,10 @@ function PlanCard({
   const look = PLAN_ICON[plan.code];
   const Icon = look.icon;
   const presentation = PLAN_PRESENTATION[plan.code];
+  const comparison = PLAN_COMPARISON[plan.code];
   const amount = priceFor(plan, period);
   const free = plan.prices.length === 0;
   const priceText = free ? formatInr(0) : amount != null ? formatInr(amount) : '—';
-  const allowances = (plan.allowances ?? []).filter((a) => a.unitLimit != null);
 
   return (
     <Pressable
@@ -76,7 +100,7 @@ function PlanCard({
               ) : null}
               {current ? <GlassPill text="Current plan" tone="good" /> : null}
             </View>
-            <Text style={s.body}>{presentation.tagline}</Text>
+            <Text style={s.body}>{comparison.tagline}</Text>
           </View>
           <View style={[s.radio, selected && s.radioOn]}>{selected ? <View style={s.radioDot} /> : null}</View>
         </View>
@@ -92,15 +116,8 @@ function PlanCard({
         </View>
 
         <View style={{ gap: u(6) }}>
-          {allowances.map((a) => (
-            <View key={a.period} style={s.feature}>
-              <Check size={u(14)} color={g.amberText} strokeWidth={2.4} />
-              <Text style={s.featureText}>
-                {formatUnits(a.unitLimit as number)} of AI per {a.period === 'weekly' ? 'week' : 'month'}
-              </Text>
-            </View>
-          ))}
-          {presentation.highlights.map((h) => (
+          <Text style={s.body}>{comparison.includes}</Text>
+          {comparison.highlights.map((h) => (
             <View key={h} style={s.feature}>
               <Check size={u(14)} color={g.amberText} strokeWidth={2.4} />
               <Text style={s.featureText}>{h}</Text>
@@ -228,7 +245,7 @@ export function PlansScreen() {
   return (
     <GlassScreen
       tabRoot={false}
-      header={<GlassHeader onBack={goBack} title="Choose Your Plan" subtitle="Unlock the full power of FitOnus AI" />}
+      header={<GlassHeader onBack={goBack} title="Choose Your Plan" subtitle="Find the AI access that fits your routine" />}
       refreshControl={
         <RefreshControl
           refreshing={isRefetching}
@@ -284,6 +301,10 @@ export function PlansScreen() {
           />
         ))}
       </View>
+      <Text style={s.note}>
+        AI usage limits apply to every plan. Different AI tools use your allowance at different rates. See Usage for
+        your current limits and reset times.
+      </Text>
       {requestsOn && upgrade && !pending && !buyable ? (
         <GlassTextField
           label="Note for the FitOnus team (optional)"
