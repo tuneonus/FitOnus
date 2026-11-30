@@ -1,14 +1,17 @@
-import React, { useRef, useState } from 'react';
-import { View, Text, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
-import { Dumbbell, Sprout, Trophy } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { CalendarDays, ChevronDown, Dumbbell, Sprout, Trophy } from 'lucide-react-native';
+import { BottomSheet } from '@/shared/components/ui/BottomSheet';
+import { Button } from '@/shared/components/ui/Button';
+import { SegmentedControl } from '@/shared/components/ui/SegmentedControl';
 import { TextField } from '@/shared/components/ui/TextField';
-import { useProfileSetupStore } from '../store/profileSetupStore';
+import { useProfileSetupStore, type ProfileSetup } from '../store/profileSetupStore';
 import { experienceLevels, fitnessGoals, workoutPlaces } from '../constants/options';
 import { useTheme } from '@/hooks/use-theme';
 import { MeasurementInput, SetupChoice, SetupNote, SetupPill } from './OnboardingControls';
 import { isValidBirthday } from '../utils/onboarding';
-
-const twoDigits = (n: number) => (Number.isFinite(n) ? String(n).padStart(2, '0') : '');
+import { formatBirthday, type CalendarDate } from '../utils/birthday-calendar';
+import { BirthdayCalendar } from './BirthdayCalendar';
 
 function SectionTitle({ children, caption }: { children: string; caption?: string }) {
   const { colors } = useTheme();
@@ -20,100 +23,61 @@ function SectionTitle({ children, caption }: { children: string; caption?: strin
   );
 }
 
-function BirthdayFields() {
+function BirthdayField() {
   const { colors } = useTheme();
   const { dobDay, dobMonth, dobYear, update } = useProfileSetupStore();
-  // Empty until the member types: never a placeholder birthday that could be submitted by accident.
-  const [day, setDay] = useState(twoDigits(dobDay));
-  const [month, setMonth] = useState(twoDigits(dobMonth));
-  const [year, setYear] = useState(Number.isFinite(dobYear) ? String(dobYear) : '');
-  const monthInput = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const yearInput = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const complete = day.length > 0 && month.length > 0 && year.length === 4;
-  const valid = isValidBirthday(dobDay, dobMonth, dobYear);
-  const fields = [
-    {
-      label: 'Day',
-      placeholder: 'DD',
-      value: day,
-      length: 2,
-      ref: undefined,
-      change: (text: string) => {
-        setDay(text);
-        update({ dobDay: text ? Number(text) : NaN });
-        if (text.length === 2) monthInput.current?.focus();
-      },
-    },
-    {
-      label: 'Month',
-      placeholder: 'MM',
-      value: month,
-      length: 2,
-      ref: monthInput,
-      change: (text: string) => {
-        setMonth(text);
-        update({ dobMonth: text ? Number(text) : NaN });
-        if (text.length === 2) yearInput.current?.focus();
-      },
-    },
-    {
-      label: 'Year',
-      placeholder: 'YYYY',
-      value: year,
-      length: 4,
-      ref: yearInput,
-      change: (text: string) => {
-        setYear(text);
-        update({ dobYear: text ? Number(text) : NaN });
-      },
-    },
-  ];
+  const value = isValidBirthday(dobDay, dobMonth, dobYear) ? { year: dobYear, month: dobMonth, day: dobDay } : null;
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<CalendarDate | null>(value);
+  const close = () => setOpen(false);
   return (
-    <View style={styles.stack}>
-      <SectionTitle caption="Age adjusts your calorie needs. It isn’t shown to other members.">
-        Date of birth
-      </SectionTitle>
-      <View style={styles.dateRow}>
-        {fields.map((field) => (
-          <View key={field.label} style={[styles.dateField, field.label === 'Year' && { flex: 1.4 }]}>
-            <Text style={[styles.inputLabel, { color: colors.muted }]}>{field.label}</Text>
-            <TextInput
-              ref={field.ref}
-              accessibilityLabel={`Birth ${field.label.toLowerCase()}`}
-              value={field.value}
-              placeholder={field.placeholder}
-              placeholderTextColor={colors.muted}
-              keyboardType="number-pad"
-              maxLength={field.length}
-              selectTextOnFocus
-              onChangeText={(text) => field.change(text.replace(/\D/g, ''))}
-              style={[
-                styles.dateInput,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: complete && !valid ? colors.bad : colors.line,
-                  color: colors.ink,
-                },
-              ]}
-            />
-          </View>
-        ))}
-      </View>
-      {complete && !valid && (
-        <Text accessibilityLiveRegion="polite" style={[styles.caption, { color: colors.bad }]}>
-          Enter a real date in the past.
+    <View style={styles.field}>
+      <Text style={[styles.fieldLabel, { color: colors.ink }]}>Date of birth</Text>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={value ? `Date of birth, ${formatBirthday(value)}. Change` : 'Select your date of birth'}
+        activeOpacity={0.75}
+        onPress={() => {
+          setDraft(value);
+          setOpen(true);
+        }}
+        style={[styles.pickerField, { backgroundColor: colors.surface, borderColor: colors.line }]}
+      >
+        <CalendarDays size={20} color={colors.accentStrong} />
+        <Text style={[styles.pickerText, { color: value ? colors.ink : colors.muted }]}>
+          {value ? formatBirthday(value) : 'Select your date of birth'}
         </Text>
-      )}
+        <ChevronDown size={18} color={colors.muted} />
+      </TouchableOpacity>
+      <BottomSheet
+        open={open}
+        onClose={close}
+        title="Date of birth"
+        description="Age adjusts your calorie needs. It isn’t shown to other members."
+        footer={
+          <Button
+            title={draft ? `Use ${formatBirthday(draft)}` : 'Pick a day'}
+            fullWidth
+            disabled={!draft}
+            onPress={() => {
+              if (draft) update({ dobYear: draft.year, dobMonth: draft.month, dobDay: draft.day });
+              close();
+            }}
+          />
+        }
+      >
+        {open && <BirthdayCalendar value={draft} onChange={setDraft} />}
+      </BottomSheet>
     </View>
   );
 }
 
-/** Screen 1 of 3: name, date of birth and sex. */
+/** Screen 1 of 3: name, date of birth and sex. Sized to fit one phone screen without scrolling. */
 export function AboutYouStep() {
   const { colors } = useTheme();
   const { name, sex, update } = useProfileSetupStore();
   return (
-    <View style={styles.screen}>
+    <View style={styles.compactScreen}>
       <TextField
         accessibilityLabel="Your name"
         label="Your name"
@@ -125,33 +89,23 @@ export function AboutYouStep() {
         maxLength={80}
         returnKeyType="done"
       />
-      <BirthdayFields />
-      <View style={styles.stack}>
-        <SectionTitle caption="Used for calorie estimates. Choose what you’re comfortable sharing.">
-          Sex
-        </SectionTitle>
-        <View style={styles.wrap}>
-          {(
-            [
-              ['male', 'Male'],
-              ['female', 'Female'],
-              ['unspecified', 'Prefer not to say'],
-            ] as const
-          ).map(([value, label]) => (
-            <SetupPill
-              key={value}
-              label={label}
-              selected={sex === value}
-              multi={false}
-              onPress={() => update({ sex: value })}
-            />
-          ))}
-        </View>
-        {sex === 'unspecified' && (
-          <Text style={[styles.caption, { color: colors.muted }]}>
-            We’ll use an average of both estimates.
-          </Text>
-        )}
+      <BirthdayField />
+      <View style={styles.field}>
+        <Text style={[styles.fieldLabel, { color: colors.ink }]}>Sex</Text>
+        <SegmentedControl<ProfileSetup['sex']>
+          options={[
+            { value: 'male', label: 'Male' },
+            { value: 'female', label: 'Female' },
+            { value: 'unspecified', label: 'Prefer not' },
+          ]}
+          value={sex}
+          onChange={(value) => update({ sex: value })}
+        />
+        <Text style={[styles.caption, { color: colors.muted }]}>
+          {sex === 'unspecified'
+            ? 'We’ll use an average of both calorie estimates.'
+            : 'Only used for calorie estimates.'}
+        </Text>
       </View>
     </View>
   );
@@ -281,20 +235,20 @@ const styles = StyleSheet.create({
   measureRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   // Side by side on wide screens, stacked on phones (each needs ~210pt for −, value, +).
   measureCell: { flexGrow: 1, flexBasis: 230 },
-  dateRow: { flexDirection: 'row', gap: 10 },
-  dateField: { flex: 1, gap: 8 },
-  inputLabel: { fontSize: 12, fontWeight: '600' },
-  dateInput: {
-    minHeight: 58,
-    paddingHorizontal: 6,
-    paddingVertical: 10,
-    borderRadius: 18,
+  compactScreen: { gap: 18 },
+  field: { gap: 8 },
+  // Matches the shared TextField label and input box.
+  fieldLabel: { fontSize: 13, fontWeight: '600', letterSpacing: -0.1 },
+  pickerField: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    borderRadius: 16,
     borderWidth: 1.5,
-    fontSize: 22,
-    fontWeight: '600',
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
   },
+  pickerText: { flex: 1, fontSize: 16, fontWeight: '500' },
   daysRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   dayButton: {
     flex: 1,

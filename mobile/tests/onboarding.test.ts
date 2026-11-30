@@ -174,3 +174,31 @@ describe('onboarding errors', () => {
     assert.equal(onboardingErrorMessage(new Error('offline'), 'fallback'), 'fallback');
   });
 });
+
+describe('date-of-birth calendar', async () => {
+  const cal = await import('../src/features/onboarding/utils/birthday-calendar.ts');
+  const today = { year: 2026, month: 11, day: 30 };
+
+  it('lays out a month as full Sunday-first weeks', () => {
+    const feb2000 = cal.monthGrid(2000, 2); // 1 Feb 2000 was a Tuesday; 2000 is a leap year
+    assert.deepEqual(feb2000[0], [null, null, 1, 2, 3, 4, 5]);
+    assert.ok(feb2000.every((week) => week.length === 7));
+    assert.equal(feb2000.flat().filter((d) => d !== null).length, 29);
+    assert.equal(cal.daysInMonth(2001, 2), 28);
+  });
+
+  it('only allows days from 1920 up to today', () => {
+    assert.equal(cal.isSelectableBirthday({ year: 2026, month: 11, day: 30 }, today), true);
+    assert.equal(cal.isSelectableBirthday({ year: 2026, month: 12, day: 1 }, today), false);
+    assert.equal(cal.isSelectableBirthday({ year: 1919, month: 12, day: 31 }, today), false);
+    assert.equal(cal.birthYears(today)[0], 2026);
+    assert.equal(cal.birthYears(today).at(-1), 1920);
+  });
+
+  it('pages months within range and formats the chosen day', () => {
+    assert.deepEqual(cal.shiftMonth({ year: 1999, month: 12 }, 1, today), { year: 2000, month: 1 });
+    assert.deepEqual(cal.shiftMonth({ year: 2026, month: 11 }, 1, today), { year: 2026, month: 11 });
+    assert.deepEqual(cal.shiftMonth({ year: 1920, month: 1 }, -1, today), { year: 1920, month: 1 });
+    assert.equal(cal.formatBirthday({ year: 1997, month: 3, day: 14 }), '14 March 1997');
+  });
+});

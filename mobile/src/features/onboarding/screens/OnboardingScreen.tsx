@@ -15,20 +15,12 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ChevronLeft,
-  ArrowRight,
-  UserRound,
-  Target,
-  Dumbbell,
-  ShieldCheck,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { ChevronLeft, ArrowRight, ShieldCheck } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
 import { Button } from '@/shared/components/ui/Button';
 import { Logo } from '@/shared/components/common/Logo';
 import { useProfileSetupStore } from '../store/profileSetupStore';
-import { onboardingSteps, type OnboardingStepId } from '../constants/steps';
+import { onboardingSteps } from '../constants/steps';
 import { useAuthStore } from '@/features/auth/stores/auth-store';
 import {
   useSaveOnboardingStep,
@@ -44,12 +36,6 @@ import {
 } from '../utils/onboarding';
 import { useTheme } from '@/hooks/use-theme';
 
-const stepIcons: Record<OnboardingStepId, LucideIcon> = {
-  about: UserRound,
-  bodyGoal: Target,
-  training: Dumbbell,
-};
-
 /**
  * Three screens: About you, Body & goal, Training (skippable). Each screen is saved as one step; onboarding completes
  * after Training (or its skip), and the remaining preferences are collected later, where they are used.
@@ -63,6 +49,11 @@ export function OnboardingScreen() {
   const [error, setError] = useState('');
   const [reduceMotion, setReduceMotion] = useState(true);
   const [entrance] = useState(() => new Animated.Value(1));
+  // Screens fit without scrolling; scrolling turns on only when the content is taller than the space (small phones,
+  // large text, or the keyboard open).
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const needsScroll = viewportHeight > 0 && contentHeight > viewportHeight + 1;
   const resumed = useRef(false);
   const interacted = useRef(false);
   const submitting = useRef(false);
@@ -73,7 +64,6 @@ export function OnboardingScreen() {
   const { data: serverProfile, isLoading: loadingProfile } = useProfile();
   const step = (onboardingSteps[index] ?? onboardingSteps[0])!;
   const last = index === onboardingSteps.length - 1;
-  const Icon = stepIcons[step.id];
   const canContinue = canContinueOnboarding(step.id, setup);
   // The step fields read the store when they mount, so wait for the saved profile before showing them.
   const waitingForProfile = isAuthenticated && loadingProfile;
@@ -234,6 +224,11 @@ export function OnboardingScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        scrollEnabled={needsScroll}
+        bounces={needsScroll}
+        overScrollMode={needsScroll ? 'auto' : 'never'}
+        onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
+        onContentSizeChange={(_, height) => setContentHeight(height)}
       >
         <Animated.View
           pointerEvents={saving ? 'none' : 'auto'}
@@ -247,9 +242,6 @@ export function OnboardingScreen() {
             },
           ]}
         >
-          <View style={[styles.stepIcon, { backgroundColor: colors.primaryLight }]}>
-            <Icon size={24} color={colors.accentStrong} strokeWidth={1.8} />
-          </View>
           {step.skippable && (
             <Text style={[styles.optionalLabel, { color: colors.accentStrong }]}>OPTIONAL</Text>
           )}
@@ -338,7 +330,7 @@ const styles = StyleSheet.create({
   },
   skipButton: { minHeight: 44, alignSelf: 'center', paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   skipText: { fontSize: 14, fontWeight: '600' },
-  progressArea: { paddingTop: 20, paddingBottom: 12 },
+  progressArea: { paddingTop: 12, paddingBottom: 10 },
   progressMeta: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -352,20 +344,12 @@ const styles = StyleSheet.create({
   progressSegment: { flex: 1, height: 4, borderRadius: 4, overflow: 'hidden' },
   progressFill: { height: '100%', width: '100%', borderRadius: 4 },
   scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 18, paddingBottom: 28 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 8, paddingBottom: 20 },
   content: { width: '100%', maxWidth: 480, alignSelf: 'center' },
-  stepIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-  },
-  optionalLabel: { fontSize: 10, letterSpacing: 1.3, fontWeight: '700', marginBottom: 12 },
-  title: { fontSize: 31, lineHeight: 37, fontWeight: '700', letterSpacing: -1.1 },
-  subtitle: { fontSize: 14, lineHeight: 22, marginTop: 10 },
-  stepBody: { marginTop: 26 },
+  optionalLabel: { fontSize: 10, letterSpacing: 1.3, fontWeight: '700', marginBottom: 8 },
+  title: { fontSize: 27, lineHeight: 33, fontWeight: '700', letterSpacing: -0.9 },
+  subtitle: { fontSize: 14, lineHeight: 21, marginTop: 6 },
+  stepBody: { marginTop: 22 },
   loading: { marginTop: 24 },
   footer: { borderTopWidth: 1, paddingHorizontal: 24, paddingTop: 14 },
   footerContent: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 12 },

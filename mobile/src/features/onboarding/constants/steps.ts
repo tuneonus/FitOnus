@@ -18,7 +18,7 @@ export const onboardingSteps: {
     label: 'About you',
     title: 'First, let’s meet.',
     subtitle: 'Your coach uses these to personalize your targets.',
-    hint: 'You can update your profile anytime.',
+    hint: 'Private to you. Edit anytime in your profile.',
   },
   {
     id: 'bodyGoal',
