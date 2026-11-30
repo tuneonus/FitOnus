@@ -19,6 +19,8 @@ import { ChevronLeft, ArrowRight, ShieldCheck } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
 import { Button } from '@/shared/components/ui/Button';
 import { Logo } from '@/shared/components/common/Logo';
+import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
+import { AuthService } from '@/features/auth/services/auth-service';
 import { useProfileSetupStore } from '../store/profileSetupStore';
 import { onboardingSteps } from '../constants/steps';
 import { useAuthStore } from '@/features/auth/stores/auth-store';
@@ -47,6 +49,7 @@ export function OnboardingScreen() {
   const [index, setIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
   const [entrance] = useState(() => new Animated.Value(1));
   // Screens fit without scrolling; scrolling turns on only when the content is taller than the space (small phones,
@@ -102,8 +105,20 @@ export function OnboardingScreen() {
     return () => animation.stop();
   }, [step.id, entrance, reduceMotion]);
 
+  // Leaving setup from the first screen: log out (saved answers stay on the account) and go to login, which also
+  // links to sign-up. Lets someone who signed up with the wrong account switch without finishing onboarding.
+  const leaveSetup = async () => {
+    setConfirmLeave(false);
+    if (isAuthenticated) await AuthService.logout();
+    reset('login');
+  };
+
   const handleBack = () => {
-    if (saving || index === 0) return;
+    if (saving) return;
+    if (index === 0) {
+      setConfirmLeave(true);
+      return;
+    }
     Keyboard.dismiss();
     interacted.current = true;
     setError('');
@@ -112,7 +127,6 @@ export function OnboardingScreen() {
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (index === 0) return false;
       handleBack();
       return true;
     });
@@ -176,17 +190,15 @@ export function OnboardingScreen() {
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
         <View style={styles.topBar}>
           <View style={styles.headerSide}>
-            {index > 0 && (
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Previous step"
-                disabled={saving}
-                onPress={handleBack}
-                style={[styles.backButton, { backgroundColor: colors.surface, borderColor: colors.line }]}
-              >
-                <ChevronLeft size={22} color={colors.ink} />
-              </TouchableOpacity>
-            )}
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={index === 0 ? 'Leave setup and log in with another account' : 'Previous step'}
+              disabled={saving}
+              onPress={handleBack}
+              style={[styles.backButton, { backgroundColor: colors.surface, borderColor: colors.line }]}
+            >
+              <ChevronLeft size={22} color={colors.ink} />
+            </TouchableOpacity>
           </View>
           <Logo size={30} withWordmark />
           <View style={styles.headerSide} />
@@ -303,8 +315,30 @@ export function OnboardingScreen() {
               <Text style={[styles.skipText, { color: colors.muted }]}>Skip for now</Text>
             </TouchableOpacity>
           )}
+          {index === 0 && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={saving}
+              hitSlop={8}
+              onPress={() => setConfirmLeave(true)}
+              style={styles.accountLink}
+            >
+              <Text style={[styles.accountText, { color: colors.muted }]}>
+                Not you?{' '}
+                <Text style={{ color: colors.accentStrong }}>Log in with another account</Text>
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
+      <ConfirmDialog
+        open={confirmLeave}
+        title="Use another account?"
+        message="You’ll be logged out. Answers you’ve saved stay on this account, and you can finish setup next time you log in. From the login screen you can also create a new account."
+        confirmLabel="Log out"
+        onCancel={() => setConfirmLeave(false)}
+        onConfirm={() => void leaveSetup()}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -330,6 +364,8 @@ const styles = StyleSheet.create({
   },
   skipButton: { minHeight: 44, alignSelf: 'center', paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   skipText: { fontSize: 14, fontWeight: '600' },
+  accountLink: { alignSelf: 'center', minHeight: 28, justifyContent: 'center', paddingHorizontal: 12 },
+  accountText: { fontSize: 12.5, fontWeight: '500', textAlign: 'center' },
   progressArea: { paddingTop: 12, paddingBottom: 10 },
   progressMeta: {
     flexDirection: 'row',
