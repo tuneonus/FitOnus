@@ -67,6 +67,9 @@ export function tabBarPalette(isDark: boolean) {
         // Sky-blue icon; slightly lighter blue text for small-size legibility on the blue glass tile.
         active: '#7CC8FF',
         activeIcon: '#3DA9F5',
+        // Active tab icon and label: white, the brightest contrast on the blue glass tile.
+        activeTabIcon: '#FFFFFF',
+        activeLabel: '#FFFFFF',
         inactive: '#F5F7FB',
         highlight: [['#4FB3FF', 0.32], ['#1E7BF0', 0.1]] as const,
         tileSheen: [['#FFFFFF', 0.2], ['#FFFFFF', 0]] as const,
@@ -88,6 +91,9 @@ export function tabBarPalette(isDark: boolean) {
         // Vivid blue for the icon (icons need ~3:1); a deeper blue for the small label text (~4.5:1).
         active: '#0862C4',
         activeIcon: '#1E7BF0',
+        // White would vanish on the pale light-mode tile, so the icon and label stay blue here.
+        activeTabIcon: '#1E7BF0',
+        activeLabel: '#0862C4',
         inactive: '#1F2A3D',
         highlight: [['#BFE0FF', 0.75], ['#E6F3FF', 0.55]] as const,
         tileSheen: [['#FFFFFF', 0.7], ['#FFFFFF', 0]] as const,
@@ -191,6 +197,7 @@ function TabButton({
   }));
 
   const color = isActive ? palette.active : palette.inactive;
+  const labelColor = isActive ? palette.activeLabel : palette.inactive;
 
   return (
     <AnimatedPressable
@@ -208,9 +215,14 @@ function TabButton({
       style={[styles.tabButton, buttonAnimatedStyle]}
     >
       <Animated.View style={iconAnimatedStyle}>
-        <Icon size={19} color={isActive ? palette.activeIcon : color} strokeWidth={isActive ? 2.5 : 1.9} />
+        <Icon size={19} color={isActive ? palette.activeTabIcon : color} strokeWidth={isActive ? 2.9 : 1.9} />
       </Animated.View>
-      <Text style={[styles.tabLabel, { color }, isActive && styles.tabLabelActive]} numberOfLines={1}>
+      <Text style={[
+          styles.tabLabel,
+          { color: labelColor },
+          // The system font tops out near 800, so a same-colour hairline shadow thickens the active label's strokes.
+          isActive && [styles.tabLabelActive, { textShadowColor: labelColor }],
+        ]} numberOfLines={1}>
         {tab.label}
       </Text>
     </AnimatedPressable>
@@ -673,11 +685,19 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 10,
+    // Fixed so the active label's larger size does not shift the icon.
+    lineHeight: 13,
     fontWeight: '600',
     letterSpacing: -0.1,
     textAlign: 'center',
   },
-  tabLabelActive: { fontWeight: '800' },
+  // Sized and thickened to carry the same visual weight as the active icon's heavier stroke.
+  tabLabelActive: {
+    fontSize: 11,
+    fontWeight: '900',
+    textShadowOffset: { width: 0.5, height: 0 },
+    textShadowRadius: 0.8,
+  },
   // Active highlight: a blue-tinted rounded tile behind the icon and label.
   // Same gap on every side, and corners concentric with the bar's rounded ends (bar radius − gap).
   pillFill: {
