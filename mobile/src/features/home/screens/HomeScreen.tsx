@@ -14,6 +14,11 @@ import { TodayWorkout } from '../components/TodayWorkout';
 import { DailyStats } from '../components/DailyStats';
 import { CoachEntry } from '../components/CoachEntry';
 import { ProfileCompletionCard } from '../components/ProfileCompletionCard';
+import { ThisWeek } from '../components/ThisWeek';
+import { WeightTrend } from '../components/WeightTrend';
+import { RecentActivity } from '../components/RecentActivity';
+import { useWeightStore } from '@/features/weight-tracking/store/weightStore';
+import { useWorkoutStore } from '@/features/workouts/store/workoutStore';
 import { HomeSkeleton } from '../components/HomeSkeleton';
 import { useHomeOverview } from '../hooks/use-home-overview';
 import { localDateKey } from '../utils/home-overview';
@@ -57,6 +62,9 @@ export function HomeScreen() {
             refreshing={isRefreshing}
             onRefresh={() => {
               void refresh();
+              // The week and weight cards read these stores; pull-to-refresh updates them with the rest of Home.
+              void useWorkoutStore.getState().loadHistoryFromBackend();
+              void useWeightStore.getState().fetchWeightHistory(undefined, true);
             }}
             tintColor={g.orange}
             colors={[g.orange]}
@@ -102,6 +110,9 @@ export function HomeScreen() {
             overview={overview}
             onOpenHydration={() => openToday('nutrition')}
           />
+          <ThisWeek date={date} />
+          <WeightTrend />
+          <RecentActivity items={dashboard.data?.recentActivity} />
           <CoachEntry />
         </View>
       </Animated.ScrollView>
