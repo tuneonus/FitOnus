@@ -1,7 +1,9 @@
 import React from 'react';
-import { View, ScrollView, RefreshControl, StatusBar } from 'react-native';
+import { View, RefreshControl, StatusBar } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@/app/navigation/NavigationContext';
+import { useTabBarScroll } from '@/app/navigation/TabBarScroll';
 import { StatusBanner } from '@/shared/components/ui/StatusBanner';
 import { useHealthStore } from '@/features/health-integration/store/healthStore';
 import { useNutritionStore } from '@/features/nutrition/store/nutritionStore';
@@ -19,6 +21,8 @@ import { useHomeStyles } from './home.styles';
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
+  // Scrolling down slides the bottom tab bar away; scrolling up brings it back.
+  const onTabBarScroll = useTabBarScroll();
   const { s: styles, g } = useHomeStyles();
   const { navigate } = useNavigation();
   const offline = useHealthStore((s) => s.status === 'offline');
@@ -39,7 +43,9 @@ export function HomeScreen() {
   return (
     <View style={styles.root}>
       <StatusBar barStyle={g.statusBar} />
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.content,
@@ -80,6 +86,7 @@ export function HomeScreen() {
               body={`${pendingSyncCount} ${pendingSyncCount === 1 ? 'entry is' : 'entries are'} waiting to sync.`}
             />
           ) : null}
+          <TodayWorkout />
           {isLoading ? (
             <HomeSkeleton />
           ) : (
@@ -90,7 +97,6 @@ export function HomeScreen() {
             onLogWater={() => openToday('nutrition')}
           />
           <ProfileCompletionCard />
-          <TodayWorkout />
           <DailyStats
             summary={summary}
             overview={overview}
@@ -98,7 +104,7 @@ export function HomeScreen() {
           />
           <CoachEntry />
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

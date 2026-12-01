@@ -48,21 +48,50 @@ export const APPROVED_PLAN_CATALOGUE: SubscriptionPlan[] = [
   },
 ];
 
-/** Presentation only: the approved badges, reference taglines and the factual highlights on each plan card. */
-export const PLAN_PRESENTATION: Record<PlanCode, { badge?: string; tagline: string; highlights: string[] }> = {
+/**
+ * Presentation only: badges, taglines and benefits on each plan card. Every plan includes every AI feature, so the
+ * paid benefits describe a larger AI allowance only; never list features, priority or unlimited use that plans
+ * don't differ by. Configured multipliers come from `planUsageHighlights`.
+ */
+export const PLAN_PRESENTATION: Record<
+  PlanCode,
+  { badge?: string; tagline: string; includes: string; highlights: string[] }
+> = {
   pro: {
-    badge: 'Premium',
-    tagline: 'For frequent AI support',
-    highlights: ['Everything in Plus'],
+    badge: 'Highest AI Allowance',
+    tagline: 'Reach your full potential',
+    includes: 'Everything in Plus, plus:',
+    highlights: [
+      'The largest daily and weekly AI allowances',
+      'More AI support throughout your day',
+      'More room for intensive workout and nutrition planning',
+      'Made for power users and dedicated fitness enthusiasts',
+    ],
   },
   plus: {
-    badge: 'Most Popular',
-    tagline: 'For regular AI support',
-    highlights: ['Everything in Free'],
+    badge: 'Recommended',
+    tagline: 'Build healthier habits',
+    includes: 'Everything in Free, plus:',
+    highlights: [
+      'Higher AI usage limits',
+      'More AI coaching conversations',
+      'More food photo analyses',
+      'More voice meal logging',
+      'More AI workout plans',
+      'Greater flexibility for everyday fitness',
+    ],
   },
   free: {
-    tagline: 'Get started with essential AI tools',
-    highlights: ['Standard AI usage', 'All core tracking features'],
+    tagline: 'Start your journey',
+    includes: 'Included in Free:',
+    highlights: [
+      'Personal fitness dashboard',
+      'Workout and activity tracking',
+      'Nutrition and calorie tracking',
+      'Body progress insights',
+      'AI fitness coaching',
+      'Limited AI-powered meal and workout assistance',
+    ],
   },
 };
 

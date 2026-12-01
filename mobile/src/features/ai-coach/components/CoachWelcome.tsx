@@ -47,11 +47,11 @@ const TOPICS: Record<string, Topic> = {
   },
   Training: {
     icon: Dumbbell,
-    tint: '#FF9414',
+    tint: '#2E8CF0',
     filled: false,
-    from: '#4A2E12',
-    to: '#22180F',
-    border: 'rgba(255, 160, 60, 0.45)',
+    from: '#16335E',
+    to: '#0E1A2E',
+    border: 'rgba(79, 179, 255, 0.45)',
     art: require('../../../../assets/images/coach-training.jpg'),
   },
   Nutrition: {

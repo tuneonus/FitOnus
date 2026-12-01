@@ -5,10 +5,10 @@ const FEATURE_ICONS: Record<string, { icon: LucideIcon; color: string; tint: str
   coach_chat: { icon: MessageSquare, color: '#3DA9F5', tint: '#16335E' },
   voice_meal: { icon: Mic, color: '#A98BFA', tint: '#2B1F57' },
   meal_photo: { icon: Camera, color: '#2ED47A', tint: '#15402B' },
-  workout_generator: { icon: Dumbbell, color: '#FF9414', tint: '#4A2E12' },
+  workout_generator: { icon: Dumbbell, color: '#2E8CF0', tint: '#16335E' },
 };
 
-const FALLBACK = { icon: Sparkles, color: '#FFB21E', tint: '#4A2E12' };
+const FALLBACK = { icon: Sparkles, color: '#3DA9F5', tint: '#16335E' };
 
 export function featureIcon(feature: string) {
   return FEATURE_ICONS[feature] ?? FALLBACK;

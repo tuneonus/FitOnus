@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { GLASS_MAX_LAYOUT_WIDTH, type GlassTheme } from '@/shared/theme/glass';
+import { GLASS_MAX_LAYOUT_WIDTH, darkGlassTheme, type GlassTheme } from '@/shared/theme/glass';
 import { useGlassStyles, type DesignUnit } from '@/shared/theme/use-glass';
 import { glassSurface } from '@/shared/components/glass/glass.styles';
 
@@ -10,6 +10,9 @@ export function useHomeStyles() {
 
 function createHomeStyles(u: DesignUnit, p: GlassTheme) {
   const glass = glassSurface(u, p);
+  // Today's Workout is a dark photo card in both themes: a light card's fade over the dark gym photo reads as a grey
+  // haze, so the card, its fade and its text always use the dark palette.
+  const d = darkGlassTheme;
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: p.bg },
     content: { width: '100%', maxWidth: GLASS_MAX_LAYOUT_WIDTH, alignSelf: 'center', paddingHorizontal: u(12) },
@@ -19,22 +22,12 @@ function createHomeStyles(u: DesignUnit, p: GlassTheme) {
 
     // Hero
     hero: { marginHorizontal: -u(12), paddingLeft: u(18), paddingRight: u(16), paddingBottom: u(13) },
-    heroPhoto: { position: 'absolute', right: 0, bottom: 0, width: '61%' },
-    // Centred on the screen itself: the header's padding is 18 left / 16 right, and the italic wordmark carries
-    // 3 units of trailing room, so both are balanced here to put the mark + word visually dead centre.
-    brandRow: {
-      minHeight: u(30),
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginLeft: -u(2),
-      paddingLeft: u(3),
-    },
-    userRow: { flexDirection: 'row', alignItems: 'center', marginTop: u(5) },
+    topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    topActions: { flexDirection: 'row', alignItems: 'center', gap: u(10) },
     avatar: {
-      width: u(40),
-      height: u(40),
-      borderRadius: u(20),
+      width: u(34),
+      height: u(34),
+      borderRadius: u(17),
       borderWidth: u(1.5),
       borderColor: p.glassWhite(0.9),
       alignItems: 'center',
@@ -42,27 +35,39 @@ function createHomeStyles(u: DesignUnit, p: GlassTheme) {
       overflow: 'hidden',
       backgroundColor: p.cardTop,
     },
-    initials: { fontSize: u(13), fontWeight: '700', color: p.ink },
-    userCopy: { flexShrink: 1, marginLeft: u(12) },
-    greeting: { fontSize: u(10), lineHeight: u(13), color: p.ink, opacity: 0.92 },
-    name: {
-      fontSize: u(14.5),
-      lineHeight: u(18),
-      fontWeight: '600',
-      color: p.ink,
-      marginTop: u(2),
+    initials: { fontSize: u(12), fontWeight: '700', color: p.ink },
+    streak: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: u(5),
+      minHeight: u(32),
+      paddingLeft: u(10),
+      paddingRight: u(8),
+      borderRadius: u(16),
+      borderWidth: 1,
+      borderColor: p.orange,
+      backgroundColor: p.field(0.9),
     },
-    bell: { marginLeft: 'auto' },
-    headline: {
-      fontSize: u(24),
-      lineHeight: u(26),
-      fontWeight: '800',
-      fontStyle: 'italic',
-      letterSpacing: -u(0.3),
-      color: p.ink,
-      marginTop: u(9),
-      marginLeft: u(7),
+    streakText: { fontSize: u(10.5), lineHeight: u(13), fontWeight: '700', color: p.ink },
+    greetTitle: { fontSize: u(22), lineHeight: u(28), fontWeight: '500', color: p.inkSoft, marginTop: u(18) },
+    greetName: { fontWeight: '800', color: p.ink },
+    statusRow: { flexDirection: 'row', alignItems: 'center', gap: u(8), marginTop: u(10) },
+    statusChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 1,
+      gap: u(8),
+      minHeight: u(32),
+      paddingVertical: u(4),
+      paddingLeft: u(4),
+      paddingRight: u(13),
+      borderRadius: u(16),
+      borderWidth: 1,
+      borderColor: p.line,
+      backgroundColor: p.field(0.9),
     },
+    statusIcon: { width: u(24), height: u(24), borderRadius: u(12), alignItems: 'center', justifyContent: 'center' },
+    statusText: { flexShrink: 1, fontSize: u(11.5), lineHeight: u(15), fontWeight: '500', color: p.ink },
 
     // Shared card header
     card: { ...glass, paddingTop: u(7), paddingHorizontal: u(15), paddingBottom: u(6.5) },
@@ -109,42 +114,67 @@ function createHomeStyles(u: DesignUnit, p: GlassTheme) {
     weightIcon: { borderRadius: u(3), padding: u(2), backgroundColor: p.purple },
 
     // Today's workout
-    workout: { ...glass, minHeight: u(112), paddingBottom: u(10) },
-    workoutPhoto: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '45%' },
-    workoutCopy: { paddingTop: u(11.5), paddingLeft: u(19), width: '58%' },
-    eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: u(8.5) },
-    eyebrow: { fontSize: u(10), lineHeight: u(13), fontWeight: '500', color: p.amberText },
-    workoutTitle: {
-      fontSize: u(18),
-      lineHeight: u(22),
-      fontWeight: '600',
-      color: p.ink,
-      marginTop: u(5),
+    workout: { ...glassSurface(u, d), minHeight: u(236), padding: u(14), justifyContent: 'space-between' },
+    workoutPhoto: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '72%' },
+    workoutTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: u(8) },
+    eyebrowPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: u(5),
+      minHeight: u(24),
+      paddingHorizontal: u(10),
+      borderRadius: u(12),
+      backgroundColor: d.orange,
     },
-    workoutMeta: { fontSize: u(10), lineHeight: u(13), color: p.ink, opacity: 0.92, marginTop: u(2) },
+    eyebrow: { fontSize: u(10), lineHeight: u(13), fontWeight: '700', color: d.onAccent, letterSpacing: u(0.2) },
+    chevron: {
+      width: u(28),
+      height: u(28),
+      borderRadius: u(14),
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: d.glassWhite(0.18),
+      backgroundColor: d.shade(0.55),
+    },
+    // Copy keeps to the darkened left of the photo.
+    workoutCopy: { width: '58%', marginTop: u(14) },
+    workoutTitle: {
+      fontSize: u(26),
+      lineHeight: u(30),
+      fontWeight: '800',
+      letterSpacing: -u(0.4),
+      color: d.ink,
+    },
+    workoutMeta: { fontSize: u(11), lineHeight: u(15), color: d.inkSoft, marginTop: u(6) },
+    workoutStats: { flexDirection: 'row', gap: u(8), marginTop: u(16) },
+    workoutStat: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: u(6),
+      minHeight: u(40),
+      paddingHorizontal: u(8),
+      paddingVertical: u(5),
+      borderRadius: u(11),
+      borderWidth: 1,
+      borderColor: d.glassWhite(0.14),
+      backgroundColor: d.shade(0.6),
+    },
+    workoutStatCopy: { flex: 1 },
+    workoutStatValue: { fontSize: u(12), lineHeight: u(15), fontWeight: '700', color: d.ink },
+    workoutStatLabel: { fontSize: u(9), lineHeight: u(11), color: d.muted },
     startButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: u(8),
-      alignSelf: 'stretch',
-      minHeight: u(30),
-      paddingHorizontal: u(12),
-      borderRadius: u(15),
-      marginTop: u(6),
+      minHeight: u(42),
+      paddingHorizontal: u(14),
+      borderRadius: u(21),
+      marginTop: u(12),
     },
-    startText: { fontSize: u(11), fontWeight: '600', color: p.onAccent },
-    chevron: {
-      position: 'absolute',
-      top: u(10),
-      right: u(9.5),
-      width: u(20),
-      height: u(20),
-      borderRadius: u(10),
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: p.shade(0.6),
-    },
+    startText: { fontSize: u(13.5), fontWeight: '700', color: d.onAccent },
 
     // Daily stats
     stats: { flexDirection: 'row', flexWrap: 'wrap', gap: u(9.5) },
@@ -174,12 +204,12 @@ function createHomeStyles(u: DesignUnit, p: GlassTheme) {
       alignItems: 'center',
       paddingLeft: u(12),
       paddingRight: u(12),
-      paddingVertical: u(4),
+      paddingVertical: u(8),
     },
     bot: { width: u(54), height: u(58) },
     coachCopy: { flex: 1, marginLeft: u(10), paddingRight: u(8) },
-    coachTitle: { fontSize: u(15), lineHeight: u(18), fontWeight: '500', color: p.ink },
-    coachBody: { fontSize: u(10), lineHeight: u(13.5), color: p.muted, marginTop: u(2) },
+    coachTitle: { fontSize: u(15), lineHeight: u(19), fontWeight: '600', color: p.ink },
+    coachBody: { fontSize: u(10), lineHeight: u(14), color: p.muted, marginTop: u(3) },
     askButton: {
       flexDirection: 'row',
       alignItems: 'center',

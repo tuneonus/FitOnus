@@ -8,6 +8,7 @@ import type {
   StoredChatMessage,
 } from '../types/coach';
 import { CoachApi, type ChatHistoryTurn } from '../services/coach-api';
+import { isCoachWarm, warmUpCoach } from '../services/coach-warmup';
 import { SseStreamError } from '../services/sse-client';
 import { isAiCoachStreamingEnabled } from '@/shared/constants/featureFlags';
 import { speechService } from '../services/speech-service';
@@ -65,6 +66,9 @@ const NON_FALLBACK_STREAM_CODES = new Set([
   'SESSION_REVOKED',
 ]);
 
+/** Show the wake-up notice only when the wait is noticeable (an awake backend answers in well under this). */
+const WARM_UP_NOTICE_DELAY_MS = 800;
+
 function normalizeFriendlyCoachError(err: unknown): string {
   if (err instanceof SseStreamError) {
     if (err.code === 'AI_QUOTA_EXCEEDED') {
@@ -120,6 +124,23 @@ async function sendToApi(
       ),
     }));
     return;
+  }
+
+  // The AI backend sleeps when idle on the free host and needs up to a minute to wake. Wait for it here
+  // (the app usually started waking it at launch) instead of sending a message that would fail with a 503.
+  if (!isCoachWarm()) {
+    const setWarmUpStatus = (statusMessage: string | undefined) =>
+      set((s) => ({
+        messages: s.messages.map((m) => (m.id === assistantId ? { ...m, statusMessage } : m)),
+      }));
+    const slowNotice = setTimeout(
+      () => setWarmUpStatus('Waking up your coach. This can take up to a minute...'),
+      WARM_UP_NOTICE_DELAY_MS,
+    );
+    await warmUpCoach();
+    clearTimeout(slowNotice);
+    if (!session.isCurrent() || !get().messages.some((m) => m.id === assistantId)) return;
+    setWarmUpStatus(undefined);
   }
 
   const msgs = get().messages;

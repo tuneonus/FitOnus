@@ -23,7 +23,7 @@ function RequestCard({ request, onCancel, cancelling }: { request: AccessRequest
   const { s, u, g } = useSubscriptionStyles();
   const pill = accessRequestPill(request.status);
   const LOOK: Record<AccessRequestStatus, { icon: LucideIcon; color: string; tint: string }> = {
-    pending: { icon: Clock, color: g.amber, tint: '#4A2E12' },
+    pending: { icon: Clock, color: g.amber, tint: '#16335E' },
     approved: { icon: CircleCheck, color: g.green, tint: '#15402B' },
     rejected: { icon: CircleX, color: g.muted, tint: '#2A2F3A' },
     cancelled: { icon: CircleX, color: g.muted, tint: '#2A2F3A' },

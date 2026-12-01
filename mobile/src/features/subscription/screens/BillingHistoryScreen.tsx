@@ -26,7 +26,7 @@ function RecordRow({ record }: { record: BillingRecord }) {
       ? { icon: Gift, color: g.green, tint: '#15402B' }
       : record.recordType === 'refund'
         ? { icon: RotateCcw, color: g.blue, tint: '#16335E' }
-        : { icon: Receipt, color: g.amber, tint: '#4A2E12' };
+        : { icon: Receipt, color: g.amber, tint: '#16335E' };
   const Icon = look.icon;
   const title = billingRecordTitle(record);
   const amount = billingAmount(record);

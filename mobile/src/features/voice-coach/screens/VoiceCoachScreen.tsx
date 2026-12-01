@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouteParams } from '../../../app/navigation/NavigationContext';
 import { Button } from '../../../shared/components/ui/Button';
 import {
-  requestRecordingPermissionsAsync,
   useAudioRecorder,
   RecordingPresets,
   setAudioModeAsync,
@@ -24,7 +23,7 @@ import { useCoachStore } from '../../ai-coach/store/coachStore';
 import { ActionBlock } from '../../ai-coach/components/blocks/ActionBlock';
 import { MetricsBlock } from '../../ai-coach/components/blocks/MetricsBlock';
 import type { Block, CoachResponse } from '../../ai-coach/types/coach';
-import { useVoiceStore } from '../store/voiceStore';
+import { useMicPermission } from '../hooks/useMicPermission';
 import { voiceCommands } from '../constants/commands';
 import { VoiceWaveform } from '../components/VoiceWaveform';
 import { useTheme } from '@/hooks/use-theme';
@@ -43,7 +42,9 @@ export function VoiceCoachScreen() {
   const { colors } = useTheme();
   const { goBack } = useNavigation();
   const params = useRouteParams<{ cmd?: string }>();
-  const { micPermission, setMicPermission } = useVoiceStore();
+  // Opening this screen is the user's tap on a mic, so ask the OS straight away (no in-app pre-screen).
+  const { micPermission, ensure: ensureMic, fix: fixMic } = useMicPermission({ requestOnMount: true });
+  const micOff = micPermission === 'denied' || micPermission === 'blocked';
   const addCompletedTurn = useCoachStore((s) => s.addCompletedTurn);
   const conversationId = useCoachStore((s) => s.conversationId);
 
@@ -71,17 +72,6 @@ export function VoiceCoachScreen() {
       });
     };
   }, [recorder]);
-
-  const handleRequestPermission = async () => {
-    try {
-      const res = await requestRecordingPermissionsAsync();
-      setMicPermission(res.granted ? 'granted' : 'denied');
-      return res.granted;
-    } catch {
-      setMicPermission('denied');
-      return false;
-    }
-  };
 
   const handleClose = async () => {
     if (recorder.isRecording) {
@@ -156,11 +146,7 @@ export function VoiceCoachScreen() {
 
   const listen = async () => {
     if (inFlightRef.current) return;
-    let granted = micPermission === 'granted';
-    if (!granted) {
-      granted = await handleRequestPermission();
-      if (!granted) return;
-    }
+    if (micPermission !== 'granted' && !(await ensureMic())) return;
 
     void speechService.stop();
     setIsSpeaking(false);
@@ -295,7 +281,7 @@ export function VoiceCoachScreen() {
         </TouchableOpacity>
       </View>
 
-      {micPermission !== 'granted' ? (
+      {micOff ? (
         <View style={styles.permissionBody}>
           <View
             style={[
@@ -303,38 +289,23 @@ export function VoiceCoachScreen() {
               { backgroundColor: `${colors.heroInk}15` },
             ]}
           >
-            {micPermission === 'denied' ? (
-              <MicOff size={32} color={colors.heroInk} />
-            ) : (
-              <Mic size={32} color={colors.heroInk} />
-            )}
+            <MicOff size={28} color={colors.heroInk} />
           </View>
           <Text style={[styles.permHeading, { color: colors.heroInk }]}>
-            {micPermission === 'denied' ? 'Microphone is off' : 'Talk to your coach'}
+            Microphone is off
           </Text>
           <Text style={[styles.permDesc, { color: colors.heroMuted }]}>
-            {micPermission === 'denied'
-              ? 'Voice needs microphone access. You can turn it on in Settings → FitOnus → Microphone.'
-              : 'Log sets mid-workout, add meals hands-free, or ask how you’re doing. Audio is processed for your request only and not stored.'}
+            {micPermission === 'blocked'
+              ? 'Turn on Microphone for FitOnus in Settings to talk to your coach.'
+              : 'Allow microphone access to talk to your coach.'}
           </Text>
           <View style={styles.permButtons}>
             <Button
               size="lg"
               fullWidth
-              title={micPermission === 'denied' ? 'Check Microphone Permission' : 'Allow microphone'}
-              onPress={handleRequestPermission}
+              title={micPermission === 'blocked' ? 'Open Settings' : 'Allow microphone'}
+              onPress={() => void fixMic()}
             />
-            {micPermission === 'unknown' && (
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => setMicPermission('denied')}
-                style={styles.notNowBtn}
-              >
-                <Text style={[styles.notNowText, { color: colors.heroMuted }]}>
-                  Not now
-                </Text>
-              </TouchableOpacity>
-            )}
           </View>
         </View>
       ) : (
@@ -576,15 +547,6 @@ const styles = StyleSheet.create({
     width: '100%',
     marginTop: 32,
     gap: 10,
-  },
-  notNowBtn: {
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notNowText: {
-    fontSize: 15,
-    fontWeight: '600',
   },
   scrollArea: {
     flex: 1,

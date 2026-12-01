@@ -22,7 +22,7 @@ import { Chip } from '@/shared/components/ui/Chip';
 import { StatusBanner } from '@/shared/components/ui/StatusBanner';
 import { showToast } from '@/shared/stores/toastStore';
 import { VoiceWaveform } from '../../voice-coach/components/VoiceWaveform';
-import { useVoiceStore } from '../../voice-coach/store/voiceStore';
+import { useMicPermission } from '../../voice-coach/hooks/useMicPermission';
 import { scaleFood, useNutritionStore } from '../store/nutritionStore';
 import { mealLabels, mealOrder } from '../constants/meals';
 import { useTheme } from '@/hooks/use-theme';
@@ -33,7 +33,6 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
   RecordingPresets,
-  requestRecordingPermissionsAsync,
 } from 'expo-audio';
 import {
   formatRecordingClock,
@@ -58,7 +57,8 @@ export function VoiceMealEntryScreen() {
   const params = useRouteParams<{ meal?: MealType }>();
   const mealParam = params.meal;
 
-  const { micPermission, setMicPermission } = useVoiceStore();
+  const { micPermission, ensure: ensureMic, fix: fixMic } = useMicPermission();
+  const micOff = micPermission === 'denied' || micPermission === 'blocked';
   const logMeal = useNutritionStore((s) => s.logMeal);
 
   const [phase, setPhase] = useState<Phase>('idle');
@@ -101,12 +101,7 @@ export function VoiceMealEntryScreen() {
     try {
       setErrorMessage(null);
       setUnclearReason(null);
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        setMicPermission('denied');
-        return;
-      }
-      setMicPermission('granted');
+      if (!(await ensureMic())) return;
 
       await recorder.prepareToRecordAsync();
       // The native recorder also stops at the limit, in case the app is busy when the timer below would fire.
@@ -287,15 +282,27 @@ export function VoiceMealEntryScreen() {
         </View>
 
         {/* Body Content */}
-        {micPermission === 'denied' ? (
+        {micOff ? (
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.centerBox}>
             <MicOff size={36} color={colors.muted} />
             <Text style={[styles.permTitle, { color: colors.ink }]}>Microphone is off</Text>
             <Text style={[styles.permSub, { color: colors.muted }]}>
-              Allow microphone access to log meals by voice, or type your meal below.
+              {micPermission === 'blocked'
+                ? 'Turn on Microphone for FitOnus in Settings to log meals by voice, or type your meal below.'
+                : 'Allow microphone access to log meals by voice, or type your meal below.'}
             </Text>
-            <Button appearance="premium" style={{ marginTop: 24 }} onPress={handleStartListening}>
-              Allow microphone
+            <Button
+              appearance="premium"
+              style={{ marginTop: 24 }}
+              onPress={async () => {
+                if (micPermission === 'blocked') {
+                  await fixMic();
+                } else {
+                  await handleStartListening();
+                }
+              }}
+            >
+              {micPermission === 'blocked' ? 'Open Settings' : 'Allow microphone'}
             </Button>
 
             <View style={styles.fallbackInputRow}>
@@ -554,7 +561,7 @@ export function VoiceMealEntryScreen() {
         )}
 
         {/* Bottom Controls */}
-        {micPermission !== 'denied' && (
+        {!micOff && (
           <View style={styles.bottomBar}>
             {phase === 'review' ? (
               <View style={styles.reviewActions}>

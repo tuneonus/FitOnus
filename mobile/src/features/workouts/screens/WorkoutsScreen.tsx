@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { View, Text, Pressable, ScrollView, StatusBar } from 'react-native';
+import { View, Text, Pressable, StatusBar } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -18,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
+import { useTabBarScroll } from '@/app/navigation/TabBarScroll';
 import { CardSheen, GlassGradient, GlassHeader, PillGradient, tabBarClearance } from '@/shared/components/glass';
 import { TrainingPlanCard } from '../components/TrainingPlanCard';
 import { useWorkoutStore } from '../store/workoutStore';
@@ -49,7 +51,7 @@ const TILES: Tile[] = [
     body: 'Review sessions, sets and training volume.',
     icon: History,
     fg: A.amber,
-    bg: '#4A2E12',
+    bg: '#16335E',
     art: require('../../../../assets/images/training-history.jpg'),
     route: 'workoutHistory',
   },
@@ -58,7 +60,7 @@ const TILES: Tile[] = [
     body: 'See your recorded best performances.',
     icon: Trophy,
     fg: A.amber,
-    bg: '#4A3A12',
+    bg: '#16335E',
     art: require('../../../../assets/images/training-records.jpg'),
     route: 'personalRecords',
   },
@@ -75,6 +77,8 @@ const TILES: Tile[] = [
 
 export function WorkoutsScreen() {
   const insets = useSafeAreaInsets();
+  // Scrolling down slides the bottom tab bar away; scrolling up brings it back.
+  const onTabBarScroll = useTabBarScroll();
   const { s, u, g: p } = useTrainingStyles();
   const { navigate, goBack, canGoBack } = useNavigation();
   const { history, loadHistoryFromBackend, loadExercises, syncOfflineSessions, pendingSyncCount } =
@@ -117,7 +121,9 @@ export function WorkoutsScreen() {
   return (
     <View style={s.root}>
       <StatusBar barStyle={p.statusBar} />
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.content, { paddingBottom: tabBarClearance(insets.bottom) }]}
       >
@@ -146,7 +152,7 @@ export function WorkoutsScreen() {
                 stops={[
                   [0, p.tint('#2A2154'), 1],
                   [0.6, p.tint('#1B1A33'), 1],
-                  [1, p.tint('#5A3412'), 1],
+                  [1, p.tint('#173A66'), 1],
                 ]}
               />
               <View style={s.buildTop}>
@@ -247,7 +253,7 @@ export function WorkoutsScreen() {
             ))}
           </View>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

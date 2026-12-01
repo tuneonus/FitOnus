@@ -105,7 +105,7 @@ export const tabRoots: Record<TabKey, RouteName> = {
   train: 'workouts',
   coach: 'coach',
   progress: 'progress',
-  profile: 'profile'
+  profile: 'profile',
 };
 
 export function tabForRoute(name: RouteName): TabKey | null {

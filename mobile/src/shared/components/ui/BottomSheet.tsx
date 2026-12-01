@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Modal,
   View,
@@ -14,8 +14,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
-  Extrapolation,
-  interpolate,
   runOnJS,
   useAnimatedStyle,
   useReducedMotion,
@@ -26,7 +24,13 @@ import Animated, {
 import { X } from 'lucide-react-native';
 import { useGlass } from '@/shared/theme/use-glass';
 import { useTheme } from '@/hooks/use-theme';
-import { SHEET_SPRING, shouldDismissSheet } from '../../../app/navigation/screenMotion';
+import {
+  SHEET_CLOSE_MS,
+  SHEET_OPEN_MS,
+  SHEET_SPRING,
+  sheetBackdropOpacity,
+  shouldDismissSheet,
+} from '../../../app/navigation/screenMotion';
 
 export type BottomSheetProps = {
   open?: boolean;
@@ -55,10 +59,59 @@ export function BottomSheet({
   const g = useGlass();
   const reducedMotion = useReducedMotion();
   const isSheetOpen = open ?? visible ?? isOpen ?? false;
-  const [measuredHeight, setMeasuredHeight] = useState(height * 0.6);
-
-  const dragY = useSharedValue(0);
+  // The Modal itself does not animate (its "slide" moved the dim backdrop up with the sheet). `progress` slides the
+  // sheet up by its own measured height and fades the backdrop in with it (0 closed, 1 open); `drag` is the finger's
+  // pull-down on top of that. The Modal stays mounted until the close slide has finished, however it was closed.
+  const [mounted, setMounted] = useState(false);
+  const progress = useSharedValue(0);
+  const drag = useSharedValue(0);
+  /** The sheet's height; the window height until it is measured, so the first frame is off screen. */
+  const sheetHeight = useSharedValue(height);
   const isDismissing = useSharedValue(false);
+  /** True only while a drag is in progress: a tap on the close button must not spring the sheet back up. */
+  const isDragging = useSharedValue(false);
+
+  useEffect(() => {
+    if (isSheetOpen) {
+      if (!mounted) {
+        progress.set(0);
+        drag.set(0);
+        isDismissing.set(false);
+        setMounted(true);
+        return;
+      }
+      // Mounted (or reopened during the close slide): slide up.
+      isDismissing.set(false);
+      drag.set(0);
+      progress.set(
+        withTiming(1, {
+          duration: reducedMotion ? 0 : SHEET_OPEN_MS,
+          easing: Easing.out(Easing.cubic),
+        }),
+      );
+      return;
+    }
+    if (!mounted) return;
+    progress.set(
+      withTiming(
+        0,
+        { duration: reducedMotion ? 0 : SHEET_CLOSE_MS, easing: Easing.in(Easing.cubic) },
+        (finished) => {
+          // Not finished: the sheet was reopened during the close slide and stays up.
+          if (finished) runOnJS(setMounted)(false);
+        },
+      ),
+    );
+  }, [isSheetOpen, mounted, reducedMotion, progress, drag, isDismissing]);
+
+  // Screens often clear what the sheet shows as they close it (the selected item becomes null). Keep showing the
+  // last open content until the close slide has finished, so the sheet does not empty and shrink on its way down.
+  const lastOpenContent = useRef({ title, description, children, footer });
+  useEffect(() => {
+    if (isSheetOpen) lastOpenContent.current = { title, description, children, footer };
+  });
+  // eslint-disable-next-line react-hooks/refs -- only read while closing, after the last open render was stored
+  const content = isSheetOpen ? { title, description, children, footer } : lastOpenContent.current;
 
   // Handle hardware back press on Android
   useEffect(() => {
@@ -70,76 +123,56 @@ export function BottomSheet({
     return () => sub.remove();
   }, [isSheetOpen, onClose]);
 
-  // Reset drag position when sheet opens
-  useEffect(() => {
-    if (isSheetOpen) {
-      dragY.set(0);
-      isDismissing.set(false);
-    }
-  }, [isSheetOpen, dragY, isDismissing]);
-
   const panGesture = Gesture.Pan()
     .activeOffsetY([0, 8])
     .failOffsetY([-15, 0])
     .maxPointers(1)
+    .onStart(() => {
+      isDragging.set(true);
+    })
     .onUpdate((event) => {
       if (!isDismissing.get()) {
-        dragY.set(Math.max(0, event.translationY));
+        drag.set(Math.max(0, event.translationY));
       }
     })
     .onEnd((event) => {
+      isDragging.set(false);
       if (isDismissing.get()) return;
-      const targetHeight = measuredHeight || height * 0.6;
-      if (shouldDismissSheet(dragY.get(), event.velocityY, targetHeight)) {
+      const targetHeight = sheetHeight.get();
+      if (shouldDismissSheet(drag.get(), event.velocityY, targetHeight)) {
+        // Slide the rest of the way out, then close: the sheet is already off screen, so it does not move again.
         isDismissing.set(true);
-        dragY.set(
+        drag.set(
           withTiming(
             targetHeight,
-            {
-              duration: reducedMotion ? 0 : 180,
-              easing: Easing.out(Easing.cubic),
-            },
+            { duration: reducedMotion ? 0 : 180, easing: Easing.out(Easing.cubic) },
             (finished) => {
-              if (finished) {
-                runOnJS(onClose)();
-              }
-              dragY.set(0);
-              isDismissing.set(false);
-            }
-          )
+              if (finished) runOnJS(onClose)();
+            },
+          ),
         );
       } else {
-        dragY.set(withSpring(0, SHEET_SPRING));
+        drag.set(withSpring(0, SHEET_SPRING));
       }
     })
     .onFinalize(() => {
-      if (!isDismissing.get()) {
-        dragY.set(withSpring(0, SHEET_SPRING));
+      // A drag cut off without onEnd (for example, cancelled by the system) returns to open.
+      if (isDragging.get() && !isDismissing.get()) {
+        drag.set(withSpring(0, SHEET_SPRING));
       }
+      isDragging.set(false);
     });
 
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: dragY.value }],
+    transform: [{ translateY: (1 - progress.value) * sheetHeight.value + drag.value }],
   }));
 
-  const backdropAnimatedStyle = useAnimatedStyle(() => {
-    const targetHeight = measuredHeight || height * 0.6;
-    const opacity = interpolate(
-      dragY.value,
-      [0, targetHeight],
-      [1, 0.3],
-      Extrapolation.CLAMP
-    );
-    return { opacity };
-  });
+  const backdropAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.value * sheetBackdropOpacity(drag.value, sheetHeight.value),
+  }));
 
   return (
-    <Modal
-      visible={isSheetOpen}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <TouchableWithoutFeedback onPress={onClose}>
           <Animated.View style={[styles.backdrop, backdropAnimatedStyle]} />
@@ -148,7 +181,7 @@ export function BottomSheet({
         <Animated.View
           onLayout={(e) => {
             const h = e.nativeEvent.layout.height;
-            if (h > 0) setMeasuredHeight(h);
+            if (h > 0) sheetHeight.set(h);
           }}
           style={[
             styles.sheetContainer,
@@ -174,17 +207,17 @@ export function BottomSheet({
               </View>
 
               {/* Header */}
-              {(title || description) && (
+              {(content.title || content.description) && (
                 <View style={styles.header}>
                   <View style={styles.headerTitles}>
-                    {title ? (
+                    {content.title ? (
                       <Text style={[styles.title, { color: colors.ink }]}>
-                        {title}
+                        {content.title}
                       </Text>
                     ) : null}
-                    {description ? (
+                    {content.description ? (
                       <Text style={[styles.description, { color: colors.muted }]}>
-                        {description}
+                        {content.description}
                       </Text>
                     ) : null}
                   </View>
@@ -207,18 +240,18 @@ export function BottomSheet({
             contentContainerStyle={styles.bodyContent}
             showsVerticalScrollIndicator={false}
           >
-            {children}
+            {content.children}
           </ScrollView>
 
           {/* Footer */}
-          {footer && (
+          {content.footer && (
             <View
               style={[
                 styles.footer,
                 { borderTopColor: colors.line },
               ]}
             >
-              {footer}
+              {content.footer}
             </View>
           )}
         </Animated.View>
@@ -230,11 +263,11 @@ export function BottomSheet({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'flex-end',
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   dragZone: {
     width: '100%',

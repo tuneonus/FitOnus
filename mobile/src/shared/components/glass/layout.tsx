@@ -326,7 +326,9 @@ export function GlassList({ rows }: { rows: GlassRow[] }) {
                   </Text>
                 ) : null}
               </View>
-              {row.badge ? <GlassPill text={row.badge.text} tone={row.badge.tone ?? 'neutral'} /> : null}
+              {row.badge ? (
+                <GlassPill text={row.badge.text} tone={row.badge.tone ?? 'neutral'} style={s.rowBadge} />
+              ) : null}
               <ChevronRight size={u(15)} color={g.ink} strokeWidth={2.2} />
             </Pressable>
           </React.Fragment>

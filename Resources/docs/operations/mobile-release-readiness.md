@@ -178,7 +178,7 @@
 1. **Network Failure & Offline Resilience:**  
    - Handled via `StatusBanner` components, TanStack Query offline retry policies, and local offline action queues in `nutrition-offline-sync.ts` and `goals-offline-sync.ts`.
 2. **Android Back Button & Gesture Navigation:**  
-   - Handled cleanly in `mobile/src/app/AppShell.tsx` via `BackHandler` and React Native Reanimated swipe-back gesture detectors.
+   - Native navigation, the same as TuneStack: `mobile/src/app/_layout.tsx` runs Expo Router's native `Stack`, the `(app)` folder holds the `Tabs` with one native stack per tab, and `navigation/NavigationContext.tsx` keeps the app's `navigate`/`goBack`/`switchTab` API on top of them. Android uses TuneStack's `ios_from_left` transition (`navigation/screenTransitions.ts`) and the system back gesture; pages built on the shared `Screen` can also be pulled down to close (`usePullToDismiss`).
 3. **Database Integrity & Cascades:**  
    - All 20 Neon PostgreSQL migrations are applied. Cascade constraints ensure account deletion purges child records without leaving orphaned data.
 

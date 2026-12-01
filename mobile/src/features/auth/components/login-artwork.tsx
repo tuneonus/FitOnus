@@ -25,7 +25,7 @@ export function LoginGradient({ variant }: { variant: 'photo' | 'glass' | 'butto
             { offset: '1', color: loginPalette.glass, opacity: 0 },
           ]
         : [
-            { offset: '0', color: '#FFC32A', opacity: 1 },
+            { offset: '0', color: '#60C2FF', opacity: 1 },
             { offset: '0.5', color: loginPalette.amber, opacity: 1 },
             { offset: '1', color: loginPalette.orange, opacity: 1 },
           ];

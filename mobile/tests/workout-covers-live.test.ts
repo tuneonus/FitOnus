@@ -7,8 +7,9 @@ import { plannedSessionFromPlan } from '../src/features/workouts/utils/planned-s
 import type { WorkoutPlanDetailView, WorkoutSession } from '../src/features/workouts/types/workout';
 
 /**
- * The app people actually use is NOT the expo-router `(tabs)` folder: `src/app/index.tsx` renders the custom navigator
- * (`NavigationProvider` + `AppShell`), and `AppShell` draws whichever screen `screenRegistry` maps the current route to.
+ * The app people actually use is NOT the legacy expo-router `(tabs)` folder: the root layout runs the native stack and
+ * the `(app)` tabs (TuneStack's navigators) inside `NavigationProvider` + `AppShell`, and every native page
+ * (`StackPage`) draws whichever screen `screenRegistry` maps its route to.
  * A workout cover that only existed in `(tabs)` would never be seen. These tests pin the live path and then check that
  * the covers are wired into the screens on it.
  */
@@ -70,16 +71,22 @@ const plan = (overrides: Partial<WorkoutPlanDetailView> = {}): WorkoutPlanDetail
 
 // -------------------------------------------------------------------------------------------------
 describe('the live navigation path (what users actually see)', () => {
-  it('the app entry is the custom navigator, not the expo-router tab folder', () => {
-    const entry = read('app/index.tsx');
-    assert.match(entry, /<NavigationProvider/);
-    assert.match(entry, /<AppShell \/>/);
+  it('the app entry runs the native navigators inside NavigationProvider and AppShell, not the legacy tab folder', () => {
+    const layout = read('app/_layout.tsx');
+    assert.match(layout, /<NavigationProvider>/);
+    assert.match(layout, /<AppShell>/);
+    assert.match(layout, /<Stack\b/);
+    assert.match(layout, /<Stack\.Screen name="\(app\)" \/>/);
+    assert.match(read('app/(app)/_layout.tsx'), /<Tabs\b/);
   });
 
-  it('AppShell draws the current route through the screen registry', () => {
-    const shell = read('app/AppShell.tsx');
-    assert.match(shell, /import \{[^}]*RouteScreen[^}]*\} from '\.\/routes\/screenRegistry'/);
-    assert.match(shell, /<RouteScreen name=\{route\.name\} \/>/);
+  it('every native page draws its route through the screen registry', () => {
+    assert.match(read('app/index.tsx'), /<StackPage name="splash" \/>/);
+    assert.match(read('app/[screen].tsx'), /<StackPage \/>/);
+    assert.match(read('app/(app)/(train)/[screen].tsx'), /<StackPage \/>/);
+    const page = read('app/navigation/StackPage.tsx');
+    assert.match(page, /import \{[^}]*RouteScreen[^}]*\} from '\.\.\/routes\/screenRegistry'/);
+    assert.match(page, /<RouteScreen name=\{name\} \/>/);
   });
 
   it('the registry maps the workout routes to the feature screens that this change covers', () => {

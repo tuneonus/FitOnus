@@ -59,8 +59,8 @@ export function StepsByHour({ values = [] }: { values?: number[] }) {
             <GlassGradient
               direction="right"
               stops={[
-                [0, p.tint('#5A3A16'), 0.9],
-                [1, p.tint('#3A2A1C'), 0.75],
+                [0, p.tint('#173A66'), 0.9],
+                [1, p.tint('#16233A'), 0.75],
               ]}
             />
             <ChartNoAxesColumn size={u(16)} color={p.amber} strokeWidth={2.6} />

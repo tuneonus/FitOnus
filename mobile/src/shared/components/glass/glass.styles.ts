@@ -79,7 +79,7 @@ function createGlassKitStyles(u: DesignUnit, g: GlassTheme) {
 
     // Cards
     card: { ...glassSurface(u, g), padding: u(15) },
-    cardAccent: { borderColor: 'rgba(255, 170, 40, 0.5)' },
+    cardAccent: { borderColor: 'rgba(61, 169, 245, 0.5)' },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: u(2) },
     sectionTitle: { ...t('section'), flex: 1, color: g.ink },
     link: { flexDirection: 'row', alignItems: 'center', gap: u(4), minHeight: u(28) },
@@ -158,6 +158,8 @@ function createGlassKitStyles(u: DesignUnit, g: GlassTheme) {
     rowIcon: { width: u(34), height: u(34), borderRadius: u(10), alignItems: 'center', justifyContent: 'center' },
     rowTitle: { fontSize: u(13), lineHeight: u(17), fontWeight: '600', color: g.ink },
     rowSubtitle: { fontSize: u(10.5), lineHeight: u(14), color: g.muted, marginTop: u(1) },
+    // Pills default to alignSelf flex-start; in a row they must sit on the title/chevron centre line.
+    rowBadge: { alignSelf: 'center' },
 
     // Text field
     fieldLabel: { fontSize: u(10.5), fontWeight: '600', color: g.muted, marginBottom: u(5) },

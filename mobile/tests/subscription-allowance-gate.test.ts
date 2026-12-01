@@ -16,6 +16,7 @@ import {
 import type { AiUsage, AllowanceWindow } from '../src/features/subscription/types/subscription';
 import { apiClient } from '../src/services/api-client';
 import { useCoachStore } from '../src/features/ai-coach/store/coachStore';
+import { CoachApi } from '../src/features/ai-coach/services/coach-api';
 import { coachLimitNotice, limitAction } from '../src/features/subscription/utils/limit-notice';
 import type { SubscriptionPlan } from '../src/features/subscription/types/subscription';
 import { formatResetWhen, formatUpdatedAgo } from '../src/features/subscription/utils/subscription-format';
@@ -121,6 +122,8 @@ describe('Coach allowance gate', () => {
 describe('Allowance refusal handling', () => {
   beforeEach(() => {
     useAllowanceGateStore.setState({ block: null, sheetOpen: false });
+    // The AI backend is awake in these tests: no warm-up request through the test adapter.
+    CoachApi.warmUp = async () => true;
   });
 
   it('opens the upgrade sheet when the API refuses with AI_ALLOWANCE_EXCEEDED', async () => {

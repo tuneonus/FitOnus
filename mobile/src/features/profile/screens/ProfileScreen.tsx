@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, RefreshControl, Pressable, StatusBar } from 'react-native';
+import { View, Text, RefreshControl, Pressable, StatusBar } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -22,6 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
+import { useTabBarScroll } from '@/app/navigation/TabBarScroll';
 import { workoutApi } from '@/features/workouts/api/workout-api';
 import { getNotificationRuntime } from '@/features/notifications/services/notification-runtime';
 import { GlassGradient, GlassHeader, GlassList, RoundIconButton, type GlassRow } from '@/shared/components/glass';
@@ -54,6 +56,8 @@ const refreshLists = () => {
 
 export function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  // Scrolling down slides the bottom tab bar away; scrolling up brings it back.
+  const onTabBarScroll = useTabBarScroll();
   const { s, u, g: pal } = useProfileStyles();
   const { navigate } = useNavigation();
   const profile = useProfile();
@@ -101,7 +105,7 @@ export function ProfileScreen() {
       key: 'personal',
       icon: User,
       color: pal.amber,
-      tint: '#4A2E12',
+      tint: '#16335E',
       title: 'Personal Information',
       subtitle: 'Name, birthday, height, weight',
       onPress: () => navigate('personalInfo'),
@@ -128,7 +132,7 @@ export function ProfileScreen() {
       key: 'progress',
       icon: TrendingUp,
       color: pal.amber,
-      tint: '#4A2E12',
+      tint: '#16335E',
       title: 'Progress',
       subtitle: 'Trends, goals and AI reports',
       onPress: () => navigate('progress'),
@@ -155,7 +159,7 @@ export function ProfileScreen() {
       key: 'challenges',
       icon: Trophy,
       color: pal.amber,
-      tint: '#4A3A12',
+      tint: '#16335E',
       title: 'Challenges & Badges',
       onPress: () => navigate('challenges'),
     },
@@ -205,7 +209,9 @@ export function ProfileScreen() {
   return (
     <View style={s.root}>
       <StatusBar barStyle={pal.statusBar} />
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.content, { paddingBottom: Math.max(insets.bottom, 12) + 96 }]}
         refreshControl={
@@ -225,15 +231,6 @@ export function ProfileScreen() {
         <GlassHeader
           title="Profile"
           subtitle="Manage your account and preferences"
-          photo={{
-            source: require('../../../../assets/images/profile-hero.jpg'),
-            width: '100%',
-            top: u(40),
-            height: u(225),
-            fadeTop: true,
-            fadeLeft: false,
-            contentPosition: 'right',
-          }}
           actions={
             <>
               <RoundIconButton
@@ -245,46 +242,59 @@ export function ProfileScreen() {
               <RoundIconButton icon={Settings} label="Settings" onPress={() => navigate('settings')} />
             </>
           }
-          style={{ paddingBottom: u(14) }}
-        >
-          <View style={s.identity}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change your profile picture"
-              onPress={() => setAvatarSheetOpen(true)}
-              style={({ pressed }) => pressed && s.pressed}
-            >
-              <View style={s.avatar}>
-                <MemberAvatar size={u(87)} fallback={<Text style={s.initials}>{initials}</Text>} />
-              </View>
-              <View style={s.camera}>
-                <Camera size={u(14)} color={pal.ink} strokeWidth={2} />
-              </View>
-            </Pressable>
-            <Text style={s.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-              {displayName}
-            </Text>
-            {user?.email ? (
-              <Text style={s.email} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                {user.email}
-              </Text>
-            ) : null}
-            <View style={s.goalPill}>
-              <Goal size={u(14)} color={pal.amber} strokeWidth={2.2} />
-              <Text style={s.goalText}>{goalLabel}</Text>
-            </View>
-          </View>
-        </GlassHeader>
+        />
 
         <View style={s.sections}>
+          <View style={s.identityCard}>
+            <GlassGradient
+              direction="diagonal"
+              stops={[
+                [0, pal.tint('#173A66'), 1],
+                [0.35, pal.card, 1],
+                [0.7, pal.card, 1],
+                [1, pal.tint('#16335E'), 1],
+              ]}
+            />
+            <View style={[s.ring, s.ringLarge]} pointerEvents="none" />
+            <View style={[s.ring, s.ringSmall]} pointerEvents="none" />
+            <View style={s.coverDot} pointerEvents="none" />
+            <View style={s.identity}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Change your profile picture"
+                onPress={() => setAvatarSheetOpen(true)}
+                style={({ pressed }) => pressed && s.pressed}
+              >
+                <View style={s.avatar}>
+                  <MemberAvatar size={u(86)} fallback={<Text style={s.initials}>{initials}</Text>} />
+                </View>
+                <View style={s.camera}>
+                  <Camera size={u(14)} color={pal.onAccent} strokeWidth={2.2} />
+                </View>
+              </Pressable>
+              <Text style={s.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                {displayName}
+              </Text>
+              {user?.email ? (
+                <Text style={s.email} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {user.email}
+                </Text>
+              ) : null}
+              <View style={s.goalPill}>
+                <Goal size={u(15)} color={pal.amber} strokeWidth={2.4} />
+                <Text style={s.goalText}>{goalLabel}</Text>
+              </View>
+            </View>
+          </View>
+
           <View style={s.stats}>
             <GlassGradient
               direction="diagonal"
               stops={[
-                [0, pal.tint('#5A3412'), 1],
+                [0, pal.tint('#173A66'), 1],
                 [0.35, pal.card, 1],
                 [0.7, pal.card, 1],
-                [1, pal.tint('#4A2E12'), 1],
+                [1, pal.tint('#16335E'), 1],
               ]}
             />
             {stats.map(({ label, icon: Icon, value, unit }, i) => (
@@ -311,7 +321,7 @@ export function ProfileScreen() {
           <GlassList rows={preferences} />
           <GlassList rows={integrations} />
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <AvatarEditorSheet open={avatarSheetOpen} onClose={() => setAvatarSheetOpen(false)} />
     </View>

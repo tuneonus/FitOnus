@@ -12,7 +12,9 @@ export function useSubscriptionStyles() {
 export function usageColor(g: GlassTheme, level: WarningLevel | null, thresholds: readonly number[] = []): string {
   if (level === 100) return g.fg('#FF7A8A');
   const warnings = thresholds.filter((t) => t < 100).sort((a, b) => a - b);
-  if (level != null && warnings.length > 1 && level >= warnings[warnings.length - 1]!) return g.orangeDeep;
+  // Approaching the limit is a warning (amber / deep orange); normal usage uses the blue accent.
+  if (level != null && warnings.length > 1 && level >= warnings[warnings.length - 1]!) return g.fg('#FF7A00');
+  if (level != null) return g.warnText;
   return g.amber;
 }
 
@@ -35,7 +37,7 @@ function createSubscriptionStyles(u: DesignUnit, g: GlassTheme) {
       borderRadius: u(12),
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: g.tint('#4A2E12'),
+      backgroundColor: g.tint('#16335E'),
     },
 
     // Profile plan card
@@ -53,8 +55,31 @@ function createSubscriptionStyles(u: DesignUnit, g: GlassTheme) {
     cta: { marginTop: u(14) },
 
     // Plans
-    planCard: { gap: u(10) },
-    planCardSelected: { borderColor: g.amber, borderWidth: 1.5 },
+    planCard: { borderRadius: u(16), overflow: 'hidden', padding: u(16), gap: u(12), backgroundColor: g.card },
+    planDivider: { height: StyleSheet.hairlineWidth },
+    planIncludes: { fontSize: u(12), lineHeight: u(16), fontWeight: '600', letterSpacing: 0.2 },
+    tierBadge: { borderRadius: u(999), paddingHorizontal: u(8), paddingVertical: u(2.5) },
+    tierBadgeText: { fontSize: u(10.5), lineHeight: u(14), fontWeight: '700', letterSpacing: 0.3 },
+    plansHero: { gap: u(6), paddingHorizontal: u(2), paddingTop: u(2), paddingBottom: u(4) },
+    plansHeroTitle: { ...t('display'), color: g.ink },
+    plansHeroBody: { ...t('body'), color: g.inkSoft },
+    footerLinks: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexWrap: 'wrap',
+      marginTop: u(4),
+    },
+    footerLinkHit: {
+      minHeight: u(44),
+      minWidth: u(44),
+      paddingHorizontal: u(10),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    footerLinkPressed: { opacity: 0.55 },
+    footerLink: { fontSize: u(12), lineHeight: u(16), color: g.inkSoft, fontWeight: '600' },
+    footerDot: { fontSize: u(12), lineHeight: u(16), color: g.muted },
     planHead: { flexDirection: 'row', alignItems: 'flex-start', gap: u(11) },
     planTitle: { ...t('title'), fontSize: u(17), lineHeight: u(22), color: g.ink },
     price: { fontSize: u(20), lineHeight: u(25), fontWeight: '700', color: g.ink },
@@ -68,7 +93,6 @@ function createSubscriptionStyles(u: DesignUnit, g: GlassTheme) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    radioOn: { borderColor: g.amber },
     radioDot: { width: u(10), height: u(10), borderRadius: u(5), backgroundColor: g.amber },
     feature: { flexDirection: 'row', alignItems: 'center', gap: u(8) },
     featureText: { ...t('body'), color: g.inkSoft, flex: 1 },
@@ -111,7 +135,7 @@ function createSubscriptionStyles(u: DesignUnit, g: GlassTheme) {
       borderRadius: u(10),
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: g.tint('#4A2E12'),
+      backgroundColor: g.tint('#16335E'),
     },
     planRowName: { ...t('cardTitle'), color: g.ink },
 

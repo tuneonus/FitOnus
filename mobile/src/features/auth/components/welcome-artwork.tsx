@@ -15,12 +15,12 @@ const gradientStopsFor = (welcomePalette: WelcomePalette) => ({
   glass: [
     { offset: '0', color: welcomePalette.glassTop, opacity: 0.13 },
     { offset: '0.5', color: welcomePalette.glassMid, opacity: 0.035 },
-    { offset: '1', color: '#FFBC64', opacity: 0.1 },
+    { offset: '1', color: '#7CC8FF', opacity: 0.1 },
   ],
   amber: [
-    { offset: '0', color: '#FFCD55', opacity: 1 },
+    { offset: '0', color: '#7CC8FF', opacity: 1 },
     { offset: '0.48', color: welcomePalette.amber, opacity: 1 },
-    { offset: '1', color: '#FFB91D', opacity: 1 },
+    { offset: '1', color: '#3DA9F5', opacity: 1 },
   ],
 });
 

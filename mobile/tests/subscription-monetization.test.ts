@@ -94,14 +94,19 @@ describe('approved pricing', () => {
     assert.equal(formatInr(monthlyEquivalentMinor(199900)), '₹167');
   });
 
-  it('marks Plus as Most Popular and Pro as Premium, with the reference taglines', () => {
-    assert.equal(PLAN_PRESENTATION.plus.badge, 'Most Popular');
-    assert.equal(PLAN_PRESENTATION.pro.badge, 'Premium');
+  it('marks Plus as Recommended and Pro as the highest allowance, with the reference taglines', () => {
+    assert.equal(PLAN_PRESENTATION.plus.badge, 'Recommended');
+    assert.equal(PLAN_PRESENTATION.pro.badge, 'Highest AI Allowance');
     assert.equal(PLAN_PRESENTATION.free.badge, undefined);
-    assert.equal(PLAN_PRESENTATION.pro.tagline, 'For frequent AI support');
-    assert.equal(PLAN_PRESENTATION.plus.tagline, 'For regular AI support');
-    assert.equal(PLAN_PRESENTATION.free.tagline, 'Get started with essential AI tools');
-    assert.ok(PLAN_PRESENTATION.free.highlights.includes('Standard AI usage'));
+    assert.equal(PLAN_PRESENTATION.pro.tagline, 'Reach your full potential');
+    assert.equal(PLAN_PRESENTATION.plus.tagline, 'Build healthier habits');
+    assert.equal(PLAN_PRESENTATION.free.tagline, 'Start your journey');
+    assert.equal(PLAN_PRESENTATION.plus.includes, 'Everything in Free, plus:');
+    assert.equal(PLAN_PRESENTATION.pro.includes, 'Everything in Plus, plus:');
+    assert.ok(PLAN_PRESENTATION.free.highlights.includes('AI fitness coaching'));
+    // Plans differ by AI allowance only: no unsupported promises in any plan's benefits.
+    const copy = Object.values(PLAN_PRESENTATION).flatMap((p) => [p.badge ?? '', p.tagline, ...p.highlights]).join(' ');
+    assert.doesNotMatch(copy, /unlimited|priority|personali[sz]ed|faster|exclusive/i);
     assert.deepEqual(PLAN_DISPLAY_ORDER, ['pro', 'plus', 'free']);
   });
 });
@@ -476,14 +481,13 @@ describe('monetization screen wiring', () => {
   it('compares AI access on Choose Your Plan without technical counts or unsupported promises', () => {
     const plans = read('features/subscription/screens/PlansScreen.tsx');
     assert.match(plans, /planUsageHighlights\(plan, plans\)/);
-    assert.match(plans, /Everything in Free, plus:/);
-    assert.match(plans, /Everything in Plus, plus:/);
+    assert.match(plans, /copy\.includes/);
+    assert.match(plans, /copy\.highlights/);
+    assert.match(plans, /Every plan includes all FitOnus AI features; plans differ only in how much AI/);
     assert.match(plans, /AI usage limits apply to every plan/);
     assert.match(plans, /See Usage for/);
+    assert.match(plans, /Continue for Free/);
     assert.doesNotMatch(plans, /formatUnits|unitLimit|plan\.allowances|unlimited|full power|faster progress/i);
-    // Shared marketing copy still serves the upgrade sheet; this screen uses its own factual comparison.
-    assert.doesNotMatch(plans, /presentation\.(tagline|highlights)/);
-    assert.match(plans, /comparison\.highlights/);
   });
 
   it('registers every monetization route', () => {
@@ -505,9 +509,14 @@ describe('monetization screen wiring', () => {
     assert.match(plans, /const requestsOn = fromApi && requests\.available === true;/);
     assert.match(plans, /const canRequest = requestsOn && upgrade && !pending && !createRequest\.isPending;/);
     // Without a Test Store purchase (M08-A) the access-request rule is unchanged.
-    assert.match(plans, /disabled=\{buyable \? storeBusy : !pending && !canRequest\}/);
+    // Continue for Free is the only other enabled action; it just leaves the screen.
+    assert.match(plans, /disabled=\{buyable \? storeBusy : !pending && !canRequest && !continueFree\}/);
+    assert.match(plans, /continueFree \? goBack : submit/);
     assert.match(plans, /navigate\('accessRequests'\)/);
-    assert.doesNotMatch(plans, /openUrl|LEGAL_URLS/);
+    // The footer links Terms and Privacy only; requests never redirect to support.
+    assert.match(plans, /LEGAL_URLS\.terms/);
+    assert.match(plans, /LEGAL_URLS\.privacy/);
+    assert.doesNotMatch(plans, /LEGAL_URLS\.support/);
   });
 
   it('links request history from Subscription and refreshes the entitlement on subscription notices', () => {

@@ -49,10 +49,16 @@ export function ActivitySummaryCard({ totals }: { totals: ActivityTotals }) {
         >
           <View style={s.ringInner} />
           <View style={s.ringCenter}>
-            <SportShoe size={u(15)} color={p.orange} fill={p.orange} />
-            <Text style={s.ringValue}>{show(totals.steps ?? 0)}</Text>
-            <Text style={s.ringLabel}>Steps</Text>
-            <Text style={s.ringGoal}>of {totals.stepGoal.toLocaleString()}</Text>
+            <SportShoe size={u(13)} color={p.orange} fill={p.orange} />
+            <Text style={s.ringValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1}>
+              {show(totals.steps ?? 0)}
+            </Text>
+            <Text style={s.ringLabel} numberOfLines={1} maxFontSizeMultiplier={1}>
+              Steps
+            </Text>
+            <Text style={s.ringGoal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1}>
+              of {totals.stepGoal.toLocaleString()}
+            </Text>
           </View>
         </ProgressRing>
         <View style={s.metrics}>

@@ -22,16 +22,16 @@ export const Colors = {
     move: colorTokens.move,
     sky: colorTokens.steps,
     // Tinted accent surface and hairline separators for lists and dividers
-    accentSoft: '#FFF1DC',
+    accentSoft: '#E3F1FF',
     lineSoft: '#E6EBF3',
     // Brand orange highlight (streaks, AI Coach, accents on dark hero surfaces)
     highlight: colorTokens.highlight,
     highlightInk: colorTokens.highlightInk,
-    highlightSoft: '#FFF0E5',
+    highlightSoft: '#E6F0FE',
 
     // Compatible aliases
     primary: colorTokens.primary,
-    primaryLight: '#FFF1DC',
+    primaryLight: '#E3F1FF',
     primaryDark: colorTokens.primaryStrong,
     secondary: colorTokens.text,
     secondaryLight: colorTokens.surfaceAlt,
@@ -100,15 +100,15 @@ export const Colors = {
     move: darkColorTokens.move,
     sky: darkColorTokens.steps,
     // Tinted accent surface and hairline separators for lists and dividers
-    accentSoft: '#2B271E',
+    accentSoft: '#152338',
     lineSoft: '#1A2333',
     highlight: darkColorTokens.highlight,
     highlightInk: darkColorTokens.highlightInk,
-    highlightSoft: 'rgba(255, 120, 1, 0.16)',
+    highlightSoft: 'rgba(30, 123, 240, 0.16)',
 
     // Compatible aliases
     primary: darkColorTokens.primaryStrong,
-    primaryLight: '#2B271E',
+    primaryLight: '#152338',
     primaryDark: '#E1E6EE',
     secondary: darkColorTokens.heroInk,
     secondaryLight: darkColorTokens.surfaceAlt,

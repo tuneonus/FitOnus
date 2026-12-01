@@ -188,11 +188,11 @@ const styles = StyleSheet.create({
     width: 170,
     height: 170,
     borderRadius: 85,
-    backgroundColor: '#FF9414',
+    backgroundColor: '#2E8CF0',
     opacity: 0.16,
   },
   title: { marginTop: 22, fontSize: 32, fontWeight: '800', fontStyle: 'italic', letterSpacing: 0.2, color: '#F5F7FB' },
-  titleAccent: { color: '#FF9414' },
+  titleAccent: { color: '#2E8CF0' },
   subtitle: {
     marginTop: 6,
     fontSize: 13.5,

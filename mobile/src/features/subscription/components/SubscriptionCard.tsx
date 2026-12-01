@@ -100,7 +100,7 @@ export function SubscriptionCard() {
             key: 'usage',
             icon: Gauge,
             color: g.amber,
-            tint: '#4A2E12',
+            tint: '#16335E',
             title: 'Usage',
             subtitle: usageSubtitle,
             onPress: () => navigate('aiUsage'),

@@ -1,7 +1,9 @@
 /**
  * FitOnus Premium Glassmorphism design tokens.
  *
- * Accent colours are the same in both themes. Neutral surfaces, text and lines have a dark (deep navy) and a
+ * Accent colours are the same in both themes. The brand accent is sky blue; the `amber`/`orange` token names
+ * are kept from the earlier orange accent. Warnings use the separate amber `warn*` tokens.
+ * Neutral surfaces, text and lines have a dark (deep navy) and a
  * light (frosted white) set. Hue-specific tints (icon tiles, tinted card fills) are written once as their dark
  * values; `tint()` and `fg()` return them unchanged in dark mode and derive a matching pastel / deep variant of
  * the same hue in light mode, so dark mode keeps the approved look exactly.
@@ -9,17 +11,17 @@
 
 /** Accent colours: identical in light and dark. */
 export const glassAccents = {
-  amber: '#FFB21E',
-  amberLight: '#FFC02E',
-  orange: '#FF9414',
-  orangeDeep: '#FF7A00',
+  amber: '#3DA9F5',
+  amberLight: '#60C2FF',
+  orange: '#2E8CF0',
+  orangeDeep: '#1E7BF0',
   blue: '#3DA9F5',
   green: '#2ED47A',
   purple: '#A98BFA',
   good: '#2ED47A',
-  peach: '#F6D9B5',
-  peachInk: '#1A1206',
-  /** Text and icons drawn on an amber/orange fill. */
+  peach: '#CFE6FF',
+  peachInk: '#06182E',
+  /** Text and icons drawn on an accent (blue) fill. */
   onAccent: '#111111',
 } as const;
 
@@ -40,8 +42,10 @@ type Neutrals = {
   line: string;
   /** Progress-bar and ring tracks. */
   track: string;
-  /** Amber used as text, readable on this theme's surfaces. */
+  /** Accent (blue) used as text, readable on this theme's surfaces. */
   amberText: string;
+  /** Amber warning text, readable on this theme's surfaces. */
+  warnText: string;
   goodText: string;
   goodSoft: string;
   warnSoft: string;
@@ -58,6 +62,7 @@ const darkNeutrals: Neutrals = {
   line: 'rgba(150, 172, 210, 0.22)',
   track: 'rgba(160, 175, 200, 0.24)',
   amberText: glassAccents.amber,
+  warnText: '#FFB21E',
   goodText: glassAccents.good,
   goodSoft: 'rgba(46, 212, 122, 0.16)',
   warnSoft: 'rgba(255, 178, 30, 0.16)',
@@ -73,7 +78,8 @@ const lightNeutrals: Neutrals = {
   cardTop: '#F7F9FC',
   line: 'rgba(20, 40, 80, 0.12)',
   track: 'rgba(20, 40, 80, 0.10)',
-  amberText: '#8F5600',
+  amberText: '#0862C4',
+  warnText: '#8F5600',
   goodText: '#12884A',
   goodSoft: 'rgba(22, 163, 90, 0.12)',
   warnSoft: 'rgba(217, 138, 0, 0.14)',

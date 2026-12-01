@@ -33,7 +33,7 @@ export function CoachLimitNotice({
   if (!notice || (notice.dismissKey && notice.dismissKey === dismissed)) return null;
 
   const error = notice.tone === 'error';
-  const color = error ? usageColor(g, 100) : g.amberText;
+  const color = error ? usageColor(g, 100) : g.warnText;
   const Icon = error ? AlertCircle : Gauge;
   return (
     <View
