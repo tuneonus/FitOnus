@@ -110,6 +110,18 @@ export interface IWorkoutAuditLogger {
   ): Promise<void>;
 }
 
+/** One exercise of the live library the AI planner may choose from (Python's `exercise_catalog`). */
+export interface AiExerciseCatalogItem {
+  id: string;
+  name: string;
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
+  equipment: string;
+  difficulty: string;
+  category: string;
+  isCompound: boolean;
+}
+
 export interface GenerateAiWorkoutPlanInput {
   userId: string;
   goal: string;
@@ -123,6 +135,8 @@ export interface GenerateAiWorkoutPlanInput {
   preferredExercises?: string[];
   excludedExercises?: string[];
   language?: string;
+  /** The live exercise library; plans use only these IDs, so a saved plan references real exercises. */
+  exerciseCatalog?: AiExerciseCatalogItem[];
 }
 
 export interface AdaptAiWorkoutPlanInput {
@@ -135,6 +149,8 @@ export interface AdaptAiWorkoutPlanInput {
   userFeedback?: string;
   recoveryScore?: number;
   language?: string;
+  /** The live exercise library that substitutions are chosen from. */
+  exerciseCatalog?: AiExerciseCatalogItem[];
 }
 
 export interface AiPlanValidationResult {

@@ -5,8 +5,8 @@ import uuid
 
 from onusfit_ai.features.workout_planner.application.context import AssembledWorkoutContext
 from onusfit_ai.features.workout_planner.application.grounding import (
-    DEFAULT_EXERCISE_CATALOG,
     ExerciseCatalogIndex,
+    index_for_request,
 )
 from onusfit_ai.features.workout_planner.application.prompts import (
     build_workout_generation_user_prompt,
@@ -42,6 +42,17 @@ class WorkoutPlanGenerator:
 
     def __init__(self, catalog_index: ExerciseCatalogIndex | None = None) -> None:
         self.catalog_index = catalog_index or ExerciseCatalogIndex()
+        self._request_scoped = False
+
+    def _for_request(
+        self, request: WorkoutGenerationRequest | WorkoutAdaptationRequest
+    ) -> "WorkoutPlanGenerator":
+        """This generator, planning against the library the request carries."""
+        if self._request_scoped or not request.exercise_catalog:
+            return self
+        scoped = type(self)(catalog_index=index_for_request(request.exercise_catalog))
+        scoped._request_scoped = True
+        return scoped
 
     def _format_catalog_summary(self, exercises: list[ExerciseItemGrounding]) -> str:
         """Format catalog exercises as concise bullet list for LLM context."""
@@ -63,15 +74,16 @@ class WorkoutPlanGenerator:
 
         Used as offline fallback, test baseline, and bounded repair target.
         """
+        scoped = self._for_request(request)
+        if scoped is not self:
+            return scoped.generate_deterministic_plan(request, context)
         available_exercises = self.catalog_index.filter_exercises(
             available_equipment=request.available_equipment,
             limitations=request.physical_limitations,
             excluded_names_or_ids=request.excluded_exercises,
         )
         if not available_exercises:
-            available_exercises = [
-                ex for ex in DEFAULT_EXERCISE_CATALOG if ex.equipment == "bodyweight"
-            ]
+            available_exercises = self.catalog_index.fallback_exercises()
 
         days = request.days_per_week
         sessions: list[SingleSessionPlan] = []
@@ -239,6 +251,15 @@ class WorkoutPlanGenerator:
         `reviewer_feedback` is the member's notes on earlier drafts (durable plan threads); it only
         reaches the model prompt. The deterministic fallback cannot interpret free text.
         """
+        scoped = self._for_request(request)
+        if scoped is not self:
+            return await scoped.generate_workout_plan(
+                request,
+                context,
+                llm=llm,
+                max_repair_attempts=max_repair_attempts,
+                reviewer_feedback=reviewer_feedback,
+            )
         # Check medical red flags first
         red_flags = validate_plan_safety(
             plan=WeeklyWorkoutSchedule(
@@ -273,6 +294,7 @@ class WorkoutPlanGenerator:
         ).medical_red_flags
 
         if red_flags:
+            recovery = self.catalog_index.recovery_exercise()
             safe_plan = WeeklyWorkoutSchedule(
                 plan_id=str(uuid.uuid4()),
                 title="Clinical Guidance & Active Recovery",
@@ -293,10 +315,18 @@ class WorkoutPlanGenerator:
                         warmup=WarmupCooldown(exercises=["Light breathing"], duration_minutes=5),
                         exercises=[
                             ExerciseSelection(
-                                exercise_id="a1111111-1111-4111-8111-111111111118",
-                                name="Glute Bridge",
-                                target_muscle="legs",
-                                equipment="bodyweight",
+                                exercise_id=(
+                                    recovery.id
+                                    if recovery
+                                    else "a1111111-1111-4111-8111-111111111118"
+                                ),
+                                name=recovery.name if recovery else "Glute Bridge",
+                                target_muscle=(
+                                    recovery.primary_muscles[0]
+                                    if recovery and recovery.primary_muscles
+                                    else "legs"
+                                ),
+                                equipment=recovery.equipment if recovery else "bodyweight",
                                 target_sets=2,
                                 target_reps="8-10",
                                 rest_seconds=60,
@@ -329,9 +359,7 @@ class WorkoutPlanGenerator:
             excluded_names_or_ids=request.excluded_exercises,
         )
         if not available_exercises:
-            available_exercises = [
-                ex for ex in DEFAULT_EXERCISE_CATALOG if ex.equipment == "bodyweight"
-            ]
+            available_exercises = self.catalog_index.fallback_exercises()
 
         valid_ids = self.catalog_index.get_all_ids()
 
@@ -486,6 +514,9 @@ class WorkoutPlanGenerator:
         llm: TextGenerator | None = None,
     ) -> tuple[WeeklyWorkoutSchedule, PlanValidationResult]:
         """Adapt existing workout plan based on missed sessions, duration, or equipment changes."""
+        scoped = self._for_request(request)
+        if scoped is not self:
+            return scoped.adapt_workout_plan(request, llm=llm)
         current = request.current_plan
         adapted_sessions: list[SingleSessionPlan] = []
 

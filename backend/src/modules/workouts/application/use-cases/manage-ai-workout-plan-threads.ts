@@ -1,9 +1,11 @@
 import type { AiUsageGate } from '../../../../shared/ai/ai-usage.js';
+import { loadAiExerciseCatalog } from '../ai-exercise-catalog.js';
 import type {
   AiPlanThread,
   AiPlanThreadSummary,
   GenerateAiWorkoutPlanInput,
   IAiWorkoutPlanThreads,
+  IExerciseRepository,
   ReviewAiPlanThreadInput,
 } from '../ports.js';
 
@@ -18,11 +20,15 @@ import type {
 export class ManageAiWorkoutPlanThreadsUseCase {
   constructor(
     private readonly threads: IAiWorkoutPlanThreads,
+    private readonly exercises: IExerciseRepository,
     private readonly aiUsageGate?: AiUsageGate,
   ) {}
 
-  start(input: GenerateAiWorkoutPlanInput): Promise<AiPlanThread> {
-    return this.gated(input.userId, () => this.threads.start(input));
+  /** The draft keeps this library in its checkpoint, so revisions and recovery plan from the same exercises. */
+  async start(input: GenerateAiWorkoutPlanInput): Promise<AiPlanThread> {
+    // Loaded before the gate: a database failure here must not spend the member's allowance.
+    const request = { ...input, exerciseCatalog: await loadAiExerciseCatalog(this.exercises) };
+    return this.gated(input.userId, () => this.threads.start(request));
   }
 
   get(userId: string, threadId: string): Promise<AiPlanThread> {

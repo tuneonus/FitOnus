@@ -12,7 +12,10 @@ from onusfit_ai.features.workout_planner.application.graph.builder import (
 from onusfit_ai.features.workout_planner.application.graph.state import (
     create_initial_planner_state,
 )
-from onusfit_ai.features.workout_planner.application.grounding import ExerciseCatalogIndex
+from onusfit_ai.features.workout_planner.application.grounding import (
+    ExerciseCatalogIndex,
+    index_for_request,
+)
 from onusfit_ai.features.workout_planner.domain.contracts import (
     PlanValidationResult,
     WeeklyWorkoutSchedule,
@@ -118,7 +121,11 @@ class WorkoutPlannerGraphExecutor:
         )
         plan = self.generator.generate_deterministic_plan(request, ctx)
         val = validate_plan_safety(
-            plan, request, valid_catalog_ids=self.catalog_index.get_all_ids()
+            plan,
+            request,
+            valid_catalog_ids=index_for_request(
+                request.exercise_catalog, self.catalog_index
+            ).get_all_ids(),
         )
         val.warnings.append(f"Generated via deterministic fallback engine: {reason}")
         return plan, val
