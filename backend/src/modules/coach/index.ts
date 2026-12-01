@@ -14,6 +14,7 @@ import type { IWeightRepository } from '../progress/index.js';
 import type { KnowledgeService } from '../knowledge/index.js';
 import type { ProfileWithIdentity } from '../profile/index.js';
 import type {
+  AiBackendWarmUp,
   CoachChatService,
   CoachInsightsService,
   GeminiService,
@@ -114,6 +115,8 @@ export interface CoachModule {
   internalToolsController?: InternalToolsController;
   /** Present only when the semantic response cache is enabled. */
   semanticCache?: CoachSemanticCache;
+  /** Present when the composition root supplied one; the server wakes the AI backend with it at startup. */
+  aiWarmer?: AiBackendWarmUp;
 }
 
 export interface CreateCoachModuleOptions {
@@ -131,6 +134,8 @@ export interface CreateCoachModuleOptions {
   insightsService: CoachInsightsService;
   /** Speech transcription for `POST /coach/transcribe` (the Python AI backend). */
   speechTranscriber: SpeechTranscriber;
+  /** Wakes the AI backend for `POST /coach/warmup` (`AiBackendWarmer`). Omitted: the route reports ready. */
+  aiWarmer?: AiBackendWarmUp;
   /** Optional memory extractor for background extraction pipeline */
   extractor?: MemoryExtractor;
   /** Optional memory embeddings (vector deduplication, hybrid retrieval, backfill). Omitted: lexical only. */
@@ -288,6 +293,7 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
     manageConversations,
     manageMemories,
     speechTranscriber: options.speechTranscriber,
+    ...(options.aiWarmer ? { aiWarmer: options.aiWarmer } : {}),
   });
   const routes = createCoachRoutes(options.basePath, controller, options.rateLimiter);
 
@@ -340,5 +346,6 @@ export function createCoachModule(options: CreateCoachModuleOptions): CoachModul
     controller,
     internalToolsController,
     ...(semanticCache ? { semanticCache } : {}),
+    ...(options.aiWarmer ? { aiWarmer: options.aiWarmer } : {}),
   };
 }

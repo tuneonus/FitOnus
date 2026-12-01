@@ -51,6 +51,14 @@ export interface SpeechTranscriber {
   ): Promise<{ transcript: string; detectedLanguage: string }>;
 }
 
+/**
+ * Wakes the AI backend ahead of a user's first AI request (a host that sleeps when idle would otherwise fail
+ * that request). Implemented by `AiBackendWarmer`. Resolves true when the backend is awake; never throws.
+ */
+export interface AiBackendWarmUp {
+  warmUp(): Promise<boolean>;
+}
+
 export interface GeminiService extends CoachChatService, CoachInsightsService {}
 
 export interface ConversationRepository {

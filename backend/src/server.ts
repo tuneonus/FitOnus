@@ -101,6 +101,8 @@ function main(): void {
   if (config.subscriptions.lifecycle.enabled) container.subscriptions?.lifecycleWorker?.start();
   // Starts background memory extraction worker loop.
   container.coach?.memoryWorker?.start();
+  // Wakes the AI backend now: on an idle host it was probably asleep too, and Node just woke for a request.
+  void container.coach?.aiWarmer?.warmUp();
   const server = http.createServer(app);
   // Allow up to 65s at the socket layer so 25-28s AI calls and SSE streams do not race a 30s cutoff;
   // per-route AI calls and database queries still enforce their own shorter timeouts (15-28s / 10s).
