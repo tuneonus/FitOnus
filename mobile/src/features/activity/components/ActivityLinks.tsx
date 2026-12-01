@@ -35,7 +35,7 @@ export function ActivityLinks({ workoutLine, recovery, sleep, weight }: Props) {
       >
         <CardSheen />
         <Photo source={require('../../../../assets/images/activity-workouts.jpg')} width="40%" />
-        <IconBox icon={Dumbbell} bg="#5A3412" fg={p.orange} size={u(20)} large />
+        <IconBox icon={Dumbbell} bg="#16335E" fg={p.orange} size={u(20)} large />
         <View style={s.linkCopy}>
           <Text style={s.linkTitle}>Workouts</Text>
           <Text style={s.linkBody} numberOfLines={1}>
@@ -91,10 +91,10 @@ export function ActivityLinks({ workoutLine, recovery, sleep, weight }: Props) {
           accessibilityRole="button"
           accessibilityLabel={`Weight and body. ${weight}`}
           onPress={() => navigate('weight')}
-          style={({ pressed }) => [s.halfCard, { borderColor: 'rgba(255, 170, 90, 0.38)' }, pressed && s.pressed]}
+          style={({ pressed }) => [s.halfCard, { borderColor: 'rgba(96, 194, 255, 0.38)' }, pressed && s.pressed]}
         >
-          <GlassGradient direction="right" stops={[[0, p.tint('#1C1E28'), 1], [1, p.tint('#6E4220'), 1]]} />
-          <IconBox icon={Scale} bg="#6B3A14" fg={p.amber} size={u(17)} />
+          <GlassGradient direction="right" stops={[[0, p.tint('#1C1E28'), 1], [1, p.tint('#1A3D6E'), 1]]} />
+          <IconBox icon={Scale} bg="#16335E" fg={p.amber} size={u(17)} />
           <View style={s.halfCopy}>
             <Text style={s.linkTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               Weight & Body

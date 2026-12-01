@@ -1,11 +1,7 @@
 import React from 'react';
-import { NavigationProvider } from './navigation/NavigationContext';
-import { AppShell } from './AppShell';
+import { StackPage } from './navigation/StackPage';
 
-export default function Index() {
-  return (
-    <NavigationProvider initialRoute="splash">
-      <AppShell />
-    </NavigationProvider>
-  );
+/** First page of the root stack: the splash, which resets to sign-in or the tabs. */
+export default function SplashPage() {
+  return <StackPage name="splash" />;
 }

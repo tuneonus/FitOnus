@@ -79,6 +79,25 @@ export function createCoachRoutes(
         handler: (req, res) => controller.streamChat(req, res),
       }),
 
+      // 1c. Warm-up: wakes a sleeping AI backend before the first message. No AI call, no quota, and no AI rate
+      // limit (the warmer shares one probe between callers and skips it while the backend is known to be awake).
+      defineRoute({
+        method: 'post',
+        path: '/warmup',
+        summary: 'Wake the AI Coach backend',
+        description:
+          'Waits until the AI backend answers its liveness probe (it may be asleep on an idle host). Makes no AI call.',
+        tags: ['Coach'],
+        access: { kind: 'authenticated' },
+        response: {
+          status: 200,
+          description: 'Whether the AI backend is awake',
+          message: 'AI Coach is ready',
+          schema: z.object({ ready: z.boolean() }),
+        },
+        handler: (req) => controller.warmUp(req),
+      }),
+
       // 2. Coach Insights
       defineRoute({
         method: 'get',

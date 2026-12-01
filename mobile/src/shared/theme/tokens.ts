@@ -1,11 +1,11 @@
 // FitOnus Premium Glassmorphism palette for the themed (legacy) components. Values mirror the glass tokens in
 // `glass.ts` as 6-digit hex, because screens append alpha suffixes (e.g. `${colors.accent}20`).
 export const colorTokens = {
-  primary: '#FFB21E', // Amber: primary actions, active states, chart fills
-  primaryInk: '#111111', // Text on amber
-  primaryStrong: '#8F5600', // Amber readable as text on light surfaces
-  highlight: '#FF7A00', // Brand orange: highlights, streaks, AI Coach
-  highlightInk: '#1A1200', // Text on orange
+  primary: '#3DA9F5', // Sky blue: primary actions, active states, chart fills
+  primaryInk: '#111111', // Text on the blue accent
+  primaryStrong: '#0862C4', // Blue readable as text on light surfaces
+  highlight: '#3D97F2', // Brand blue: highlights, streaks, AI Coach
+  highlightInk: '#1A1200', // Text on the blue highlight
   background: '#EEF2F8', // Frosted light canvas
   surface: '#FFFFFF',
   surfaceAlt: '#E9EEF6',
@@ -24,10 +24,10 @@ export const colorTokens = {
 } as const;
 
 export const darkColorTokens = {
-  primary: '#FFB21E',
+  primary: '#3DA9F5',
   primaryInk: '#111111',
-  primaryStrong: '#FFB21E', // Amber reads on deep navy
-  highlight: '#FF9414',
+  primaryStrong: '#3DA9F5', // Sky blue reads on deep navy
+  highlight: '#3D97F2',
   highlightInk: '#1A1200',
   background: '#08101E', // Deep navy canvas
   surface: '#121A2A', // Glass card

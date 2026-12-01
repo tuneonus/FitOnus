@@ -1,7 +1,9 @@
 import React from 'react';
-import { View, ScrollView, RefreshControl, StatusBar } from 'react-native';
+import { View, RefreshControl, StatusBar } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@/app/navigation/NavigationContext';
+import { useTabBarScroll } from '@/app/navigation/TabBarScroll';
 import { StatusBanner } from '@/shared/components/ui/StatusBanner';
 import { useHealthStore } from '@/features/health-integration/store/healthStore';
 import { useNutritionStore } from '@/features/nutrition/store/nutritionStore';
@@ -12,6 +14,11 @@ import { TodayWorkout } from '../components/TodayWorkout';
 import { DailyStats } from '../components/DailyStats';
 import { CoachEntry } from '../components/CoachEntry';
 import { ProfileCompletionCard } from '../components/ProfileCompletionCard';
+import { ThisWeek } from '../components/ThisWeek';
+import { WeightTrend } from '../components/WeightTrend';
+import { RecentActivity } from '../components/RecentActivity';
+import { useWeightStore } from '@/features/weight-tracking/store/weightStore';
+import { useWorkoutStore } from '@/features/workouts/store/workoutStore';
 import { HomeSkeleton } from '../components/HomeSkeleton';
 import { useHomeOverview } from '../hooks/use-home-overview';
 import { localDateKey } from '../utils/home-overview';
@@ -19,6 +26,8 @@ import { useHomeStyles } from './home.styles';
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
+  // Scrolling down slides the bottom tab bar away; scrolling up brings it back.
+  const onTabBarScroll = useTabBarScroll();
   const { s: styles, g } = useHomeStyles();
   const { navigate } = useNavigation();
   const offline = useHealthStore((s) => s.status === 'offline');
@@ -39,7 +48,9 @@ export function HomeScreen() {
   return (
     <View style={styles.root}>
       <StatusBar barStyle={g.statusBar} />
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.content,
@@ -51,6 +62,9 @@ export function HomeScreen() {
             refreshing={isRefreshing}
             onRefresh={() => {
               void refresh();
+              // The week and weight cards read these stores; pull-to-refresh updates them with the rest of Home.
+              void useWorkoutStore.getState().loadHistoryFromBackend();
+              void useWeightStore.getState().fetchWeightHistory(undefined, true);
             }}
             tintColor={g.orange}
             colors={[g.orange]}
@@ -80,6 +94,7 @@ export function HomeScreen() {
               body={`${pendingSyncCount} ${pendingSyncCount === 1 ? 'entry is' : 'entries are'} waiting to sync.`}
             />
           ) : null}
+          <TodayWorkout />
           {isLoading ? (
             <HomeSkeleton />
           ) : (
@@ -90,15 +105,17 @@ export function HomeScreen() {
             onLogWater={() => openToday('nutrition')}
           />
           <ProfileCompletionCard />
-          <TodayWorkout />
           <DailyStats
             summary={summary}
             overview={overview}
             onOpenHydration={() => openToday('nutrition')}
           />
+          <ThisWeek date={date} />
+          <WeightTrend />
+          <RecentActivity items={dashboard.data?.recentActivity} />
           <CoachEntry />
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

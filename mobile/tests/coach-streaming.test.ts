@@ -17,15 +17,19 @@ import type { CoachStreamEvent } from '../src/features/ai-coach/types/streaming'
 
 const origSendMessage = CoachApi.sendMessage;
 const origStreamMessage = CoachApi.streamMessage;
+const origWarmUp = CoachApi.warmUp;
 
 describe('Phase 14: Mobile Streaming AI Coach (SSE)', () => {
   beforeEach(() => {
     useHealthStore.setState({ status: 'connected' });
     useCoachStore.getState().newConversation();
     setAiCoachStreamingEnabledForTests(null);
+    // The AI backend is awake in these tests: no warm-up request.
+    CoachApi.warmUp = async () => true;
   });
 
   afterEach(() => {
+    CoachApi.warmUp = origWarmUp;
     CoachApi.sendMessage = origSendMessage;
     CoachApi.streamMessage = origStreamMessage;
     setAiCoachStreamingEnabledForTests(null);

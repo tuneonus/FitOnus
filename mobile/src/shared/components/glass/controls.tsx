@@ -167,12 +167,22 @@ export function GlassChip({
 export type PillTone = 'neutral' | 'good' | 'warn' | 'accent';
 
 /** Small status / count pill. */
-export function GlassPill({ text, tone = 'neutral', icon: Icon }: { text: string; tone?: PillTone; icon?: LucideIcon }) {
+export function GlassPill({
+  text,
+  tone = 'neutral',
+  icon: Icon,
+  style,
+}: {
+  text: string;
+  tone?: PillTone;
+  icon?: LucideIcon;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { s, u, g } = useGlassKit();
-  const color = tone === 'good' ? g.goodText : tone === 'warn' || tone === 'accent' ? g.amberText : g.ink;
-  const bg = tone === 'good' ? g.goodSoft : tone === 'warn' ? g.warnSoft : tone === 'accent' ? 'rgba(255, 148, 20, 0.18)' : undefined;
+  const color = tone === 'good' ? g.goodText : tone === 'warn' ? g.warnText : tone === 'accent' ? g.amberText : g.ink;
+  const bg = tone === 'good' ? g.goodSoft : tone === 'warn' ? g.warnSoft : tone === 'accent' ? 'rgba(46, 140, 240, 0.18)' : undefined;
   return (
-    <View style={[s.pill, bg ? { backgroundColor: bg } : null]}>
+    <View style={[s.pill, bg ? { backgroundColor: bg } : null, style]}>
       {Icon ? <Icon size={u(11)} color={color} strokeWidth={2.4} /> : null}
       <Text style={[s.pillText, { color }]}>{text}</Text>
     </View>

@@ -4,6 +4,7 @@ import { PythonAiError, type PythonAiClient } from '../../../src/shared/ai/pytho
 import type { AiPlanThread, IAiWorkoutPlanThreads } from '../../../src/modules/workouts/application/ports.js';
 import { ManageAiWorkoutPlanThreadsUseCase } from '../../../src/modules/workouts/application/use-cases/manage-ai-workout-plan-threads.js';
 import { PythonWorkoutPlanThreads } from '../../../src/modules/workouts/infrastructure/python-workout-plan-threads.js';
+import { fakeExerciseLibrary } from '../../helpers/exercise-library.js';
 
 /** Durable AI plan drafts (Phase 05): which steps are charged, and the Python contract. HTTP: ai-plan-threads.http.test.ts */
 
@@ -29,10 +30,25 @@ function fakes() {
     },
     assertEnabled: vi.fn(),
   } as unknown as AiUsageGate;
-  return { threads, gate, charged, useCase: new ManageAiWorkoutPlanThreadsUseCase(threads, gate) };
+  return { threads, gate, charged, useCase: new ManageAiWorkoutPlanThreadsUseCase(threads, fakeExerciseLibrary(), gate) };
 }
 
 describe('ManageAiWorkoutPlanThreadsUseCase', () => {
+  it('starts a draft with the live exercise library, so its plan references real exercises', async () => {
+    const { useCase, threads } = fakes();
+    await useCase.start({
+      userId: USER,
+      goal: 'strength',
+      experienceLevel: 'beginner',
+      availableEquipment: ['bodyweight'],
+      daysPerWeek: 3,
+      sessionDurationMinutes: 45,
+    });
+    expect(threads.start).toHaveBeenCalledWith(
+      expect.objectContaining({ exerciseCatalog: [expect.objectContaining({ name: 'Goblet Squat' })] }),
+    );
+  });
+
   it('charges workout_generator only for the steps that can call the model', async () => {
     const { useCase, charged } = fakes();
     const input = {

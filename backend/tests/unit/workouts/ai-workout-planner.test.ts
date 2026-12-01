@@ -6,6 +6,7 @@ import type {
 import { GenerateAiWorkoutPlanUseCase } from '../../../src/modules/workouts/application/use-cases/generate-ai-workout-plan.js';
 import { AdaptAiWorkoutPlanUseCase } from '../../../src/modules/workouts/application/use-cases/adapt-ai-workout-plan.js';
 import { PythonWorkoutPlannerService } from '../../../src/modules/workouts/infrastructure/python-workout-planner-service.js';
+import { fakeExerciseLibrary, libraryExercise } from '../../helpers/exercise-library.js';
 
 describe('AI Workout Planner Use Cases', () => {
   const samplePlan = {
@@ -65,7 +66,7 @@ describe('AI Workout Planner Use Cases', () => {
       adaptPlan: vi.fn(),
     };
 
-    const useCase = new GenerateAiWorkoutPlanUseCase(mockAiPlanner);
+    const useCase = new GenerateAiWorkoutPlanUseCase(mockAiPlanner, fakeExerciseLibrary());
     const result = await useCase.execute({
       userId: 'usr-123',
       goal: 'muscle_building',
@@ -109,7 +110,7 @@ describe('AI Workout Planner Use Cases', () => {
       adaptPlan: vi.fn().mockResolvedValue(adaptedResponse),
     };
 
-    const useCase = new AdaptAiWorkoutPlanUseCase(mockAiPlanner);
+    const useCase = new AdaptAiWorkoutPlanUseCase(mockAiPlanner, fakeExerciseLibrary());
     const result = await useCase.execute({
       userId: 'usr-123',
       currentPlan: samplePlan,
@@ -230,5 +231,99 @@ describe('AI Workout Planner Use Cases', () => {
 
     expect(resolveModels).toHaveBeenCalledTimes(1);
     expect(postJson.mock.calls[0]![0].body.model).toEqual({ primary: 'admin-workout-model', fallback: 'admin-fallback' });
+  });
+
+  describe('grounding in the live exercise library', () => {
+    const input = {
+      userId: 'usr-123',
+      goal: 'strength',
+      experienceLevel: 'beginner',
+      availableEquipment: ['dumbbells'],
+      daysPerWeek: 3,
+      sessionDurationMinutes: 45,
+    };
+    const okPlanner = (): IAiWorkoutPlanner => ({
+      generatePlan: vi.fn().mockResolvedValue(sampleResponse),
+      adaptPlan: vi.fn().mockResolvedValue(sampleResponse),
+    });
+
+    it('sends the live library to the planner so the plan uses exercises that can be saved', async () => {
+      const planner = okPlanner();
+      const library = fakeExerciseLibrary([
+        libraryExercise(),
+        libraryExercise({ id: '9b0f6c1e-4f7a-4b8e-9d2c-3a1b5c7d9e0f', name: 'Push-Up', equipment: 'Bodyweight' }),
+      ]);
+      await new GenerateAiWorkoutPlanUseCase(planner, library).execute(input);
+
+      expect(library.list).toHaveBeenCalledWith({ offset: 0, limit: 500 });
+      expect(planner.generatePlan).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exerciseCatalog: [
+            {
+              id: '757db721-d309-4bf9-82d3-6a3a90927cf5',
+              name: 'Goblet Squat',
+              primaryMuscles: ['legs'],
+              secondaryMuscles: ['glutes'],
+              equipment: 'dumbbell',
+              difficulty: 'beginner',
+              category: 'strength',
+              isCompound: true,
+            },
+            expect.objectContaining({ id: '9b0f6c1e-4f7a-4b8e-9d2c-3a1b5c7d9e0f', equipment: 'bodyweight' }),
+          ],
+        }),
+      );
+    });
+
+    it('adapting a plan substitutes from the live library too', async () => {
+      const planner = okPlanner();
+      await new AdaptAiWorkoutPlanUseCase(planner, fakeExerciseLibrary()).execute({ userId: 'usr-123', currentPlan: {} });
+      expect(planner.adaptPlan).toHaveBeenCalledWith(
+        expect.objectContaining({ exerciseCatalog: [expect.objectContaining({ name: 'Goblet Squat' })] }),
+      );
+    });
+
+    it('an empty library is refused before the planner runs or the allowance is charged', async () => {
+      const planner = okPlanner();
+      const gate = { run: vi.fn() };
+      const useCase = new GenerateAiWorkoutPlanUseCase(planner, fakeExerciseLibrary([]), gate as never);
+      await expect(useCase.execute(input)).rejects.toMatchObject({ code: 'AI_UNAVAILABLE' });
+      expect(gate.run).not.toHaveBeenCalled();
+      expect(planner.generatePlan).not.toHaveBeenCalled();
+    });
+
+    it('PythonWorkoutPlannerService sends the library as exercise_catalog', async () => {
+      const postJson = vi.fn().mockRejectedValue(new Error('stop after the request is built'));
+      const service = new PythonWorkoutPlannerService({ client: { postJson } as any });
+      await expect(
+        service.generatePlan({
+          ...input,
+          exerciseCatalog: [
+            {
+              id: '757db721-d309-4bf9-82d3-6a3a90927cf5',
+              name: 'Goblet Squat',
+              primaryMuscles: ['legs'],
+              secondaryMuscles: [],
+              equipment: 'dumbbell',
+              difficulty: 'beginner',
+              category: 'strength',
+              isCompound: true,
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+      expect(postJson.mock.calls[0]![0].body.exercise_catalog).toEqual([
+        {
+          id: '757db721-d309-4bf9-82d3-6a3a90927cf5',
+          name: 'Goblet Squat',
+          primary_muscles: ['legs'],
+          secondary_muscles: [],
+          equipment: 'dumbbell',
+          difficulty: 'beginner',
+          category: 'strength',
+          is_compound: true,
+        },
+      ]);
+    });
   });
 });

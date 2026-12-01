@@ -270,6 +270,8 @@ describe('Mobile Global Error Handling & Normalization Architecture', () => {
 
     // Mock failure
     const originalSendMessage = CoachApi.sendMessage;
+    const originalWarmUp = CoachApi.warmUp;
+    CoachApi.warmUp = async () => true;
     CoachApi.sendMessage = async () => {
       const err: any = new Error('Resource has been exhausted');
       err.response = {
@@ -324,6 +326,7 @@ describe('Mobile Global Error Handling & Normalization Architecture', () => {
       assert.equal(updatedMessages[1]?.text, 'Eat grilled salmon with broccoli and sweet potato.');
     } finally {
       CoachApi.sendMessage = originalSendMessage;
+      CoachApi.warmUp = originalWarmUp;
     }
   });
 });

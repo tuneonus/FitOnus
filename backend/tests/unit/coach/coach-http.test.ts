@@ -29,9 +29,11 @@ describe('Coach REST API HTTP Integration', () => {
       actingUserId?: string;
       rateLimitBlocked?: boolean;
       useCaseError?: AppError;
+      aiWarmerReady?: boolean;
     } = {},
   ) {
     const { authenticated = true, actingUserId = userId, rateLimitBlocked = false, useCaseError } = options;
+    let rateLimiterCalls = 0;
 
     const mockUseCase = {
       execute: useCaseError
@@ -60,14 +62,18 @@ describe('Coach REST API HTTP Integration', () => {
       }),
     };
 
+    const mockWarmer = { warmUp: vi.fn().mockResolvedValue(options.aiWarmerReady ?? true) };
+
     const controller = createCoachController({
       chatWithCoach: mockUseCase,
       getCoachInsights: mockGetInsightsUseCase as any,
       manageConversations: mockManageConversations as any,
       speechTranscriber: mockTranscriber as any,
+      aiWarmer: mockWarmer,
     });
 
     const rateLimiter: express.RequestHandler = (_req, _res, next) => {
+      rateLimiterCalls += 1;
       if (rateLimitBlocked) {
         return next(new AppError('rate_limited', 'RATE_LIMITED', 'Too many requests. Try again later.'));
       }
@@ -92,7 +98,7 @@ describe('Coach REST API HTTP Integration', () => {
     app.use(notFoundHandler);
     app.use(errorHandler);
 
-    return { app, mockUseCase, mockGetInsightsUseCase, mockTranscriber };
+    return { app, mockUseCase, mockGetInsightsUseCase, mockTranscriber, mockWarmer, rateLimiterCalls: () => rateLimiterCalls };
   }
 
   it('rejects unauthenticated requests with 401', async () => {
@@ -227,6 +233,31 @@ describe('Coach REST API HTTP Integration', () => {
         .send({ feedback: 'invalid_rating' });
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
+    });
+  });
+
+  describe('POST /api/v1/coach/warmup', () => {
+    it('returns 401 when unauthenticated, without probing the AI backend', async () => {
+      const { app, mockWarmer } = createTestApp({ authenticated: false });
+      const res = await request(app).post('/api/v1/coach/warmup');
+      expect(res.status).toBe(401);
+      expect(mockWarmer.warmUp).not.toHaveBeenCalled();
+    });
+
+    it('reports ready once the AI backend answers, outside the AI rate limit', async () => {
+      const { app, mockWarmer, rateLimiterCalls } = createTestApp({ authenticated: true });
+      const res = await request(app).post('/api/v1/coach/warmup');
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual({ ready: true });
+      expect(mockWarmer.warmUp).toHaveBeenCalledTimes(1);
+      expect(rateLimiterCalls()).toBe(0);
+    });
+
+    it('reports not ready (still 200) when the AI backend did not wake in time', async () => {
+      const { app } = createTestApp({ authenticated: true, aiWarmerReady: false });
+      const res = await request(app).post('/api/v1/coach/warmup');
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual({ ready: false });
     });
   });
 

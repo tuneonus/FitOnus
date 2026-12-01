@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   shouldCompleteSwipeBack,
   shouldDismissSheet,
+  sheetBackdropOpacity,
+  SHEET_OPEN_MS,
+  SHEET_CLOSE_MS,
   screenExitDuration,
   TAB_SPRING,
   ICON_PULSE_SPRING,
@@ -11,6 +14,8 @@ import {
   TRAIL_SPRING,
   getTabDragPosition,
   nearestTabSlot,
+  getWeightedTabPosition,
+  weightedSlotEdges,
 } from '../src/app/navigation/screenMotion';
 import { tabRoots, tabForRoute, RouteName, TabKey } from '../src/app/navigation/routes';
 
@@ -245,5 +250,42 @@ describe('Navigation, Gestures & Motion Thresholds', () => {
       assert.strictEqual(nestedStack.length > 1, true);
       assert.strictEqual(nestedStack.length === 1 && tabForRoute(nestedStack[0]!.name) !== null, false);
     });
+  });
+});
+
+describe('Weighted tab bar slots (sliding highlight)', () => {
+  const weights = [1, 1, 1.15, 1, 1];
+  const width = 515; // 100 pt per unit
+  it('maps each slot centre to its index and interpolates between centres', () => {
+    assert.equal(getWeightedTabPosition(0, width, weights), 0);
+    assert.equal(getWeightedTabPosition(50, width, weights), 0);
+    assert.equal(getWeightedTabPosition(150, width, weights), 1);
+    assert.ok(Math.abs(getWeightedTabPosition(257.5, width, weights) - 2) < 1e-9);
+    assert.ok(Math.abs(getWeightedTabPosition(465, width, weights) - 4) < 1e-9);
+    assert.equal(getWeightedTabPosition(515, width, weights), 4);
+    const between = getWeightedTabPosition(100, width, weights);
+    assert.ok(between > 0 && between < 1);
+  });
+  it('gives slot edges that tile the bar', () => {
+    const { lefts, rights } = weightedSlotEdges(width, weights);
+    assert.deepEqual(lefts.map(Math.round), [0, 100, 200, 315, 415]);
+    assert.deepEqual(rights.map(Math.round), [100, 200, 315, 415, 515]);
+  });
+});
+
+describe('Bottom sheet motion', () => {
+  it('dims fully when open and clears as the sheet is pulled off screen', () => {
+    assert.equal(sheetBackdropOpacity(0, 400), 1);
+    assert.equal(sheetBackdropOpacity(200, 400), 0.5);
+    assert.equal(sheetBackdropOpacity(400, 400), 0);
+    assert.equal(sheetBackdropOpacity(900, 400), 0);
+    // Not measured yet: open is dim, anything else clear.
+    assert.equal(sheetBackdropOpacity(0, 0), 1);
+    assert.equal(sheetBackdropOpacity(10, 0), 0);
+  });
+
+  it('closes a little faster than it opens', () => {
+    assert.ok(SHEET_CLOSE_MS < SHEET_OPEN_MS);
+    assert.ok(SHEET_OPEN_MS <= 320);
   });
 });

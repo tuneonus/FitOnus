@@ -1,16 +1,31 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo } from 'react';
+import { useNavigationContainerRef, useRootNavigationState } from 'expo-router';
+import { StackActions, TabActions } from 'expo-router/react-navigation';
 import { Route, RouteName, RouteParams, TabKey, tabForRoute, tabRoots } from './routes';
+import {
+  describeNavigation,
+  pageParams,
+  rootResetState,
+  rootStackState,
+  SCREEN_ROUTE,
+  stackForRouteKey,
+  TAB_GROUPS,
+  type RootNavState,
+  type NavigationSnapshot,
+  type NavState,
+  type StackInfo,
+} from './nativeNavigation';
 import { isRouteFeatureEnabled } from '@/shared/constants/featureFlags';
 
-type NavigationState = {
-  stack: Route[];
-  direction: number;
-  tabStacks: Partial<Record<TabKey, Route[]>>;
-};
-
+/**
+ * FitOnus's navigation API (`navigate`, `goBack`, `switchTab`, …) on top of Expo Router's native stack and tabs,
+ * the same navigators TuneStack uses. Screens keep calling these functions; the native navigators do the
+ * transitions, gestures and back handling.
+ */
 export type NavigationValue = {
   route: Route;
   stack: Route[];
+  /** Kept for compatibility; native transitions do not need it. */
   direction: number;
   canGoBack: boolean;
   isTabRoot: boolean;
@@ -23,179 +38,224 @@ export type NavigationValue = {
   switchTab: (tab: TabKey) => void;
 };
 
-const NavigationContext = createContext<NavigationValue | null>(null);
+type NavigationActions = Pick<
+  NavigationValue,
+  'navigate' | 'replace' | 'goBack' | 'popTo' | 'reset' | 'switchTab'
+>;
 
-let keyCounter = 0;
-const makeRoute = (name: RouteName, params?: RouteParams): Route => {
-  const r: Route = {
-    key: `${name}-${++keyCounter}`,
-    name,
-  };
-  if (params !== undefined) {
-    r.params = params;
-  }
-  return r;
-};
+type NavigationInternal = { snapshot: NavigationSnapshot; actions: NavigationActions };
 
-export type NavigationProviderProps = {
-  initialRoute?: RouteName;
-  initialParams?: RouteParams;
-  children: React.ReactNode;
-};
+const NavigationContext = createContext<NavigationInternal | null>(null);
+/** The native route key of the page a component belongs to; null outside pages (app chrome). */
+const ScreenRouteContext = createContext<string | null>(null);
 
-export function NavigationProvider({
-  initialRoute = 'home',
-  initialParams,
+export function ScreenRouteProvider({
+  routeKey,
   children,
-}: NavigationProviderProps) {
-  const [state, setState] = useState<NavigationState>(() => {
-    const initial = makeRoute(initialRoute, initialParams);
-    const initialTab = tabForRoute(initialRoute);
-    return {
-      stack: [initial],
-      direction: 0,
-      tabStacks: initialTab ? { [initialTab]: [initial] } : {},
-    };
-  });
+}: {
+  routeKey: string;
+  children: React.ReactNode;
+}) {
+  return <ScreenRouteContext.Provider value={routeKey}>{children}</ScreenRouteContext.Provider>;
+}
 
-  const navigate = useCallback((name: RouteName, params?: RouteParams) => {
-    if (!isRouteFeatureEnabled(name)) {
-      return;
-    }
-    setState((s) => {
-      const nextStack = [...s.stack, makeRoute(name, params)];
-      const currentTab = s.stack[0] ? tabForRoute(s.stack[0].name) : null;
-      const tabStacks = currentTab ? { ...s.tabStacks, [currentTab]: nextStack } : s.tabStacks;
-      return { stack: nextStack, direction: 1, tabStacks };
-    });
-  }, []);
+let pushCounter = 0;
+const nextPushKey = () => `${Date.now().toString(36)}${(++pushCounter).toString(36)}`;
 
-  const replace = useCallback((name: RouteName, params?: RouteParams) => {
-    if (!isRouteFeatureEnabled(name)) {
-      return;
-    }
-    setState((s) => {
-      const nextStack = [...s.stack.slice(0, -1), makeRoute(name, params)];
-      const currentTab = s.stack[0] ? tabForRoute(s.stack[0].name) : null;
-      const tabStacks = currentTab ? { ...s.tabStacks, [currentTab]: nextStack } : s.tabStacks;
-      return { stack: nextStack, direction: 1, tabStacks };
-    });
-  }, []);
+type Action = { type: string; payload?: object; source?: string; target?: string };
+function targeted<T extends Action>(action: T, key: string | undefined): T {
+  return key ? { ...action, target: key } : action;
+}
+
+export function NavigationProvider({ children }: { children: React.ReactNode }) {
+  const rootState = useRootNavigationState();
+  const navRef = useNavigationContainerRef();
+  const snapshot = useMemo(
+    () => describeNavigation(rootState as NavState | undefined),
+    [rootState],
+  );
+
+  // Actions read the latest state, not the last render's.
+  const current = useCallback(
+    () =>
+      describeNavigation(
+        (navRef.isReady() ? navRef.getRootState() : undefined) as NavState | undefined,
+      ),
+    [navRef],
+  );
+
+  const reset = useCallback(
+    (name: RouteName, params?: RouteParams) => {
+      if (!navRef.isReady()) return;
+      const tab = tabForRoute(name);
+      const state = current();
+      if (tab && state.tabsKey && state.activeTab) {
+        // The tabs are on screen: empty the current and target tab stacks and show that tab's root.
+        for (const stack of state.stacks) {
+          if (stack.key && stack.routes.length > 1 && (stack.tab === state.activeTab || stack.tab === tab)) {
+            navRef.dispatch(targeted(StackActions.popToTop(), stack.key));
+          }
+        }
+        if (state.activeTab !== tab) {
+          navRef.dispatch(targeted(TabActions.jumpTo(TAB_GROUPS[tab]), state.tabsKey));
+        }
+        return;
+      }
+      // Reset the root layout's stack itself, not the container (whose only route is Expo Router's `__root`).
+      const stack = rootStackState(navRef.getRootState() as unknown as RootNavState);
+      if (!stack?.key) return;
+      // CommonActions.reset's RESET, written out: its typed payload may be undefined, which dispatch rejects.
+      navRef.dispatch(
+        targeted({ type: 'RESET', payload: rootResetState(stack, name, params) }, stack.key),
+      );
+      if (tab && tab !== 'home') {
+        // The tabs open on Home; move to the requested tab once they have mounted.
+        requestAnimationFrame(() => {
+          const { tabsKey } = current();
+          if (tabsKey) navRef.dispatch(targeted(TabActions.jumpTo(TAB_GROUPS[tab]), tabsKey));
+        });
+      }
+    },
+    [current, navRef],
+  );
+
+  const navigate = useCallback(
+    (name: RouteName, params?: RouteParams) => {
+      if (!isRouteFeatureEnabled(name) || !navRef.isReady()) return;
+      const { focused } = current();
+      if (!focused.tab && tabForRoute(name)) {
+        // From sign-in or onboarding, a tab root opens the tabs.
+        reset(name, params);
+        return;
+      }
+      navRef.dispatch(
+        targeted(
+          StackActions.push(SCREEN_ROUTE, pageParams(name, params, nextPushKey())),
+          focused.key,
+        ),
+      );
+    },
+    [current, navRef, reset],
+  );
+
+  const replace = useCallback(
+    (name: RouteName, params?: RouteParams) => {
+      if (!isRouteFeatureEnabled(name) || !navRef.isReady()) return;
+      const { focused } = current();
+      if (!focused.tab && tabForRoute(name)) {
+        reset(name, params);
+        return;
+      }
+      navRef.dispatch(
+        targeted(
+          StackActions.replace(SCREEN_ROUTE, pageParams(name, params, nextPushKey())),
+          focused.key,
+        ),
+      );
+    },
+    [current, navRef, reset],
+  );
 
   const goBack = useCallback(() => {
-    setState((s) => {
-      if (s.stack.length <= 1) return s;
-      const nextStack = s.stack.slice(0, -1);
-      const currentTab = s.stack[0] ? tabForRoute(s.stack[0].name) : null;
-      const tabStacks = currentTab ? { ...s.tabStacks, [currentTab]: nextStack } : s.tabStacks;
-      return { stack: nextStack, direction: -1, tabStacks };
-    });
-  }, []);
+    if (!navRef.isReady()) return;
+    const { focused } = current();
+    if (focused.routes.length <= 1) return;
+    navRef.dispatch(targeted(StackActions.pop(1), focused.key));
+  }, [current, navRef]);
 
-  const popTo = useCallback((name: RouteName) => {
-    setState((s) => {
-      const idx = s.stack.map((r) => r.name).lastIndexOf(name);
-      const nextStack =
-        idx >= 0 ? s.stack.slice(0, idx + 1) : [...s.stack.slice(0, -1), makeRoute(name)];
-      const currentTab = s.stack[0] ? tabForRoute(s.stack[0].name) : null;
-      const tabStacks = currentTab ? { ...s.tabStacks, [currentTab]: nextStack } : s.tabStacks;
-      return { stack: nextStack, direction: -1, tabStacks };
-    });
-  }, []);
+  const popTo = useCallback(
+    (name: RouteName) => {
+      if (!navRef.isReady()) return;
+      const { focused } = current();
+      const index = focused.routes.map((route) => route.name).lastIndexOf(name);
+      if (index < 0) {
+        replace(name);
+        return;
+      }
+      const count = focused.routes.length - 1 - index;
+      if (count > 0) navRef.dispatch(targeted(StackActions.pop(count), focused.key));
+    },
+    [current, navRef, replace],
+  );
 
-  const reset = useCallback((name: RouteName, params?: RouteParams) => {
-    const newRoute = makeRoute(name, params);
-    const targetTab = tabForRoute(name);
-    setState((s) => {
-      const tabStacks = targetTab ? { ...s.tabStacks, [targetTab]: [newRoute] } : s.tabStacks;
-      return { stack: [newRoute], direction: 0, tabStacks };
-    });
-  }, []);
-
-  const switchTab = useCallback((tab: TabKey) => {
-    setState((s) => {
-      const currentTab = s.stack[0] ? tabForRoute(s.stack[0].name) : null;
-
-      // Reselection of currently active tab:
-      if (currentTab === tab) {
-        // If deep in the hierarchy, pop back to tab root
-        if (s.stack.length > 1 && s.stack[0]) {
-          const rootStack: Route[] = [s.stack[0]];
-          return {
-            stack: rootStack,
-            direction: -1,
-            tabStacks: { ...s.tabStacks, [tab]: rootStack },
-          };
+  const switchTab = useCallback(
+    (tab: TabKey) => {
+      if (!navRef.isReady()) return;
+      const state = current();
+      if (state.activeTab === tab) {
+        // Reselecting the active tab returns to its root page.
+        if (state.focused.routes.length > 1) {
+          navRef.dispatch(targeted(StackActions.popToTop(), state.focused.key));
         }
-        // Already at root of active tab: prevent duplicate navigation
-        return s;
+        return;
       }
-
-      // Switching to a different tab:
-      const updatedTabStacks = { ...s.tabStacks };
-      if (currentTab) {
-        updatedTabStacks[currentTab] = s.stack;
+      if (state.tabsKey) {
+        navRef.dispatch(targeted(TabActions.jumpTo(TAB_GROUPS[tab]), state.tabsKey));
+        return;
       }
+      reset(tabRoots[tab]);
+    },
+    [current, navRef, reset],
+  );
 
-      const targetStack =
-        updatedTabStacks[tab] && updatedTabStacks[tab]!.length > 0
-          ? updatedTabStacks[tab]!
-          : [makeRoute(tabRoots[tab])];
-      updatedTabStacks[tab] = targetStack;
-
-      return {
-        stack: targetStack,
-        direction: 0,
-        tabStacks: updatedTabStacks,
-      };
-    });
-  }, []);
-
-  const value = useMemo<NavigationValue>(() => {
-    const currentRoute = state.stack[state.stack.length - 1] ?? makeRoute('home');
-    const first = state.stack[0];
-    const rootTab = first ? tabForRoute(first.name) : null;
-    return {
-      route: currentRoute,
-      stack: state.stack,
-      direction: state.direction,
-      canGoBack: state.stack.length > 1,
-      isTabRoot: state.stack.length === 1 && rootTab !== null,
-      activeTab: rootTab,
-      navigate,
-      replace,
-      goBack,
-      popTo,
-      reset,
-      switchTab,
-    };
-  }, [state, navigate, replace, goBack, popTo, reset, switchTab]);
+  const actions = useMemo<NavigationActions>(
+    () => ({ navigate, replace, goBack, popTo, reset, switchTab }),
+    [navigate, replace, goBack, popTo, reset, switchTab],
+  );
+  const value = useMemo<NavigationInternal>(() => ({ snapshot, actions }), [snapshot, actions]);
 
   return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
 }
 
+function toValue(
+  stack: StackInfo,
+  actions: NavigationActions,
+  activeTab: TabKey | null,
+): NavigationValue {
+  const route = stack.routes[stack.routes.length - 1] ?? { key: 'home-0', name: 'home' };
+  return {
+    route,
+    stack: stack.routes,
+    direction: 0,
+    canGoBack: stack.routes.length > 1,
+    isTabRoot: stack.routes.length === 1 && stack.tab !== null,
+    activeTab,
+    ...actions,
+  };
+}
+
+const noop = () => {};
+const FALLBACK: NavigationValue = {
+  route: { key: 'home-0', name: 'home' },
+  stack: [{ key: 'home-0', name: 'home' }],
+  direction: 0,
+  canGoBack: false,
+  isTabRoot: true,
+  activeTab: 'home',
+  navigate: noop,
+  replace: noop,
+  goBack: noop,
+  popTo: noop,
+  reset: noop,
+  switchTab: noop,
+};
+
+/**
+ * Inside a page: that page's own route, params and back state. Elsewhere (tab bar, app chrome): the page in front.
+ */
 export function useNavigation(): NavigationValue {
-  const ctx = useContext(NavigationContext);
-  if (!ctx) {
-    return {
-      route: { key: 'home-0', name: 'home' },
-      stack: [{ key: 'home-0', name: 'home' }],
-      direction: 0,
-      canGoBack: false,
-      isTabRoot: true,
-      activeTab: 'home',
-      navigate: () => {},
-      replace: () => {},
-      goBack: () => {},
-      popTo: () => {},
-      reset: () => {},
-      switchTab: () => {},
-    };
-  }
-  return ctx;
+  const internal = useContext(NavigationContext);
+  const screenKey = useContext(ScreenRouteContext);
+  return useMemo(() => {
+    if (!internal) return FALLBACK;
+    const { snapshot, actions } = internal;
+    const own = screenKey ? stackForRouteKey(snapshot, screenKey) : null;
+    return own
+      ? toValue(own, actions, own.tab)
+      : toValue(snapshot.focused, actions, snapshot.activeTab);
+  }, [internal, screenKey]);
 }
 
 export function useRouteParams<T extends RouteParams = RouteParams>(): T {
-  const ctx = useContext(NavigationContext);
-  return (ctx?.route.params ?? {}) as T;
+  return (useNavigation().route.params ?? {}) as T;
 }

@@ -151,6 +151,10 @@ class WeeklyWorkoutSchedule(BaseModel):
     )
 
 
+# Node sends at most this many exercises (backend MAX_AI_EXERCISE_CATALOG).
+MAX_EXERCISE_CATALOG_ITEMS = 500
+
+
 class ExerciseItemGrounding(BaseModel):
     """Exercise catalog item used for grounding generation."""
 
@@ -213,6 +217,15 @@ class WorkoutGenerationRequest(BaseModel):
             "generator setting. Omitted only by callers outside Node (tests, local scripts)."
         ),
     )
+    exercise_catalog: list[ExerciseItemGrounding] = Field(
+        default_factory=list,
+        max_length=MAX_EXERCISE_CATALOG_ITEMS,
+        description=(
+            "The live exercise library from Node's database. Plans use only these IDs, so a saved "
+            "plan always references real exercises. Empty only for callers outside Node (tests, "
+            "local scripts), which fall back to the built-in sample catalog."
+        ),
+    )
 
 
 class WorkoutAdaptationRequest(BaseModel):
@@ -237,6 +250,15 @@ class WorkoutAdaptationRequest(BaseModel):
         default=None, ge=0.0, le=100.0, description="Recovery score (0-100)"
     )
     language: str = Field(default="en")
+    exercise_catalog: list[ExerciseItemGrounding] = Field(
+        default_factory=list,
+        max_length=MAX_EXERCISE_CATALOG_ITEMS,
+        description=(
+            "The live exercise library from Node's database. Plans use only these IDs, so a saved "
+            "plan always references real exercises. Empty only for callers outside Node (tests, "
+            "local scripts), which fall back to the built-in sample catalog."
+        ),
+    )
 
 
 class PlanValidationResult(BaseModel):

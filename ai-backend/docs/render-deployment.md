@@ -137,6 +137,7 @@ Nothing else changes on the Node side.
 | Node logs `errorCategory` `auth_failure` (`errorKind` `auth`) | `AI_BACKEND_SERVICE_SECRET` ≠ `AI_SERVICE_JWT_SECRET`, or the service has the old secret loaded (redeploy after changing it). |
 | AI service logs `AUTH_NOT_CONFIGURED` / Node `errorCategory` `auth_failure` or `gemini_auth` (`errorKind` `misconfigured`) | The service is running without a valid secret (only possible outside production). |
 | Node logs `errorCategory` `python_timeout` on first use | Cold start (free) or Gemini slowness. |
+| First Coach message after an idle period fails with "temporarily unavailable" (503) | The free AI service was asleep (waking takes about 50 s, longer than Node's 25 s AI timeout). Node probes `GET /health/live` at startup, and the app calls `POST /api/v1/coach/warmup` at launch, on returning to the foreground, and before sending while the backend is not known to be awake. `ai.warmup.woke_backend` in the Node logs marks a wake-up. A paid instance removes the sleep. |
 | Everything works but insights look generic | They are the deterministic fallback: check the Node logs for `ai.deterministic_fallback` (its `reason` and `errorCategory` say why) and the AI service logs for `"outcome":"unusable"`, the Gemini key, and the model names in the admin console. |
 
 ## 11. Your checklist (manual actions)

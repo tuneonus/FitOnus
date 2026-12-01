@@ -11,8 +11,8 @@ import { formatCountdown, formatInr, priceFor, usagePercent } from '../utils/sub
 import { useSubscriptionStyles } from '../screens/subscription.styles';
 
 const UPGRADE_TIERS: { code: PlanCode; icon: typeof Crown; color: string }[] = [
-  { code: 'plus', icon: Zap, color: '#FF9414' },
-  { code: 'pro', icon: Crown, color: '#FFB21E' },
+  { code: 'plus', icon: Zap, color: '#2E8CF0' },
+  { code: 'pro', icon: Crown, color: '#3DA9F5' },
 ];
 
 /**

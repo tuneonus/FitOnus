@@ -16,12 +16,12 @@ export function UserMessage({ text }: { text: string }) {
           },
         ]}
       >
-        {/* Glass chat: the user's own messages sit on the amber gradient. */}
+        {/* Glass chat: the user's own messages sit on the blue accent gradient. */}
         <GlassGradient
           direction="diagonal"
           stops={[
-            [0, '#FFC02E', 1],
-            [1, '#FF9414', 1],
+            [0, '#60C2FF', 1],
+            [1, '#2E8CF0', 1],
           ]}
         />
         <Text style={[styles.bubbleText, { color: colors.accentInk }]}>{text}</Text>

@@ -60,7 +60,7 @@ export function SubscriptionExpiredScreen() {
         <>
           <GlassCard accent>
             <View style={s.hero}>
-              <View style={[s.heroIcon, { backgroundColor: g.tint('#4A2E12') }]}>
+              <View style={[s.heroIcon, { backgroundColor: g.tint('#16335E') }]}>
                 <CalendarX size={u(28)} color={g.amber} strokeWidth={2} />
               </View>
               <Text accessibilityRole="header" style={s.heroTitle}>

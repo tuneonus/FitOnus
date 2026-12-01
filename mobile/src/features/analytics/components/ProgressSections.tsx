@@ -88,7 +88,7 @@ export function InsightsCard({
         direction="diagonal"
         stops={[
           [0, p.cardTop, 1],
-          [1, p.tint('#4A2E12'), 1],
+          [1, p.tint('#16335E'), 1],
         ]}
       />
       <View style={s.cardHeader}>
@@ -131,7 +131,7 @@ export function InsightsCard({
                 <Text style={s.insightTitle}>{insight.title}</Text>
                 {body ? <Text style={[s.body, { marginTop: u(2) }]}>{body}</Text> : null}
                 <View style={[s.confidence, { backgroundColor: high ? p.goodSoft : 'rgba(255, 178, 30, 0.16)' }]}>
-                  <Text style={[s.confidenceText, { color: high ? p.goodText : p.amberText }]}>
+                  <Text style={[s.confidenceText, { color: high ? p.goodText : p.warnText }]}>
                     {insight.confidence.charAt(0).toUpperCase() + insight.confidence.slice(1)} confidence
                   </Text>
                 </View>
@@ -196,7 +196,7 @@ export function AchievementsCard({ achievements }: { achievements: AchievementIt
                 {a.earned ? (
                   <GlassGradient
                     stops={[
-                      [0, p.tint('#5A3A16'), 1],
+                      [0, p.tint('#173A66'), 1],
                       [1, p.tint('#2A1E12'), 1],
                     ]}
                   />

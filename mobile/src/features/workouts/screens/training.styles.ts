@@ -79,7 +79,7 @@ function createTrainingStyles(u: DesignUnit, p: GlassTheme) {
       borderRadius: u(12),
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(255, 148, 20, 0.14)',
+      backgroundColor: 'rgba(46, 140, 240, 0.14)',
     },
     buildTitle: { fontSize: u(15), lineHeight: u(19), fontWeight: '700', color: p.ink },
     buildBody: { fontSize: u(10.5), lineHeight: u(14.5), color: p.ink, opacity: 0.85, marginTop: u(3) },

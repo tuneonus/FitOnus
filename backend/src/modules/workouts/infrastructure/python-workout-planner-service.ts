@@ -7,6 +7,7 @@ import { AppError } from '../../../shared/errors/app-error.js';
 import { currentCorrelationId } from '../../../shared/logging/request-correlation.js';
 import type {
   AdaptAiWorkoutPlanInput,
+  AiExerciseCatalogItem,
   AiWorkoutPlanResult,
   GenerateAiWorkoutPlanInput,
   IAiWorkoutPlanner,
@@ -93,6 +94,25 @@ export function toPlanValidation(
   };
 }
 
+/** The live library as Python's `exercise_catalog` (omitted when absent: Python then uses its sample catalog). */
+export function toPythonExerciseCatalog(
+  catalog: readonly AiExerciseCatalogItem[] | undefined,
+): { exercise_catalog?: object[] } {
+  if (!catalog?.length) return {};
+  return {
+    exercise_catalog: catalog.map((item) => ({
+      id: item.id,
+      name: item.name,
+      primary_muscles: item.primaryMuscles,
+      secondary_muscles: item.secondaryMuscles,
+      equipment: item.equipment,
+      difficulty: item.difficulty,
+      category: item.category,
+      is_compound: item.isCompound,
+    })),
+  };
+}
+
 const pythonWorkoutPlanResponseSchema = z.object({
   plan: weeklyWorkoutScheduleSchema,
   validation: planValidationResultSchema,
@@ -128,6 +148,7 @@ export class PythonWorkoutPlannerService implements IAiWorkoutPlanner {
       preferred_exercises: input.preferredExercises ?? [],
       excluded_exercises: input.excludedExercises ?? [],
       language: input.language ?? 'en',
+      ...toPythonExerciseCatalog(input.exerciseCatalog),
       ...(this.deps.resolveModels ? { model: await this.deps.resolveModels() } : {}),
     };
 
@@ -179,6 +200,7 @@ export class PythonWorkoutPlannerService implements IAiWorkoutPlanner {
       user_feedback: input.userFeedback ?? null,
       recovery_score: input.recoveryScore ?? null,
       language: input.language ?? 'en',
+      ...toPythonExerciseCatalog(input.exerciseCatalog),
     };
 
     try {

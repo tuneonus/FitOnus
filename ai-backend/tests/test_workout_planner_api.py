@@ -140,3 +140,111 @@ def test_api_requires_scope_auth(client: TestClient) -> None:
     bad_scope_headers = {"Authorization": f"Bearer {make_token(scope='ai:meal:photo')}"}
     res_bad = client.post(GEN_URL, json={"user_id": "usr_bad"}, headers=bad_scope_headers)
     assert res_bad.status_code == 401
+
+
+# Node sends its live exercise library; every planned exercise must be one of these database IDs.
+_LIVE_CATALOG = [
+    {
+        "id": "5f0c1a52-0d6e-4c1b-9a51-000000000001",
+        "name": "Goblet Squat",
+        "primary_muscles": ["legs"],
+        "secondary_muscles": ["glutes"],
+        "equipment": "dumbbell",
+        "difficulty": "beginner",
+        "category": "strength",
+        "is_compound": True,
+    },
+    {
+        "id": "5f0c1a52-0d6e-4c1b-9a51-000000000002",
+        "name": "Floor Press",
+        "primary_muscles": ["chest"],
+        "secondary_muscles": ["triceps"],
+        "equipment": "dumbbell",
+        "difficulty": "beginner",
+        "category": "strength",
+        "is_compound": True,
+    },
+    {
+        "id": "5f0c1a52-0d6e-4c1b-9a51-000000000003",
+        "name": "Dead Bug",
+        "primary_muscles": ["core"],
+        "secondary_muscles": [],
+        "equipment": "bodyweight",
+        "difficulty": "beginner",
+        "category": "strength",
+        "is_compound": False,
+    },
+    {
+        "id": "5f0c1a52-0d6e-4c1b-9a51-000000000004",
+        "name": "Cable Row",
+        "primary_muscles": ["back"],
+        "secondary_muscles": ["biceps"],
+        "equipment": "Cable Machine",
+        "difficulty": "beginner",
+        "category": "strength",
+        "is_compound": True,
+    },
+]
+_LIVE_IDS = {item["id"] for item in _LIVE_CATALOG}
+
+
+def _planned_ids(plan: dict) -> set[str]:  # type: ignore[type-arg]
+    return {ex["exercise_id"] for day in plan["schedule_days"] for ex in day["exercises"]}
+
+
+def test_api_generate_plans_only_from_the_library_node_sends(
+    client: TestClient, fake_llm: FakeLlm
+) -> None:
+    payload = _BASE_GEN_PAYLOAD | {"exercise_catalog": _LIVE_CATALOG}
+    response = client.post(GEN_URL, json=payload, headers=auth_headers())
+    assert response.status_code == 200
+    ids = _planned_ids(response.json()["plan"])
+    assert ids, "the plan has exercises"
+    assert ids <= _LIVE_IDS, f"exercises outside the live library: {ids - _LIVE_IDS}"
+
+
+def test_api_generate_red_flag_recovery_plan_uses_the_live_library(
+    client: TestClient, fake_llm: FakeLlm
+) -> None:
+    payload = _BASE_GEN_PAYLOAD | {
+        "exercise_catalog": _LIVE_CATALOG,
+        "physical_limitations": ["chest pain when lifting"],
+    }
+    response = client.post(GEN_URL, json=payload, headers=auth_headers())
+    assert response.status_code == 200
+    assert _planned_ids(response.json()["plan"]) <= _LIVE_IDS
+
+
+def test_api_generate_falls_back_within_the_library_when_no_equipment_matches(
+    client: TestClient, fake_llm: FakeLlm
+) -> None:
+    library = [item for item in _LIVE_CATALOG if item["equipment"] == "dumbbell"]
+    payload = _BASE_GEN_PAYLOAD | {
+        "exercise_catalog": library,
+        "available_equipment": ["kettlebell"],
+    }
+    response = client.post(GEN_URL, json=payload, headers=auth_headers())
+    assert response.status_code == 200
+    assert _planned_ids(response.json()["plan"]) <= {item["id"] for item in library}
+
+
+def test_api_adapt_substitutes_only_from_the_library_node_sends(
+    client: TestClient, fake_llm: FakeLlm
+) -> None:
+    generated = client.post(
+        GEN_URL,
+        json=_BASE_GEN_PAYLOAD | {"exercise_catalog": _LIVE_CATALOG},
+        headers=auth_headers(),
+    ).json()["plan"]
+    response = client.post(
+        ADAPT_URL,
+        json={
+            "user_id": "11111111-1111-1111-1111-111111111111",
+            "current_plan": generated,
+            "new_equipment": ["cable machine"],
+            "exercise_catalog": _LIVE_CATALOG,
+        },
+        headers=auth_headers(),
+    )
+    assert response.status_code == 200
+    assert _planned_ids(response.json()["plan"]) <= _LIVE_IDS

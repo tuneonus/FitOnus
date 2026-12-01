@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Pressable,
-  ScrollView,
   StyleSheet,
   StatusBar,
   ViewStyle,
@@ -11,6 +10,8 @@ import {
   Platform,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { useNavigation } from '../../../app/navigation/NavigationContext';
@@ -19,6 +20,7 @@ import { premium } from '@/shared/theme/premium';
 import { useGlass } from '@/shared/theme/use-glass';
 import { BrandMark } from '@/shared/components/glass/layout';
 import { useGlassKit } from '@/shared/components/glass/glass.styles';
+import { usePullToDismiss } from './usePullToDismiss';
 
 export type ScreenProps = {
   title?: string;
@@ -63,7 +65,9 @@ export function Screen({
   const { canGoBack, goBack, isTabRoot, route } = useNavigation();
 
   const isHero = tone === 'hero';
-  const isTabScreen = ['home', 'activity', 'workouts', 'coach', 'progress', 'profile'].includes(route?.name);
+  const isTabScreen = ['home', 'activity', 'workouts', 'coach', 'progress', 'profile'].includes(
+    route?.name,
+  );
   const hasBottomNav = isTabRoot || isTabScreen;
   const backVisible = showBack ?? (canGoBack && !isTabRoot && !isTabScreen);
 
@@ -92,22 +96,34 @@ export function Screen({
     }
   }, [onBack, goBack]);
 
+  // Pull the page down from the top of its content to close it (TuneStack). Off with pull-to-refresh, which
+  // uses the same drag, and on fixed layouts whose inner lists scroll on their own.
+  const pull = usePullToDismiss({
+    enabled: backVisible && scrollable && !refreshControl,
+    onClose: onBack,
+  });
+
   const bodyContent = (
     <>
       {scrollable ? (
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: contentBottomPadding },
-            contentContainerStyle,
-          ]}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={refreshControl}
-        >
-          {children}
-        </ScrollView>
+        <GestureDetector gesture={pull.scrollGesture}>
+          <Animated.ScrollView
+            onScroll={pull.onScroll}
+            scrollEventThrottle={16}
+            bounces={!pull.active}
+            style={styles.scroll}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: contentBottomPadding },
+              contentContainerStyle,
+            ]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={refreshControl}
+          >
+            {children}
+          </Animated.ScrollView>
+        </GestureDetector>
       ) : (
         <View
           style={[
@@ -143,66 +159,86 @@ export function Screen({
   const showTopRow = Boolean(backVisible || headerLeft || headerRight || pageTitle);
 
   return (
-    <View style={[styles.root, { backgroundColor: bgColor }]}>
-      <StatusBar barStyle={isHero || isDark ? 'light-content' : 'dark-content'} />
-
-      <View
-        style={[
-          styles.headerContainer,
-          { paddingTop: insets.top + kit.u(2), paddingLeft: kit.u(18), paddingRight: kit.u(16) },
-        ]}
-      >
-        {showTopRow ? (
-          <View style={kit.s.topRow}>
-            {backVisible ? (
-              <Pressable
-                onPress={handleBack}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                style={({ pressed }) => [
-                  kit.s.round,
-                  isHero && { backgroundColor: 'rgba(244, 244, 238, 0.1)', borderColor: 'transparent' },
-                  pressed && { opacity: 0.7, transform: [{ scale: 0.95 }] },
-                ]}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <ChevronLeft size={kit.u(17)} color={textColor} strokeWidth={2.2} />
-              </Pressable>
-            ) : (
-              headerLeft
-            )}
-            {isHero ? null : <BrandMark />}
-            {headerRight ? <View style={kit.s.actions}>{headerRight}</View> : null}
-          </View>
-        ) : null}
-
-        {pageTitle ? (
-          <View style={[styles.titleBlock, { paddingTop: kit.u(6), paddingBottom: kit.u(12) }]}>
-            {eyebrow ? (
-              <Text style={[styles.eyebrow, { color: isHero ? mutedTextColor : g.amberText }]}>{eyebrow}</Text>
-            ) : null}
-            <Text accessibilityRole="header" style={[kit.s.title, { color: textColor }]} numberOfLines={2}>
-              {pageTitle}
-            </Text>
-            {subtitle ? (
-              <Text style={[kit.s.subtitle, { color: mutedTextColor }]}>{subtitle}</Text>
-            ) : null}
-          </View>
-        ) : (
-          <View style={{ height: kit.u(8) }} />
-        )}
-      </View>
-
-      {keyboardAvoiding || Boolean(footer) ? (
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardAvoid}
+    <View style={styles.root}>
+      <Animated.View pointerEvents="none" style={[styles.dim, pull.dimStyle]} />
+      <GestureDetector gesture={pull.panGesture}>
+        <Animated.View
+          style={[styles.root, styles.page, { backgroundColor: bgColor }, pull.pageStyle]}
         >
-          {bodyContent}
-        </KeyboardAvoidingView>
-      ) : (
-        bodyContent
-      )}
+          <StatusBar barStyle={isHero || isDark ? 'light-content' : 'dark-content'} />
+
+          <View
+            style={[
+              styles.headerContainer,
+              {
+                paddingTop: insets.top + kit.u(2),
+                paddingLeft: kit.u(18),
+                paddingRight: kit.u(16),
+              },
+            ]}
+          >
+            {showTopRow ? (
+              <View style={kit.s.topRow}>
+                {backVisible ? (
+                  <Pressable
+                    onPress={handleBack}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
+                    style={({ pressed }) => [
+                      kit.s.round,
+                      isHero && {
+                        backgroundColor: 'rgba(244, 244, 238, 0.1)',
+                        borderColor: 'transparent',
+                      },
+                      pressed && { opacity: 0.7, transform: [{ scale: 0.95 }] },
+                    ]}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <ChevronLeft size={kit.u(17)} color={textColor} strokeWidth={2.2} />
+                  </Pressable>
+                ) : (
+                  headerLeft
+                )}
+                {isHero ? null : <BrandMark />}
+                {headerRight ? <View style={kit.s.actions}>{headerRight}</View> : null}
+              </View>
+            ) : null}
+
+            {pageTitle ? (
+              <View style={[styles.titleBlock, { paddingTop: kit.u(6), paddingBottom: kit.u(12) }]}>
+                {eyebrow ? (
+                  <Text style={[styles.eyebrow, { color: isHero ? mutedTextColor : g.amberText }]}>
+                    {eyebrow}
+                  </Text>
+                ) : null}
+                <Text
+                  accessibilityRole="header"
+                  style={[kit.s.title, { color: textColor }]}
+                  numberOfLines={2}
+                >
+                  {pageTitle}
+                </Text>
+                {subtitle ? (
+                  <Text style={[kit.s.subtitle, { color: mutedTextColor }]}>{subtitle}</Text>
+                ) : null}
+              </View>
+            ) : (
+              <View style={{ height: kit.u(8) }} />
+            )}
+          </View>
+
+          {keyboardAvoiding || Boolean(footer) ? (
+            <KeyboardAvoidingView
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              style={styles.keyboardAvoid}
+            >
+              {bodyContent}
+            </KeyboardAvoidingView>
+          ) : (
+            bodyContent
+          )}
+        </Animated.View>
+      </GestureDetector>
     </View>
   );
 }
@@ -211,6 +247,8 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  page: { overflow: 'hidden' },
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: '#000' },
   keyboardAvoid: {
     flex: 1,
   },

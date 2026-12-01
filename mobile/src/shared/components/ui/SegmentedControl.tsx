@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   activeButton: {
-    shadowColor: '#FF9414',
+    shadowColor: '#2E8CF0',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 6,

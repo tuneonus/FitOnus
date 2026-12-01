@@ -4,7 +4,7 @@ import { getValidated } from '../../../middleware/validate.js';
 import type { RouteResult } from '../../../shared/http/route.js';
 import { idempotencyHeadersSchema } from '../../../shared/http/schemas.js';
 import { AppError } from '../../../shared/errors/app-error.js';
-import type { SpeechTranscriber } from '../application/ports.js';
+import type { AiBackendWarmUp, SpeechTranscriber } from '../application/ports.js';
 import type { ChatWithCoachUseCase } from '../application/use-cases/chat-with-coach.js';
 import type { StreamCoachChatUseCase } from '../application/use-cases/stream-coach-chat.js';
 import { formatSseEvent } from '../domain/coach-stream.types.js';
@@ -44,6 +44,7 @@ export interface CoachController {
   deleteConversation(req: Request): Promise<RouteResult<{ success: boolean }>>;
   setMessageFeedback(req: Request): Promise<RouteResult<{ success: boolean }>>;
   transcribeAudio(req: Request): Promise<RouteResult<TranscribeResponseDto>>;
+  warmUp(req: Request): Promise<RouteResult<{ ready: boolean }>>;
   listMemories(req: Request): Promise<RouteResult<MemoryListResponse>>;
   createMemory(req: Request): Promise<RouteResult<MemoryItem>>;
   updateMemory(req: Request): Promise<RouteResult<MemoryItem>>;
@@ -61,6 +62,7 @@ export function createCoachController(deps: {
   manageConversations?: ManageConversationsUseCase;
   manageMemories?: ManageMemoriesUseCase;
   speechTranscriber?: SpeechTranscriber;
+  aiWarmer?: AiBackendWarmUp;
 }): CoachController {
   const getConvoUseCase = () => {
     if (!deps.manageConversations) {
@@ -279,6 +281,17 @@ export function createCoachController(deps: {
         status: 200,
         message: 'Audio transcribed successfully',
         data,
+      };
+    },
+
+    async warmUp(req: Request) {
+      requireActor(req);
+      // No warmer configured means nothing to wake: report ready so the client sends straight away.
+      const ready = deps.aiWarmer ? await deps.aiWarmer.warmUp() : true;
+      return {
+        status: 200,
+        message: ready ? 'AI Coach is ready' : 'AI Coach is still starting',
+        data: { ready },
       };
     },
 

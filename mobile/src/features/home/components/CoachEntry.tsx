@@ -19,18 +19,22 @@ export function CoachEntry() {
         accessible={false}
       />
       <View style={styles.coachCopy}>
-        <Text accessibilityRole="header" style={styles.coachTitle}>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.coachTitle}>
           AI Coach
         </Text>
-        <Text style={styles.coachBody}>Your personal fitness, nutrition and wellness guide.</Text>
+        <Text numberOfLines={2} style={styles.coachBody}>
+          Your fitness, nutrition & wellness guide.
+        </Text>
       </View>
       <Pressable
         accessibilityRole="button"
         onPress={() => switchTab('coach')}
         style={({ pressed }) => [styles.askButton, pressed && styles.pressed]}
       >
-        <MessageSquareMore size={u(12)} color={g.amber} />
-        <Text style={styles.askText}>Ask Coach</Text>
+        <MessageSquareMore size={u(12)} color={g.amberText} />
+        <Text numberOfLines={1} style={styles.askText}>
+          Ask Coach
+        </Text>
       </Pressable>
     </View>
   );

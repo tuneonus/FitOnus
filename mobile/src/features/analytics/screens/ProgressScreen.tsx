@@ -1,7 +1,9 @@
 import React, { useEffect } from 'react';
-import { View, ScrollView, RefreshControl, StatusBar } from 'react-native';
+import { View, RefreshControl, StatusBar } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@/app/navigation/NavigationContext';
+import { useTabBarScroll } from '@/app/navigation/TabBarScroll';
 import { useHasDeviceData } from '../../health-integration/store/healthStore';
 import { progressMetrics, rangeLabels } from '../constants/progress-metrics';
 import { useCoachInsights } from '@/features/ai-coach/hooks/use-coach-insights';
@@ -20,6 +22,8 @@ const fmt = (v: number, unit: string) =>
 
 export function ProgressScreen() {
   const insets = useSafeAreaInsets();
+  // Scrolling down slides the bottom tab bar away; scrolling up brings it back.
+  const onTabBarScroll = useTabBarScroll();
   const { s, g: p } = useProgressStyles();
   const { navigate } = useNavigation();
   const hasDevice = useHasDeviceData();
@@ -249,7 +253,9 @@ export function ProgressScreen() {
   return (
     <View style={s.root}>
       <StatusBar barStyle={p.statusBar} />
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.content, { paddingBottom: Math.max(insets.bottom, 12) + 96 }]}
         refreshControl={
@@ -301,7 +307,7 @@ export function ProgressScreen() {
           <AchievementsCard achievements={activeAchievements} />
           <ProgressLinks />
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

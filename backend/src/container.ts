@@ -25,6 +25,7 @@ import { createAnalyticsModule } from './modules/analytics/index.js';
 import { createUsersModule } from './modules/users/index.js';
 import { createWorkoutsModule } from './modules/workouts/index.js';
 import { createDashboardModule } from './modules/dashboard/index.js';
+import { AiBackendWarmer } from './shared/ai/ai-backend-warmer.js';
 import { PythonAiClient } from './shared/ai/python-ai-client.js';
 import {
   createCoachModule,
@@ -247,6 +248,8 @@ export function createContainer(
   // and secret are required: `assertAiBackendConfigured` stops startup with a clear message if missing.
   const { aiBackend } = assertAiBackendConfigured(config);
   const pythonAi = new PythonAiClient({ baseUrl: aiBackend.url, serviceSecret: aiBackend.serviceSecret });
+  // Wakes the AI backend (it sleeps when idle on Render free) at startup and before a user's first Coach message.
+  const aiWarmer = new AiBackendWarmer({ baseUrl: aiBackend.url, ...(logger ? { logger } : {}) });
 
   // Monetization: entitlement and weighted AI allowances (M02/M03, used by the AI quota below), the administrator
   // subscription API (M04) and the member subscription API (M06). Audit rows are written by the admin repository
@@ -438,6 +441,7 @@ export function createContainer(
       ...(logger ? { logger } : {}),
     }),
     // Transcription has no AI quota gate (unchanged): only the aiCoach rate limiter and authentication.
+    aiWarmer,
     speechTranscriber: new PythonSpeechTranscriber({
       client: pythonAi,
       resolveModels: resolveModelsFor('coach_chat'),

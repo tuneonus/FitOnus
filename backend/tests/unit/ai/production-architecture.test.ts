@@ -14,6 +14,7 @@ import { PythonWorkoutPlannerService } from '../../../src/modules/workouts/infra
 import { PythonAiClient } from '../../../src/shared/ai/python-ai-client.js';
 import { isAppError } from '../../../src/shared/errors/app-error.js';
 import { InMemoryAiUsageStore } from '../../helpers/ai-usage-gate.js';
+import { fakeExerciseLibrary } from '../../helpers/exercise-library.js';
 import {
   closedPortUrl,
   json,
@@ -102,7 +103,7 @@ describe('Phase 20 Production AI Architecture', () => {
       client: unreachableClient,
       timeoutMs: 2_000,
     });
-    const useCase = new GenerateAiWorkoutPlanUseCase(planner, gate);
+    const useCase = new GenerateAiWorkoutPlanUseCase(planner, fakeExerciseLibrary(), gate);
 
     // Pre-dispatch failure (connection refused) refunds the workout_generator quota unit
     await expect(
@@ -149,6 +150,7 @@ describe('Phase 20 Production AI Architecture', () => {
         }),
         adaptPlan: vi.fn(),
       },
+      fakeExerciseLibrary(),
       gate,
     );
     await okUseCase.execute({
@@ -179,7 +181,11 @@ describe('Phase 20 Production AI Architecture', () => {
     ).rejects.toMatchObject({ code: 'AI_QUOTA_EXCEEDED' });
 
     // AdaptAiWorkoutPlanUseCase shares the workout_generator quota gate
-    const adaptUseCase = new AdaptAiWorkoutPlanUseCase({ generatePlan: vi.fn(), adaptPlan: vi.fn() }, gate);
+    const adaptUseCase = new AdaptAiWorkoutPlanUseCase(
+      { generatePlan: vi.fn(), adaptPlan: vi.fn() },
+      fakeExerciseLibrary(),
+      gate,
+    );
     await expect(
       adaptUseCase.execute({
         userId: USER,

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { View, ScrollView, StatusBar, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, ScrollView, StatusBar } from 'react-native';
+import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRouteParams } from '@/app/navigation/NavigationContext';
 import { StatusBanner } from '@/shared/components/ui/StatusBanner';
@@ -16,6 +17,7 @@ import { useCoachStyles } from './coach.styles';
 
 export function CoachScreen() {
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardState((st) => st.isVisible);
   const { s, g } = useCoachStyles();
   const { navigate, goBack, isTabRoot } = useNavigation();
   const params = useRouteParams<{ q?: string }>();
@@ -53,7 +55,9 @@ export function CoachScreen() {
   return (
       <View style={s.root}>
         <StatusBar barStyle={g.statusBar} />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.flex}>
+        {/* Android draws edge-to-edge, so the window no longer resizes for the keyboard. Keyboard Controller's view
+            adds the keyboard height as padding on both platforms, which lifts the composer above the keyboard. */}
+        <KeyboardAvoidingView behavior="padding" style={s.flex}>
           <ScrollView
             ref={scrollRef}
             style={s.flex}
@@ -104,14 +108,14 @@ export function CoachScreen() {
             </View>
           </ScrollView>
 
-          {/* Sits above the floating tab bar, matching Screen's footer padding. */}
-          <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 12) + 84 }]}>
+          {/* Sits above the floating tab bar, matching Screen's footer padding. AppShell hides the tab bar while the
+              keyboard is open, so the composer then needs only a small gap above the keyboard. */}
+          <View style={[s.footer, { paddingBottom: keyboardVisible ? 12 : Math.max(insets.bottom, 12) + 84 }]}>
             <View style={s.composerNotice}>
               <CoachLimitNotice gate={allowance} onUpgrade={openUpgrade} onRenew={() => navigate('subscriptionExpired')} />
             </View>
             <Composer
               onSend={ask}
-              onVoice={() => navigate('voiceCoach')}
               disabled={busy || allowanceBlocked || dailyBlocked}
               streaming={streaming}
               onStop={stopGeneration}

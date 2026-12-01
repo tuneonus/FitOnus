@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, StatusBar } from 'react-native';
+import { View, Text, RefreshControl, StatusBar } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@/app/navigation/NavigationContext';
+import { useTabBarScroll } from '@/app/navigation/TabBarScroll';
 import { StatusBanner } from '@/shared/components/ui/StatusBanner';
 import { BarChart } from '@/shared/components/charts/BarChart';
 import { useHealthStore } from '@/features/health-integration/store/healthStore';
@@ -26,6 +28,8 @@ const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slic
 
 export function ActivityScreen() {
   const insets = useSafeAreaInsets();
+  // Scrolling down slides the bottom tab bar away; scrolling up brings it back.
+  const onTabBarScroll = useTabBarScroll();
   const { s, g: p } = useActivityStyles();
   const { navigate } = useNavigation();
   const status = useHealthStore((st) => st.status);
@@ -66,7 +70,9 @@ export function ActivityScreen() {
   return (
     <View style={s.root}>
       <StatusBar barStyle={p.statusBar} />
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.content, { paddingBottom: Math.max(insets.bottom, 12) + 96 }]}
         refreshControl={
@@ -148,7 +154,7 @@ export function ActivityScreen() {
           <ActivityTypeTiles />
           <ActivityLinks workoutLine={workoutLine} recovery={recovery} sleep={sleep} weight={weight} />
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

@@ -313,6 +313,19 @@ export const CoachApi = {
     return Boolean(response.data?.data?.success);
   },
 
+  /**
+   * Wakes the AI backend and waits until it is awake (up to about a minute on a cold host). The backend
+   * makes no AI call for this, so it costs nothing and uses no allowance.
+   */
+  warmUp: async (): Promise<boolean> => {
+    const response = await apiClient.post<{ success: boolean; data: { ready: boolean } }>(
+      '/coach/warmup',
+      undefined,
+      { timeout: 75_000 },
+    );
+    return Boolean(response.data?.data?.ready);
+  },
+
   transcribeAudio: async (audio: {
     mimeType: string;
     base64: string;

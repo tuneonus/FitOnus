@@ -6,8 +6,8 @@ import { useTheme } from '@/hooks/use-theme';
 /** The Welcome artwork palette: the approved dark cinematic look, and its frosted light counterpart. */
 const darkWelcome = {
   navy: '#03131F', // canvas
-  amber: '#FFAA00', // fills
-  amberText: '#FFAA00',
+  amber: '#3DA9F5', // fills
+  amberText: '#3DA9F5',
   white: '#F8FAFC', // primary text
   muted: '#C4CDD5',
   onAccent: '#03131F',
@@ -21,8 +21,8 @@ const darkWelcome = {
 export type WelcomePalette = typeof darkWelcome;
 const lightWelcome: WelcomePalette = {
   navy: '#EEF2F8',
-  amber: '#FFAA00',
-  amberText: '#8F5600',
+  amber: '#3DA9F5',
+  amberText: '#0862C4',
   white: '#0E1626',
   muted: '#5B6578',
   onAccent: '#111111',
@@ -109,7 +109,7 @@ function createWelcomeStyles(welcomePalette: WelcomePalette) {
   primaryGlow: {
     borderRadius: premium.radius.pill,
     backgroundColor: welcomePalette.amber,
-    boxShadow: '0 0 24px 2px rgba(255, 170, 0, 0.35)',
+    boxShadow: '0 0 24px 2px rgba(61, 169, 245, 0.35)',
   },
   primaryFill: {
     ...StyleSheet.absoluteFill,
@@ -121,7 +121,7 @@ function createWelcomeStyles(welcomePalette: WelcomePalette) {
     borderRadius: premium.radius.pill,
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#FFD87A',
+    borderColor: '#9FD8FF',
     paddingHorizontal: 48,
   },
   primaryButtonText: { fontSize: 18, lineHeight: 26, color: welcomePalette.onAccent },

@@ -197,6 +197,11 @@ DEFAULT_EXERCISE_CATALOG: Final[list[ExerciseItemGrounding]] = [
 ]
 
 
+def _norm_equipment(value: str) -> str:
+    """One spelling per equipment: "Cable Machine", "cable machine", "cable_machine" all match."""
+    return value.lower().strip().replace(" ", "_").replace("-", "_")
+
+
 class ExerciseCatalogIndex:
     """Fast in-memory index for matching, searching, and grounding exercises."""
 
@@ -225,6 +230,19 @@ class ExerciseCatalogIndex:
     def get_all_ids(self) -> set[str]:
         return set(self._by_id.keys())
 
+    def fallback_exercises(self) -> list[ExerciseItemGrounding]:
+        """Exercises to plan from when no exercise matches the member's equipment.
+
+        Bodyweight moves from this catalog, else the whole catalog. Never another catalog: a plan
+        may only reference IDs that the backend can save.
+        """
+        bodyweight = [ex for ex in self._catalog if ex.equipment.lower() in ("bodyweight", "none")]
+        return bodyweight or list(self._catalog)
+
+    def recovery_exercise(self) -> ExerciseItemGrounding | None:
+        """A gentle movement for the medical red-flag recovery plan: Glute Bridge when present."""
+        return self.get_by_name("Glute Bridge") or next(iter(self.fallback_exercises()), None)
+
     def filter_exercises(
         self,
         muscle: str | None = None,
@@ -241,7 +259,7 @@ class ExerciseCatalogIndex:
         excluded_set = {x.lower().strip() for x in (excluded_names_or_ids or [])}
         norm_equipment: set[str] | None = None
         if available_equipment:
-            norm_equipment = {eq.lower().strip() for eq in available_equipment}
+            norm_equipment = {_norm_equipment(eq) for eq in available_equipment}
             norm_equipment.add("bodyweight")
             norm_equipment.add("none")
             if "cable_machine" in norm_equipment or "machine" in norm_equipment:
@@ -263,7 +281,7 @@ class ExerciseCatalogIndex:
 
             # Check equipment match
             if norm_equipment is not None:
-                ex_equip = ex.equipment.lower()
+                ex_equip = _norm_equipment(ex.equipment)
                 is_compat = (
                     "bodyweight" in ex_equip
                     or "none" in ex_equip
@@ -327,3 +345,17 @@ class ExerciseCatalogIndex:
                 )
             )
         return alternatives
+
+
+def index_for_request(
+    exercise_catalog: list[ExerciseItemGrounding] | None,
+    fallback: ExerciseCatalogIndex | None = None,
+) -> ExerciseCatalogIndex:
+    """The catalog a request is planned against: the live library Node sent, else `fallback`.
+
+    Node always sends its exercise library, so plans hold real database IDs. Only callers outside
+    Node (tests, local scripts) send none and use the configured or built-in sample catalog.
+    """
+    if exercise_catalog:
+        return ExerciseCatalogIndex(list(exercise_catalog))
+    return fallback or ExerciseCatalogIndex()

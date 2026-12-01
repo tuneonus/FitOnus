@@ -19,33 +19,35 @@ const plans: SubscriptionPlan[] = APPROVED_PLAN_CATALOGUE.map((plan, i) => ({
 }));
 
 describe('AI access comparisons from the server catalogue', () => {
-  it('shows Standard on Free and the configured daily and weekly ratios on paid plans', () => {
-    assert.deepEqual(planUsageHighlights(plans[0]!, plans), ['Standard AI usage']);
-    assert.deepEqual(planUsageHighlights(plans[1]!, plans), [
-      '3× daily AI usage compared with Free', '2.5× weekly AI usage compared with Free',
-    ]);
-    assert.deepEqual(planUsageHighlights(plans[2]!, plans), [
-      '6× daily AI usage compared with Free', '5× weekly AI usage compared with Free',
-    ]);
+  it('compares each paid plan with the tier below it, and gives Free no multiplier', () => {
+    assert.deepEqual(planUsageHighlights(plans[0]!, plans), []);
+    assert.deepEqual(planUsageHighlights(plans[1]!, plans), ['3× Free daily AI usage', '2.5× Free weekly AI usage']);
+    assert.deepEqual(planUsageHighlights(plans[2]!, plans), ['2× Plus AI usage, daily and weekly']);
   });
 
-  it('changes ratios when the admin changes Free, without inventing amounts or changing prices', () => {
+  it('changes multipliers when the admin changes a plan, without inventing amounts or changing prices', () => {
     const changed = plans.map((p) => p.code === 'free'
       ? { ...p, allowances: [{ period: 'daily' as const, unitLimit: 10 }, { period: 'weekly' as const, unitLimit: 25 }] }
       : p);
-    assert.deepEqual(planUsageHighlights(changed[1]!, changed), [
-      '1.5× daily AI usage compared with Free', '2× weekly AI usage compared with Free',
-    ]);
+    assert.deepEqual(planUsageHighlights(changed[1]!, changed), ['1.5× Free daily AI usage', '2× Free weekly AI usage']);
     assert.deepEqual(changed[1]!.prices, APPROVED_PLAN_CATALOGUE[1]!.prices);
+    const triple = plans.map((p) => p.code === 'pro'
+      ? { ...p, allowances: [{ period: 'daily' as const, unitLimit: 45 }, { period: 'weekly' as const, unitLimit: 150 }] }
+      : p);
+    assert.deepEqual(planUsageHighlights(triple[2]!, triple), ['3× Plus AI usage, daily and weekly']);
   });
 
-  it('omits ratios for disabled, missing or zero baselines and marks rounded ratios as approximate', () => {
+  it('omits multipliers for disabled, missing or zero baselines and marks rounded ratios as approximate', () => {
     assert.deepEqual(planUsageHighlights(APPROVED_PLAN_CATALOGUE[1]!, APPROVED_PLAN_CATALOGUE), []);
+    assert.deepEqual(planUsageHighlights(APPROVED_PLAN_CATALOGUE[2]!, APPROVED_PLAN_CATALOGUE), []);
     const baseline = { ...plans[0]!, allowances: [{ period: 'daily' as const, unitLimit: 0 }, { period: 'weekly' as const, unitLimit: null }] };
     assert.deepEqual(planUsageHighlights(plans[1]!, [baseline]), []);
+    // Pro never skips an unconfigured Plus to compare with Free.
+    const plusUnset = { ...plans[1]!, allowances: [] };
+    assert.deepEqual(planUsageHighlights(plans[2]!, [plans[0]!, plusUnset, plans[2]!]), []);
     const odd = { ...plans[1]!, allowances: [{ period: 'daily' as const, unitLimit: 10 }] };
     const three = { ...plans[0]!, allowances: [{ period: 'daily' as const, unitLimit: 3 }] };
-    assert.deepEqual(planUsageHighlights(odd, [three]), ['≈ 3.33× daily AI usage compared with Free']);
+    assert.deepEqual(planUsageHighlights(odd, [three]), ['≈ 3.33× Free daily AI usage']);
   });
 });
 

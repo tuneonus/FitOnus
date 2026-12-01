@@ -5,7 +5,10 @@ import { useNavigation } from '@/app/navigation/NavigationContext';
 import { useHomeStyles } from '../screens/home.styles';
 import { GlassGradient } from '@/shared/components/glass';
 
-/** Four tinted glass tiles: meal (orange), water (blue), workout (green), weight (purple). */
+/**
+ * Four tinted glass tiles: meal (blue), water (cyan), workout (green), weight (purple). Each uses the same pattern:
+ * a saturated top fading to a dark tint of its hue, with a 0.75-alpha border in the tile's accent.
+ */
 export function QuickActions({ onLogMeal, onLogWater }: { onLogMeal: () => void; onLogWater: () => void }) {
   const { navigate, switchTab } = useNavigation();
   const { s: styles, u, g } = useHomeStyles();
@@ -16,22 +19,22 @@ export function QuickActions({ onLogMeal, onLogWater }: { onLogMeal: () => void;
     {
       label: 'Log Meal',
       icon: <UtensilsCrossed size={u(18)} color={g.amber} strokeWidth={2.2} />,
-      border: 'rgba(255, 170, 40, 0.75)',
-      stops: [[0, '#9A5A12', 1], [1, '#3A2A1C', 1]] as const,
+      border: 'rgba(61, 169, 245, 0.75)',
+      stops: [[0, '#1A5FA8', 1], [1, '#16233A', 1]] as const,
       onPress: onLogMeal,
     },
     {
       label: 'Log Water',
       icon: <Droplet size={u(18)} color={g.blue} fill={g.blue} />,
-      border: 'rgba(90, 150, 220, 0.4)',
-      stops: [[0, '#1F3550', 1], [1, '#16243A', 1]] as const,
+      border: 'rgba(64, 200, 232, 0.75)',
+      stops: [[0, '#12708F', 1], [1, '#142A38', 1]] as const,
       onPress: onLogWater,
     },
     {
       label: 'Workout',
       icon: <Dumbbell size={u(18)} color={g.green} strokeWidth={2.4} />,
-      border: 'rgba(60, 190, 120, 0.4)',
-      stops: [[0, '#173A33', 1], [1, '#13282A', 1]] as const,
+      border: 'rgba(46, 212, 122, 0.75)',
+      stops: [[0, '#177A45', 1], [1, '#132A24', 1]] as const,
       onPress: () => switchTab('train'),
     },
     {
@@ -41,8 +44,8 @@ export function QuickActions({ onLogMeal, onLogWater }: { onLogMeal: () => void;
           <Scale size={u(13)} color="#FFFFFF" strokeWidth={2.2} />
         </View>
       ),
-      border: 'rgba(140, 120, 240, 0.45)',
-      stops: [[0, '#2C2C5C', 1], [1, '#1C1F40', 1]] as const,
+      border: 'rgba(169, 139, 250, 0.75)',
+      stops: [[0, '#5A44B0', 1], [1, '#1E1C3C', 1]] as const,
       onPress: () => navigate('weight'),
     },
   ];

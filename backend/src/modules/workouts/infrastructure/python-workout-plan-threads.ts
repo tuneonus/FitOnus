@@ -17,6 +17,7 @@ import {
   WORKOUT_PLANNER_SCOPE,
   planValidationResultSchema,
   toPlanValidation,
+  toPythonExerciseCatalog,
   weeklyWorkoutScheduleSchema,
 } from './python-workout-planner-service.js';
 
@@ -153,6 +154,7 @@ export class PythonWorkoutPlanThreads implements IAiWorkoutPlanThreads {
       preferred_exercises: input.preferredExercises ?? [],
       excluded_exercises: input.excludedExercises ?? [],
       language: input.language ?? 'en',
+      ...toPythonExerciseCatalog(input.exerciseCatalog),
       ...(model ? { model } : {}),
     }).then(toThread);
   }

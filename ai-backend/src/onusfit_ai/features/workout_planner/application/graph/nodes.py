@@ -10,7 +10,10 @@ from onusfit_ai.features.workout_planner.application.context import WorkoutConte
 from onusfit_ai.features.workout_planner.application.generator import WorkoutPlanGenerator
 from onusfit_ai.features.workout_planner.application.graph.state import WorkoutPlannerGraphState
 from onusfit_ai.features.workout_planner.application.graph.telemetry import WorkoutPlannerTelemetry
-from onusfit_ai.features.workout_planner.application.grounding import ExerciseCatalogIndex
+from onusfit_ai.features.workout_planner.application.grounding import (
+    ExerciseCatalogIndex,
+    index_for_request,
+)
 from onusfit_ai.features.workout_planner.domain.review import (
     PlanReviewDecision,
     ReviewDecisionKind,
@@ -87,8 +90,8 @@ async def retrieve_exercises_node(
 ) -> dict[str, Any]:
     """Node 3: Retrieve and ground matching exercises from catalog."""
     t0 = time.time()
-    index = catalog_index or ExerciseCatalogIndex()
     req = state["request"]
+    index = index_for_request(req.exercise_catalog, catalog_index)
     matched = index.filter_exercises(
         available_equipment=req.available_equipment,
         limitations=req.physical_limitations,
@@ -152,7 +155,7 @@ async def validate_plan_node(
     t0 = time.time()
     plan = state["generated_plan"]
     req = state["request"]
-    index = catalog_index or ExerciseCatalogIndex()
+    index = index_for_request(req.exercise_catalog, catalog_index)
     valid_ids = index.get_all_ids()
 
     if plan is None:
@@ -194,14 +197,22 @@ async def repair_plan_node(
     if plan is not None and val is not None:
         repaired_plan = gen._repair_plan(plan, val.errors, req, retrieved)
         repaired_val = validate_plan_safety(
-            repaired_plan, req, valid_catalog_ids=gen.catalog_index.get_all_ids()
+            repaired_plan,
+            req,
+            valid_catalog_ids=index_for_request(
+                req.exercise_catalog, gen.catalog_index
+            ).get_all_ids(),
         )
         repaired_val.repaired = True
     else:
         ctx = state.get("context") or await WorkoutContextAssembler.assemble_context(req)
         repaired_plan = gen.generate_deterministic_plan(req, ctx)
         repaired_val = validate_plan_safety(
-            repaired_plan, req, valid_catalog_ids=gen.catalog_index.get_all_ids()
+            repaired_plan,
+            req,
+            valid_catalog_ids=index_for_request(
+                req.exercise_catalog, gen.catalog_index
+            ).get_all_ids(),
         )
         repaired_val.repaired = True
 

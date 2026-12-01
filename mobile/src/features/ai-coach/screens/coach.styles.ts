@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { GLASS_MAX_LAYOUT_WIDTH, type GlassTheme } from '@/shared/theme/glass';
+import { GLASS_MAX_LAYOUT_WIDTH, glassAccents, type GlassTheme } from '@/shared/theme/glass';
 import { useGlassStyles, type DesignUnit } from '@/shared/theme/use-glass';
 import { glassSurface } from '@/shared/components/glass/glass.styles';
 
@@ -33,7 +33,7 @@ function createCoachStyles(u: DesignUnit, p: GlassTheme) {
       borderRadius: u(12),
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(255, 178, 30, 0.14)',
+      backgroundColor: 'rgba(61, 169, 245, 0.14)',
     },
     subtitle: { maxWidth: '58%' },
     greeting: { fontSize: u(22), lineHeight: u(27), fontWeight: '700', color: p.ink, marginTop: u(16) },
@@ -112,6 +112,12 @@ function createCoachStyles(u: DesignUnit, p: GlassTheme) {
     },
     input: { flex: 1, minHeight: u(40), fontSize: u(12), color: p.ink, paddingVertical: u(6) },
     mic: { width: u(34), height: u(34), borderRadius: u(17), alignItems: 'center', justifyContent: 'center' },
-    send: { width: u(44), height: u(44), alignItems: 'center', justifyContent: 'center' },
+    send: { width: u(38), height: u(38), alignItems: 'center', justifyContent: 'center' },
+    // Dictation (recording / transcribing) state inside the input pill
+    recCancel: { marginLeft: -u(9), backgroundColor: p.shade(0.5) },
+    recBody: { flex: 1, minHeight: u(40), flexDirection: 'row', alignItems: 'center', gap: u(8) },
+    recLabel: { flex: 1, fontSize: u(12), color: p.muted },
+    recClock: { fontSize: u(12), fontWeight: '600', color: p.ink, fontVariant: ['tabular-nums'] },
+    recDone: { backgroundColor: `${glassAccents.amber}2E` },
   });
 }

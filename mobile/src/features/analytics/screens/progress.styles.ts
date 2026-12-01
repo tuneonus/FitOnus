@@ -111,7 +111,7 @@ function createProgressStyles(u: DesignUnit, p: GlassTheme) {
     comparePrevious: { minWidth: u(62), textAlign: 'right', fontSize: u(10.5), color: p.muted },
 
     // AI insights
-    insights: { ...glass, padding: u(12), borderColor: 'rgba(255, 170, 40, 0.5)', gap: u(9) },
+    insights: { ...glass, padding: u(12), borderColor: 'rgba(61, 169, 245, 0.5)', gap: u(9) },
     insight: {
       flexDirection: 'row',
       alignItems: 'center',

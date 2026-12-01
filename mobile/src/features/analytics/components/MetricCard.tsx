@@ -85,11 +85,11 @@ export function MetricCard(props: Props) {
               <View style={s.deltaRow}>
                 <View style={[s.deltaPill, { backgroundColor: props.improving ? p.goodSoft : 'rgba(255, 178, 30, 0.16)' }]}>
                   {props.delta < 0 ? (
-                    <ArrowDown size={u(12)} color={props.improving ? p.good : p.amber} strokeWidth={2.6} />
+                    <ArrowDown size={u(12)} color={props.improving ? p.good : p.warnText} strokeWidth={2.6} />
                   ) : (
-                    <ArrowUp size={u(12)} color={props.improving ? p.good : p.amber} strokeWidth={2.6} />
+                    <ArrowUp size={u(12)} color={props.improving ? p.good : p.warnText} strokeWidth={2.6} />
                   )}
-                  <Text style={[s.deltaText, { color: props.improving ? p.good : p.amber }]}>{props.deltaText}</Text>
+                  <Text style={[s.deltaText, { color: props.improving ? p.good : p.warnText }]}>{props.deltaText}</Text>
                 </View>
                 {firstLabel ? <Text style={s.deltaSince}>since {firstLabel}</Text> : null}
               </View>

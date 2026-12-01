@@ -28,9 +28,9 @@ thresholds at 80, 90 and 100 percent, and feature weights at Chat 1, Voice Meal 
 Future changes to these values and switches use the same audited Admin Panel/API; no rebuild is required.
 
 All windows use UTC: daily resets at 00:00 UTC, weekly on Monday at 00:00 UTC, monthly on the first at 00:00 UTC.
-Mobile renders reset timestamps in the device timezone with an offset. It displays daily/weekly percentages,
-Free as Standard AI usage, and paid-plan ratios calculated from live enforced plan policies. Missing, disabled or
-zero Free baselines produce no invented ratio. The plan catalogue and usage refresh on mount/focus and every minute.
+Mobile renders reset timestamps in the device timezone with an offset. It displays daily/weekly percentages and,
+on Choose Your Plan, each paid plan's multiplier against the tier below it (Plus against Free, Pro against Plus),
+calculated from live enforced plan policies. A missing, disabled or zero baseline produces no invented multiplier. The plan catalogue and usage refresh on mount/focus and every minute.
 
 Disabling enforcement retains the policy, threshold configuration and consumption history, and disables member
 overrides for that period. Re-enabling checks all consumption already recorded in the current window. Removing a

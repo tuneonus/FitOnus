@@ -37,7 +37,7 @@ export function Card({
     borderColor = 'rgba(150, 172, 210, 0.22)';
   } else if (tone === 'accent') {
     bgColor = colors.accentSoft;
-    borderColor = 'rgba(255, 170, 40, 0.4)';
+    borderColor = 'rgba(61, 169, 245, 0.4)';
   }
 
   return (
