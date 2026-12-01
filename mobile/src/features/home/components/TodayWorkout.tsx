@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
+import { useHoldWhileLeaving } from '@/app/navigation/useHoldWhileLeaving';
 import { usePlannedWorkout } from '@/features/workouts/hooks/use-planned-workout';
 import { useWorkoutStore } from '@/features/workouts/store/workoutStore';
 import { useHomeStyles } from '../screens/home.styles';
@@ -29,7 +30,8 @@ export function TodayWorkout() {
   // Always the dark palette: this is a dark photo card in both themes (see home.styles).
   const g = darkGlassTheme;
   const plannedSession = useWorkoutStore((s) => s.plannedSession);
-  const todayStatus = useWorkoutStore((s) => s.todayStatus);
+  // Starting a session flips the status at once; keep the card as it was until Home has slid out of view.
+  const [todayStatus, holdStatus] = useHoldWhileLeaving(useWorkoutStore((s) => s.todayStatus));
   const startSession = useWorkoutStore((s) => s.startSession);
   const lastCompleted = useWorkoutStore((s) => s.lastCompleted);
   const completed = todayStatus === 'completed' && lastCompleted !== null;
@@ -80,6 +82,7 @@ export function TodayWorkout() {
     if (completed) return navigate('workoutComplete');
     if (inProgress) return navigate('activeWorkout');
     if (!hasExercises) return navigate('workoutGenerator');
+    holdStatus();
     startSession();
     navigate('activeWorkout');
   };

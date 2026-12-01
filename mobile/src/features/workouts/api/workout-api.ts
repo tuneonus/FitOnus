@@ -34,6 +34,20 @@ export interface WorkoutSessionsParams {
   limit?: number;
 }
 
+/**
+ * The backend accepts `rpe` only as an omitted field or an integer from 1 to 10; `null` fails
+ * validation with a 400. Queued offline sessions may still hold `rpe: null`, so clean it here.
+ */
+export function toSessionRequestBody(payload: SaveWorkoutSessionInput): SaveWorkoutSessionInput {
+  return {
+    ...payload,
+    sets: payload.sets.map(({ rpe, ...set }) => {
+      const validRpe = typeof rpe === 'number' && Number.isInteger(rpe) && rpe >= 1 && rpe <= 10;
+      return validRpe ? { ...set, rpe } : set;
+    }),
+  };
+}
+
 /** An exercise as the API sends it (backend `exerciseViewSchema`); fields added later are optional. */
 interface ExerciseWire {
   id: string;
@@ -183,7 +197,9 @@ export const workoutApi = {
       headers['Idempotency-Key'] = idempotencyKey || payload.clientSessionId;
     }
 
-    const res = await apiClient.post('/workouts/sessions', payload, { headers });
+    const res = await apiClient.post('/workouts/sessions', toSessionRequestBody(payload), {
+      headers,
+    });
     return res.data?.data;
   },
 

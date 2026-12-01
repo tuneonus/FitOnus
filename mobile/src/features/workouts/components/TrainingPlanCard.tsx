@@ -3,6 +3,7 @@ import { View, Text, Pressable } from 'react-native';
 import { Image } from 'expo-image';
 import { CalendarDays, CircleCheck, Dumbbell, List, Play } from 'lucide-react-native';
 import { useNavigation } from '@/app/navigation/NavigationContext';
+import { useHoldWhileLeaving } from '@/app/navigation/useHoldWhileLeaving';
 import { GlassBar, GlassGradient, PillGradient } from '@/shared/components/glass';
 import { usePlannedWorkout } from '../hooks/use-planned-workout';
 import { useWorkoutStore } from '../store/workoutStore';
@@ -17,7 +18,8 @@ export function TrainingPlanCard() {
   const { s, u, g: p } = useTrainingStyles();
   const { navigate } = useNavigation();
   const plannedSession = useWorkoutStore((st) => st.plannedSession);
-  const todayStatus = useWorkoutStore((st) => st.todayStatus);
+  // Starting a session flips the status at once; keep the card as it was until Training has slid out of view.
+  const [todayStatus, holdStatus] = useHoldWhileLeaving(useWorkoutStore((st) => st.todayStatus));
   const startSession = useWorkoutStore((st) => st.startSession);
   const getExerciseById = useWorkoutStore((st) => st.getExerciseById);
   const lastCompleted = useWorkoutStore((st) => st.lastCompleted);
@@ -64,6 +66,7 @@ export function TrainingPlanCard() {
     if (completed) return navigate('workoutComplete');
     if (inProgress) return navigate('activeWorkout');
     if (!hasExercises) return navigate('workoutGenerator');
+    holdStatus();
     startSession();
     navigate('activeWorkout');
   };

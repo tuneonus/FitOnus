@@ -285,7 +285,7 @@ export const useWorkoutStore = create<WorkoutState>((storeSet, get) => {
               weightKg: Number(s.weightKg ?? s.weight) || 0,
               reps: Number(s.reps) || 1,
               isWarmup: Boolean(s.isWarmup),
-              rpe: s.rpe ?? null,
+              ...(s.rpe != null ? { rpe: s.rpe } : {}),
             })),
         );
 
