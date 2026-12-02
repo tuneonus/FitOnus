@@ -93,12 +93,13 @@ export class TestGeminiConnectionUseCase {
     }
 
     const startTime = Date.now();
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     try {
       const client = new GoogleGenAI({ apiKey: keyToTest });
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      timeoutId = setTimeout(() => controller.abort(), 10000);
 
       const responsePromise = client.models.generateContent({
         model: modelToUse,
@@ -114,7 +115,6 @@ export class TestGeminiConnectionUseCase {
         }),
       ]);
 
-      clearTimeout(timeoutId);
       const latencyMs = Date.now() - startTime;
 
       let successMessage = `Successfully connected to Google Gemini via ${modelToUse} (${latencyMs}ms)`;
@@ -162,6 +162,12 @@ export class TestGeminiConnectionUseCase {
       ) {
         userFriendlyMessage = 'Connection test timed out after 10 seconds. Check network connectivity.';
       } else if (
+        rawError.includes('User location is not supported') ||
+        rawError.includes('FAILED_PRECONDITION')
+      ) {
+        userFriendlyMessage =
+          'Gemini API rejected the backend server location. Deploy the backend in a supported region (e.g., US) or link Cloud Billing to your Google AI Studio project.';
+      } else if (
         rawError.includes('503') ||
         rawError.includes('UNAVAILABLE') ||
         rawError.includes('fetch failed')
@@ -178,6 +184,10 @@ export class TestGeminiConnectionUseCase {
         message: userFriendlyMessage,
         error: rawError,
       };
+    } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
     }
   }
 }

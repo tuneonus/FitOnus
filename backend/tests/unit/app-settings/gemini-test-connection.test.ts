@@ -39,6 +39,11 @@ vi.mock('@google/genai', () => {
             if (this.apiKey === 'RATE_LIMITED_KEY') {
               throw new Error('RESOURCE_EXHAUSTED: Daily quota exceeded');
             }
+            if (this.apiKey === 'UNSUPPORTED_LOCATION_KEY') {
+              throw new Error(
+                '{"error":{"code":400,"message":"User location is not supported for the API use.","status":"FAILED_PRECONDITION"}}',
+              );
+            }
             if (params.model === 'UNSUPPORTED_MODEL') {
               throw new Error('NOT_FOUND: models/UNSUPPORTED_MODEL is not found');
             }
@@ -254,6 +259,22 @@ describe('TestGeminiConnectionUseCase & API Contract Suite', () => {
 
     expect(result.success).toBe(false);
     expect(result.message).toContain('Gemini daily free tier quota exhausted');
+  });
+
+  it('7b. maps unsupported server location (FAILED_PRECONDITION) to an actionable message', async () => {
+    const useCase = new TestGeminiConnectionUseCase({
+      repo,
+      encryptionKey: TEST_SECRET,
+    });
+
+    const result = await useCase.execute(TEST_ACTOR, {
+      apiKey: 'UNSUPPORTED_LOCATION_KEY',
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.keySource).toBe('candidate');
+    expect(result.message).toContain('Gemini API rejected the backend server location');
+    expect(result.error).toContain('FAILED_PRECONDITION');
   });
 
   it('8. priority resolution respects explicit model over database default', async () => {
