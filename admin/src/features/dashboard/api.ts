@@ -18,12 +18,14 @@ export const dashboardApi = {
   },
 
   async getEnhancedDashboard(timeframe?: DashboardTimeframe): Promise<EnhancedDashboardData> {
-    const [userRes, workoutRes, nutritionRes, challengesRes] = await Promise.allSettled([
-      dashboardApi.getStats(timeframe),
-      workoutsApi.getWorkoutStats(),
-      nutritionApi.getStats(),
-      challengesApi.listChallenges(),
-    ]);
+    const [userRes, workoutRes, nutritionRes, challengesRes, challengeStatsRes] =
+      await Promise.allSettled([
+        dashboardApi.getStats(timeframe),
+        workoutsApi.getWorkoutStats(),
+        nutritionApi.getStats(),
+        challengesApi.listChallenges(),
+        challengesApi.getStats(),
+      ]);
 
     if (userRes.status === 'rejected') {
       throw userRes.reason instanceof Error
@@ -53,7 +55,10 @@ export const dashboardApi = {
 
     const challenges =
       challengesRes.status === 'fulfilled' ? challengesRes.value : null;
-    if (challengesRes.status === 'rejected') {
+    const challengeStats =
+      challengeStatsRes.status === 'fulfilled' ? challengeStatsRes.value : null;
+
+    if (challengesRes.status === 'rejected' && challengeStatsRes.status === 'rejected') {
       errors.challenges =
         challengesRes.reason instanceof Error
           ? challengesRes.reason.message
@@ -65,6 +70,7 @@ export const dashboardApi = {
       workoutStats,
       nutritionStats,
       challenges,
+      challengeStats,
       errors,
     };
   },

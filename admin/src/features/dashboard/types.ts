@@ -1,6 +1,6 @@
 import type { WorkoutStats } from '@/features/workouts/types';
 import type { NutritionCatalogStats } from '@/features/nutrition/types';
-import type { Challenge } from '@/features/challenges/types';
+import type { AdminChallengeStats, Challenge } from '@/features/challenges/types';
 
 export interface RegistrationTrendPoint {
   date: string;
@@ -39,6 +39,7 @@ export interface EnhancedDashboardData {
   workoutStats: WorkoutStats | null;
   nutritionStats: NutritionCatalogStats | null;
   challenges: Challenge[] | null;
+  challengeStats?: AdminChallengeStats | null;
   errors: {
     workouts?: string;
     nutrition?: string;

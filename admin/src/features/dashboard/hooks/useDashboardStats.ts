@@ -12,6 +12,7 @@ export const DEFAULT_DASHBOARD_TIMEFRAME: DashboardTimeframe = '7d';
 
 export function useDashboardStats() {
   const [data, setData] = useState<EnhancedDashboardData | null>(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,8 +32,10 @@ export function useDashboardStats() {
     createTimeframeSwitcher({
       initial: DEFAULT_DASHBOARD_TIMEFRAME,
       fetchStats: (timeframe) => dashboardApi.getStats(timeframe),
-      onStats: (userStats) =>
-        setData((previous) => (previous ? { ...previous, userStats } : previous)),
+      onStats: (userStats) => {
+        setData((previous) => (previous ? { ...previous, userStats } : previous));
+        setLastUpdatedAt(new Date());
+      },
       onState: setSwitcherState,
     }),
   );
@@ -49,6 +52,7 @@ export function useDashboardStats() {
         // The admin switched timeframe while this was loading: these stats are for the old one.
         if (switcher.getState().loaded !== timeframe) return;
         setData(result);
+        setLastUpdatedAt(new Date());
         if (!opts.silent) {
           setError(null);
         }
@@ -74,6 +78,7 @@ export function useDashboardStats() {
       .then((res) => {
         if (isMounted) {
           setData(res);
+          setLastUpdatedAt(new Date());
           setError(null);
         }
       })
@@ -112,6 +117,7 @@ export function useDashboardStats() {
 
   return {
     data,
+    lastUpdatedAt,
     /** What the selector shows as chosen. */
     timeframe: switcherState.selected,
     /** The timeframe the stats on screen were requested for; labels and totals follow this one. */
@@ -119,6 +125,7 @@ export function useDashboardStats() {
     setTimeframe,
     isLoading,
     isRefreshing: isRefreshing || switcherState.isSwitching,
+    isSwitchingTimeframe: switcherState.isSwitching,
     error,
     /** Why the last timeframe switch failed (the selection has already reverted), or null. */
     timeframeError: switcherState.error,
