@@ -31,6 +31,8 @@ class Settings:
     service_jwt_secret: str | None
     service_jwt_issuer: str
     service_jwt_audience: str
+    # Optional shared secret when routing Gemini calls through the Vercel US proxy
+    gemini_proxy_secret: str | None = None
     # Node.js API Gateway (for internal tool calls)
     node_api_url: str = "http://127.0.0.1:3000"
     # Model Context Protocol (Phase 12)
@@ -86,6 +88,7 @@ def get_settings() -> Settings:
         log_level=(os.environ.get("LOG_LEVEL") or "INFO").strip().upper(),
         log_format=(os.environ.get("LOG_FORMAT") or "json").strip().lower(),
         gemini_api_key=_clean(os.environ.get("GEMINI_API_KEY")),
+        gemini_proxy_secret=_clean(os.environ.get("GEMINI_PROXY_SECRET")),
         gemini_attempt_timeout_s=float(os.environ.get("GEMINI_ATTEMPT_TIMEOUT_S", "20")),
         service_jwt_secret=_clean(os.environ.get("AI_SERVICE_JWT_SECRET")),
         service_jwt_issuer=os.environ.get("AI_SERVICE_JWT_ISSUER", "onusfit-node-api"),

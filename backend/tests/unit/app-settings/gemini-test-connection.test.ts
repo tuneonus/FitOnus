@@ -27,12 +27,19 @@ vi.mock('@google/genai', () => {
   return {
     GoogleGenAI: class MockGoogleGenAI {
       apiKey: string;
+      httpOptions?: { headers?: Record<string, string> };
       models: { generateContent: any };
 
-      constructor(opts: { apiKey: string }) {
+      constructor(opts: { apiKey: string; httpOptions?: { headers?: Record<string, string> } }) {
         this.apiKey = opts.apiKey;
+        this.httpOptions = opts.httpOptions;
         this.models = {
           generateContent: vi.fn().mockImplementation(async (params: { model: string; contents: string }) => {
+            if (this.apiKey === 'PROXY_SECRET_REQUIRED') {
+              if (this.httpOptions?.headers?.['x-gemini-proxy-secret'] !== 'expected-proxy-secret') {
+                throw new Error('401 Unauthorized Gemini proxy request.');
+              }
+            }
             if (this.apiKey === 'INVALID_KEY') {
               throw new Error('API_KEY_INVALID: API key not valid');
             }
@@ -275,6 +282,21 @@ describe('TestGeminiConnectionUseCase & API Contract Suite', () => {
     expect(result.keySource).toBe('candidate');
     expect(result.message).toContain('Gemini API rejected the backend server location');
     expect(result.error).toContain('FAILED_PRECONDITION');
+  });
+
+  it('7c. forwards optional proxySecret via x-gemini-proxy-secret header', async () => {
+    const useCase = new TestGeminiConnectionUseCase({
+      repo,
+      encryptionKey: TEST_SECRET,
+      proxySecret: 'expected-proxy-secret',
+    });
+
+    const result = await useCase.execute(TEST_ACTOR, {
+      apiKey: 'PROXY_SECRET_REQUIRED',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.keySource).toBe('candidate');
   });
 
   it('8. priority resolution respects explicit model over database default', async () => {
