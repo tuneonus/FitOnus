@@ -376,6 +376,17 @@ def _fingerprint_request(
     return hasher.hexdigest()
 
 
+def build_genai_client(api_key: str, *, proxy_secret: str | None = None) -> genai.Client:
+    """Construct a Google GenAI SDK client, attaching the optional US proxy secret header."""
+    secret = (proxy_secret or "").strip()
+    if secret:
+        return genai.Client(
+            api_key=api_key,
+            http_options={"headers": {"x-gemini-proxy-secret": secret}},
+        )
+    return genai.Client(api_key=api_key)
+
+
 class GeminiClient:
     """The real `TextGenerator` (Protocol: ports.py; FastAPI wiring: dependencies.py)."""
 
@@ -384,12 +395,14 @@ class GeminiClient:
         api_key: str | None,
         *,
         attempt_timeout_s: float = 20.0,
+        proxy_secret: str | None = None,
         sdk_client: Any | None = None,
         cooldown: ModelCooldown | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._api_key = api_key
         self._attempt_timeout_s = attempt_timeout_s
+        self._proxy_secret = proxy_secret
         self._sdk = sdk_client  # injected in tests; created lazily from the key otherwise
         self._cooldown = cooldown or ModelCooldown(clock)
         self._clock = clock
@@ -404,7 +417,7 @@ class GeminiClient:
                     message="Gemini API key is not configured on the AI backend.",
                     dispatched=False,
                 )
-            self._sdk = genai.Client(api_key=self._api_key)
+            self._sdk = build_genai_client(self._api_key, proxy_secret=self._proxy_secret)
         return self._sdk
 
     async def generate_text(

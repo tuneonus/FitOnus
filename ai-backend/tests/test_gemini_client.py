@@ -12,7 +12,7 @@ from onusfit_ai.shared.llm.errors import (
     ModelCooldown,
     classify_gemini_error,
 )
-from onusfit_ai.shared.llm.gemini import GeminiClient
+from onusfit_ai.shared.llm.gemini import GeminiClient, build_genai_client
 from onusfit_ai.shared.llm.ports import MediaInput
 
 
@@ -552,3 +552,22 @@ async def test_cancelling_one_coalesced_waiter_preserves_surviving_waiter_and_ca
     with pytest.raises(asyncio.CancelledError):
         await solo
     assert cancelled.is_set()
+
+
+def test_build_genai_client_attaches_proxy_secret_when_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: list[dict[str, Any]] = []
+
+    def fake_client(**kwargs: Any) -> str:
+        captured.append(kwargs)
+        return "sdk"
+
+    monkeypatch.setattr("onusfit_ai.shared.llm.gemini.genai.Client", fake_client)
+
+    assert build_genai_client("test-key") == "sdk"
+    assert captured[-1] == {"api_key": "test-key"}
+
+    assert build_genai_client("test-key", proxy_secret="my-secret") == "sdk"
+    assert captured[-1] == {
+        "api_key": "test-key",
+        "http_options": {"headers": {"x-gemini-proxy-secret": "my-secret"}},
+    }

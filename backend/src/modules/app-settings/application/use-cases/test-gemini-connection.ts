@@ -26,6 +26,7 @@ export interface TestGeminiConnectionDeps {
   encryptionKey: string;
   fallbackApiKey?: string;
   fallbackModel?: string;
+  proxySecret?: string;
 }
 
 export class TestGeminiConnectionUseCase {
@@ -96,7 +97,11 @@ export class TestGeminiConnectionUseCase {
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     try {
-      const client = new GoogleGenAI({ apiKey: keyToTest });
+      const proxySecret = this.deps.proxySecret?.trim();
+      const client = new GoogleGenAI({
+        apiKey: keyToTest,
+        ...(proxySecret ? { httpOptions: { headers: { 'x-gemini-proxy-secret': proxySecret } } } : {}),
+      });
 
       const controller = new AbortController();
       timeoutId = setTimeout(() => controller.abort(), 10000);
