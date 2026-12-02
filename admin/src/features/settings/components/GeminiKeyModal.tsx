@@ -138,7 +138,7 @@ export function GeminiKeyModal({
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-ink-300 flex items-center justify-between">
             <span>New Gemini API Key</span>
-            <span className="text-[11px] text-ink-500">Starts with AIzaSy...</span>
+            <span className="text-[11px] text-ink-500">Starts with AIzaSy... or AQ....</span>
           </label>
           <div className="relative">
             <input
