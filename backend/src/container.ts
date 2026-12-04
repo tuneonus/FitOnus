@@ -287,7 +287,6 @@ export function createContainer(
     encryptionKey: process.env.AI_ENCRYPTION_KEY || config.security.hmacSecret,
     fallbackApiKey: config.gemini.apiKey,
     fallbackModel: config.gemini.fallbackModel,
-    ...(config.gemini.proxySecret ? { geminiProxySecret: config.gemini.proxySecret } : {}),
     ...(redis ? { aiRateLimitStore: new RedisAiRateLimitStore(redis) } : {}),
     aiAllowance: subscriptions.allowance,
   });
