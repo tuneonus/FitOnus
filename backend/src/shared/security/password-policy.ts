@@ -1,7 +1,7 @@
 import { AppError } from '../errors/app-error.js';
 
-/** NIST SP 800-63B style: length-based, no composition rules, long passphrases allowed. */
-export const PASSWORD_MIN_LENGTH = 12;
+/** Length-based password policy: minimum 8 characters, no composition rules. */
+export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
 export function assertPasswordPolicy(password: string): void {

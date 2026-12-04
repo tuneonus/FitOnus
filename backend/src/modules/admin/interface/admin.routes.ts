@@ -104,7 +104,7 @@ export function createAdminRoutes(
         path: '/auth/change-password',
         summary: 'Admin Password Change',
         description:
-          'Changes the authenticated administrator password, enforces minimum 12-char policy, revokes other sessions, and logs an audit event.',
+          'Changes the authenticated administrator password, enforces minimum 8-char policy, revokes other sessions, and logs an audit event.',
         tags,
         access: { kind: 'permission', permission: 'admin:access' },
         middleware: [limiters.sensitive],

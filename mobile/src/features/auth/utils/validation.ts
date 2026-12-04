@@ -8,18 +8,21 @@ export const RESEND_COOLDOWN_SECONDS = 60;
 export const isValidEmail = (email: string) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
 export function passwordStrength(password: string) {
   const checks = [
-    { label: 'At least 12 characters', ok: password.length >= 12 },
-    { label: 'One number', ok: /\d/.test(password) },
-    { label: 'One uppercase letter', ok: /[A-Z]/.test(password) },
+    { label: `At least ${PASSWORD_MIN_LENGTH} characters`, ok: password.length >= PASSWORD_MIN_LENGTH },
+    { label: 'Add a number (optional)', ok: /\d/.test(password) },
+    { label: 'Add an uppercase letter (optional)', ok: /[A-Z]/.test(password) },
   ];
 
   const score = checks.filter((c) => c.ok).length;
   return {
     checks,
     score,
-    label: ['Too weak', 'Weak', 'Good', 'Strong'][score],
+    label: ['Too short', 'Okay', 'Good', 'Strong'][score],
   };
 }
 

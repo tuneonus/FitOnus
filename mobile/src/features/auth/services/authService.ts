@@ -1,6 +1,6 @@
 import { AuthService } from './auth-service';
 import { AuthRepository } from '../api/auth-repository';
-import { isValidEmail, isValidOtp } from '../utils/validation';
+import { isValidEmail, isValidOtp, PASSWORD_MIN_LENGTH } from '../utils/validation';
 
 /**
  * Auth service bridge connecting UI screens to the production AuthService / backend API.
@@ -78,8 +78,8 @@ export const authService = {
       if (!isValidOtp(otp)) {
         return { ok: false, error: 'Enter the 6-digit code from your email.' };
       }
-      if (newPassword.length < 12) {
-        return { ok: false, error: 'Password must be at least 12 characters.' };
+      if (newPassword.length < PASSWORD_MIN_LENGTH) {
+        return { ok: false, error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters.` };
       }
       const res = await AuthRepository.resetPassword({ email, otp, newPassword });
       return { ok: true, message: res?.message };

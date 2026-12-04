@@ -6,6 +6,7 @@ import { Button } from '@/shared/components/ui/Button';
 import { StatusBanner } from '@/shared/components/ui/StatusBanner';
 import { PasswordField } from '@/features/auth/components/PasswordField';
 import { PasswordStrength } from '@/features/auth/components/PasswordStrength';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/features/auth/utils/validation';
 import { AuthService } from '@/features/auth/services/auth-service';
 import { showToast } from '@/shared/stores/toastStore';
 import { useTheme } from '@/hooks/use-theme';
@@ -35,10 +36,12 @@ export function ChangePasswordScreen() {
 
     if (!newPassword) {
       nextErrors.new = 'Enter a new password.';
-    } else if (newPassword.length < 12) {
-      nextErrors.new = 'Password must be at least 12 characters.';
-    } else if (newPassword.length > 128) {
-      nextErrors.new = 'Password must be no more than 128 characters.';
+    } else if (newPassword.length < PASSWORD_MIN_LENGTH) {
+      nextErrors.new = `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`;
+    } else if (newPassword.length > PASSWORD_MAX_LENGTH) {
+      nextErrors.new = `Password must be no more than ${PASSWORD_MAX_LENGTH} characters.`;
+    } else if (!newPassword.trim()) {
+      nextErrors.new = 'Password cannot be only spaces.';
     } else if (currentPassword && newPassword === currentPassword) {
       nextErrors.new = 'New password must be different from current password.';
     }
@@ -76,7 +79,7 @@ export function ChangePasswordScreen() {
       contentContainerStyle={styles.container}
     >
       <Text style={[styles.description, { color: colors.muted }]}>
-        Choose a secure password of at least 12 characters. For your security, other active sessions will be signed out.
+        Choose a secure password of at least {PASSWORD_MIN_LENGTH} characters. For your security, other active sessions will be signed out.
       </Text>
 
       {serverError ? (
@@ -110,7 +113,7 @@ export function ChangePasswordScreen() {
               if (errors.new) setErrors((prev) => ({ ...prev, new: undefined }));
               if (serverError) setServerError(null);
             }}
-            placeholder="At least 12 characters"
+            placeholder={`At least ${PASSWORD_MIN_LENGTH} characters`}
             error={errors.new}
           />
           <PasswordStrength password={newPassword} />

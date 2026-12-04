@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idParamsSchema, paginationQuerySchema } from '../../../shared/http/schemas.js';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../shared/security/password-policy.js';
 
 export const adminLoginRequest = {
   body: z.strictObject({
@@ -35,8 +36,8 @@ export const adminChangePasswordRequest = {
     currentPassword: z.string().min(1, 'Current password is required').max(1_024),
     newPassword: z
       .string()
-      .min(12, 'Password must be at least 12 characters.')
-      .max(128, 'Password must be at most 128 characters.'),
+      .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`)
+      .max(PASSWORD_MAX_LENGTH, `Password must be at most ${PASSWORD_MAX_LENGTH} characters.`),
   }),
 };
 

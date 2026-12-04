@@ -69,14 +69,14 @@ describe('Admin Foundation & UI Quality — Phase 10.2A Tests', () => {
     assert.equal(getAriaRole('info'), 'status');
   });
 
-  // 4. Admin Password Security: Minimum 12 characters validation
-  it('4. Admin Password Validation: enforces minimum 12 characters length policy', () => {
-    const validateLength = (pwd: string): boolean => pwd.length >= 12;
+  // 4. Admin Password Security: Minimum 8 characters validation
+  it('4. Admin Password Validation: enforces minimum 8 characters length policy', () => {
+    const validateLength = (pwd: string): boolean => pwd.length >= 8;
 
     assert.equal(validateLength(''), false);
-    assert.equal(validateLength('12345678'), false);
-    assert.equal(validateLength('FitOnus1234'), false); // 11 chars
-    assert.equal(validateLength('FitOnus12345'), true);  // 12 chars
+    assert.equal(validateLength('1234567'), false);
+    assert.equal(validateLength('12345678'), true);
+    assert.equal(validateLength('FitOnus1234'), true);
     assert.equal(validateLength('SuperSecurePassword2026!'), true);
   });
 
@@ -114,7 +114,7 @@ describe('Admin Foundation & UI Quality — Phase 10.2A Tests', () => {
     const canSubmit = (state: PasswordChangeFormState): boolean => {
       if (state.isSubmitting) return false;
       const hasCurrent = state.currentPassword.trim().length > 0;
-      const validLen = state.newPassword.length >= 12;
+      const validLen = state.newPassword.length >= 8;
       const match = state.newPassword === state.confirmPassword;
       const diff = state.newPassword !== state.currentPassword;
       return hasCurrent && validLen && match && diff;

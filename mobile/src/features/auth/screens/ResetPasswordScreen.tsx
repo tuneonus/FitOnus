@@ -8,7 +8,14 @@ import { StatusBanner } from '../../../shared/components/ui/StatusBanner';
 import { PasswordField } from '../components/PasswordField';
 import { PasswordStrength } from '../components/PasswordStrength';
 import { authService } from '../services/authService';
-import { isValidEmail, isValidOtp, OTP_LENGTH, passwordStrength, sanitizeOtp } from '../utils/validation';
+import {
+  isValidEmail,
+  isValidOtp,
+  OTP_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  sanitizeOtp,
+} from '../utils/validation';
 import { useTheme } from '@/hooks/use-theme';
 import { AuthHeader } from '../components/AuthHeader';
 
@@ -27,7 +34,10 @@ export function ResetPasswordScreen() {
 
   const emailInvalid = !isValidEmail(email);
   const otpInvalid = !isValidOtp(otp);
-  const weak = passwordStrength(password).score < 3 || password.length < 12;
+  const weak =
+    password.length < PASSWORD_MIN_LENGTH ||
+    password.length > PASSWORD_MAX_LENGTH ||
+    !password.trim();
   const mismatch = confirm !== password;
 
   const handleSubmit = async () => {
@@ -108,7 +118,7 @@ export function ResetPasswordScreen() {
                 setApiError(null);
               }}
               error={
-                submitted && weak ? 'Password must be at least 12 characters and meet strength requirements.' : undefined
+                submitted && weak ? `Password must be at least ${PASSWORD_MIN_LENGTH} characters.` : undefined
               }
             />
             <PasswordStrength password={password} />

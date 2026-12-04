@@ -9,7 +9,11 @@ import { LoginLayout } from '../components/LoginLayout';
 import { LoginArrow, LoginGradient } from '../components/login-artwork';
 import { PasswordStrength } from '../components/PasswordStrength';
 import { authService } from '../services/authService';
-import { isValidEmail, passwordStrength } from '../utils/validation';
+import {
+  isValidEmail,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from '../utils/validation';
 import { useLoginTheme } from './login.styles';
 
 /** Account creation on the same glass canvas as Login; the signup flow and its rules are unchanged. */
@@ -29,16 +33,18 @@ export function SignupScreen() {
   const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
 
-  const strength = passwordStrength(password);
   const errors = {
     name: !name.trim() ? 'Tell us what to call you.' : undefined,
     email: !isValidEmail(email) ? 'Enter a valid email address.' : undefined,
-    password:
-      password.length > 0 && password.length < 12
-        ? 'Password must be at least 12 characters.'
-        : strength.score < 3
-          ? 'Password doesn’t meet all requirements yet.'
-          : undefined,
+    password: !password
+      ? 'Enter a password.'
+      : password.length < PASSWORD_MIN_LENGTH
+        ? `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`
+        : password.length > PASSWORD_MAX_LENGTH
+          ? `Password must be no more than ${PASSWORD_MAX_LENGTH} characters.`
+          : !password.trim()
+            ? 'Password cannot be only spaces.'
+            : undefined,
     terms: !agreed ? 'Please accept the Terms and Privacy Policy.' : undefined,
   };
   const hasErrors = Object.values(errors).some(Boolean);

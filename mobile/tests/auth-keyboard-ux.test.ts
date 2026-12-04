@@ -319,7 +319,7 @@ describe('FitOnus Auth Keyboard UX Integration', () => {
       assert.equal(validCheck.success, true);
     });
 
-    it('registerSchema enforces minimum 12 char password and matching confirmation', () => {
+    it('registerSchema enforces minimum 8 char password and matching confirmation', () => {
       const shortPass = registerSchema.safeParse({
         name: 'Alex Athlete',
         email: 'alex@fitonus.test',
@@ -331,16 +331,16 @@ describe('FitOnus Auth Keyboard UX Integration', () => {
       const mismatch = registerSchema.safeParse({
         name: 'Alex Athlete',
         email: 'alex@fitonus.test',
-        password: 'LongEnoughPassword123!',
-        confirmPassword: 'MismatchPassword123!',
+        password: 'simple88',
+        confirmPassword: 'mismatch',
       });
       assert.equal(mismatch.success, false);
 
       const valid = registerSchema.safeParse({
         name: 'Alex Athlete',
         email: 'alex@fitonus.test',
-        password: 'LongEnoughPassword123!',
-        confirmPassword: 'LongEnoughPassword123!',
+        password: 'simple88',
+        confirmPassword: 'simple88',
       });
       assert.equal(valid.success, true);
     });

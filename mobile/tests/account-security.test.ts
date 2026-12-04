@@ -36,18 +36,19 @@ describe('Phase 9.4 Mobile: Account Security, Privacy & Secure Deletion', () => 
   });
 
   describe('1. Client-Side Password Policy & Validation', () => {
-    it('enforces NIST SP 800-63B minimum length of 12 characters', () => {
+    it('enforces minimum length of 8 characters without complexity rules', () => {
       const validate = (pwd: string) => {
         if (!pwd) return 'Enter a new password.';
-        if (pwd.length < 12) return 'Password must be at least 12 characters.';
+        if (pwd.length < 8) return 'Password must be at least 8 characters.';
         if (pwd.length > 128) return 'Password must be no more than 128 characters.';
         return null;
       };
 
       assert.equal(validate(''), 'Enter a new password.');
-      assert.equal(validate('short123'), 'Password must be at least 12 characters.');
-      assert.equal(validate('11charactrs'), 'Password must be at least 12 characters.');
-      assert.equal(validate('twelve_chars'), null);
+      assert.equal(validate('short'), 'Password must be at least 8 characters.');
+      assert.equal(validate('7charac'), 'Password must be at least 8 characters.');
+      assert.equal(validate('eightchr'), null);
+      assert.equal(validate('12345678'), null);
       assert.equal(validate('a'.repeat(128)), null);
       assert.equal(validate('a'.repeat(129)), 'Password must be no more than 128 characters.');
     });
@@ -121,7 +122,7 @@ describe('Phase 9.4 Mobile: Account Security, Privacy & Secure Deletion', () => 
       };
 
       const extracted = extractApiErrorMessage(errorObj, 'Fallback error');
-      assert.equal(extracted, 'Password must be between 12 and 128 characters.');
+      assert.equal(extracted, 'Password must be between 8 and 128 characters.');
     });
   });
 
@@ -437,7 +438,7 @@ describe('Phase 9.4 Mobile: Account Security, Privacy & Secure Deletion', () => 
       });
       assert.equal(shortPassword.ok, false);
       if (!shortPassword.ok) {
-        assert.match(shortPassword.error, /at least 12 characters/i);
+        assert.match(shortPassword.error, /at least 8 characters/i);
       }
     });
   });

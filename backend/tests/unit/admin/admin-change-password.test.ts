@@ -285,21 +285,21 @@ describe('Admin Backend Security & Password Management — Phase 10.2B', () => {
     }
   });
 
-  // 6. Weak password (< 12 characters)
-  it('6. rejects weak password violating 12-character policy with PASSWORD_POLICY_VIOLATION', async () => {
+  // 6. Weak password (< 8 characters)
+  it('6. rejects weak password violating 8-character policy with PASSWORD_POLICY_VIOLATION', async () => {
     const actor = createActor({ userId: adminId, sessionId: currentSessionId, role: 'admin' });
 
     await expect(
       useCase.execute(actor, {
         currentPassword: initialPassword,
-        newPassword: 'ShortPass1!', // only 11 chars
+        newPassword: 'Short1!', // only 7 chars
       }),
     ).rejects.toThrow(AppError);
 
     try {
       await useCase.execute(actor, {
         currentPassword: initialPassword,
-        newPassword: 'ShortPass1!',
+        newPassword: 'Short1!',
       });
     } catch (err: unknown) {
       const appErr = err as AppError;
@@ -346,7 +346,7 @@ describe('Admin Backend Security & Password Management — Phase 10.2B', () => {
     });
     expect(missingCurrent.success).toBe(false);
 
-    // Too short newPassword (< 12 chars)
+    // Too short newPassword (< 8 chars)
     const shortNew = adminChangePasswordRequest.body.safeParse({
       currentPassword: 'CurrentPassword123!',
       newPassword: 'Short1!',

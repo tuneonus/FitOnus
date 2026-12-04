@@ -43,7 +43,7 @@ export function AdminAccountSettingsModal({
   const [formError, setFormError] = useState<string | null>(null);
 
   // Client-side validations
-  const isMinLength = newPassword.length >= 12;
+  const isMinLength = newPassword.length >= 8;
   const isDifferentFromCurrent =
     newPassword.length > 0 && currentPassword.length > 0 && newPassword !== currentPassword;
   const isMatching = newPassword.length > 0 && newPassword === confirmPassword;
@@ -242,7 +242,7 @@ export function AdminAccountSettingsModal({
                   type={showNew ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Minimum 12 characters"
+                  placeholder="Minimum 8 characters"
                   className="input pr-10"
                 />
                 <button
@@ -293,7 +293,7 @@ export function AdminAccountSettingsModal({
                   <div className="h-3.5 w-3.5 rounded-full border border-ink-600 shrink-0" />
                 )}
                 <span className={isMinLength ? 'text-emerald-300' : 'text-ink-400'}>
-                  At least 12 characters in length
+                  At least 8 characters in length
                 </span>
               </div>
               <div className="flex items-center gap-2">

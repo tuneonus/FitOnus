@@ -24,9 +24,9 @@ describe('Admin QA & Integration Verification — Phase 10.6 Tests', () => {
   });
 
   // 3. Password Security: Admin Password Rules & Disabled Submission
-  it('3. Admin password validation requires 12+ chars, different from current, and matching confirmation', () => {
+  it('3. Admin password validation requires 8+ chars, different from current, and matching confirmation', () => {
     const validateAdminPassword = (curr: string, next: string, conf: string) => {
-      const isMinLength = next.length >= 12;
+      const isMinLength = next.length >= 8;
       const isDifferent = next.length > 0 && curr.length > 0 && next !== curr;
       const isMatching = next.length > 0 && next === conf;
       return isMinLength && isDifferent && isMatching;
@@ -36,6 +36,7 @@ describe('Admin QA & Integration Verification — Phase 10.6 Tests', () => {
     assert.equal(validateAdminPassword('OldPassword123!', 'OldPassword123!', 'OldPassword123!'), false);
     assert.equal(validateAdminPassword('OldPassword123!', 'NewSecureAdminPassword2026!', 'Mismatch'), false);
     assert.equal(validateAdminPassword('OldPassword123!', 'NewSecureAdminPassword2026!', 'NewSecureAdminPassword2026!'), true);
+    assert.equal(validateAdminPassword('OldPassword123!', 'simple88', 'simple88'), true);
   });
 
   // 4. Dashboard QA: 90D Timeframe Labeling & Backend Limitation Guard

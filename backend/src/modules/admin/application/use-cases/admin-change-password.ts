@@ -17,7 +17,7 @@ export interface AdminChangePasswordResult {
 
 /**
  * Executes a secure password change for an authenticated administrator.
- * Enforces admin permissions, Argon2 password verification, minimum 12-char policy,
+ * Enforces admin permissions, Argon2 password verification, minimum 8-char policy,
  * duplicate password rejection, session revocation for other devices, and audit logging.
  */
 export class AdminChangePasswordUseCase {
@@ -62,7 +62,7 @@ export class AdminChangePasswordUseCase {
       throw unprocessable('INVALID_CREDENTIALS', 'The current password is incorrect.');
     }
 
-    // 4. Assert password policy (12 - 128 characters)
+    // 4. Assert password policy (8 - 128 characters)
     assertPasswordPolicy(input.newPassword);
 
     // 5. Reject identical password

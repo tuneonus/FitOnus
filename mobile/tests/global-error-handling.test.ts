@@ -148,7 +148,7 @@ describe('Mobile Global Error Handling & Normalization Architecture', () => {
             message: 'The request is invalid.',
             details: [
               { path: 'email', message: 'Invalid email address' },
-              { path: 'password', message: 'Password must be between 12 and 128 characters' },
+              { path: 'password', message: 'Password must be between 8 and 128 characters' },
             ],
           },
         },
@@ -160,7 +160,7 @@ describe('Mobile Global Error Handling & Normalization Architecture', () => {
     assert.equal(normalized.tone, 'error');
     assert.deepEqual(normalized.fieldErrors, {
       email: 'Invalid email address',
-      password: 'Password must be between 12 and 128 characters',
+      password: 'Password must be between 8 and 128 characters',
     });
     // First field error presented clearly
     assert.equal(normalized.userMessage, 'Invalid email address');
