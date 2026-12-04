@@ -79,7 +79,6 @@ const appSchema = databaseSchema.extend({
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   GEMINI_FALLBACK_MODEL: z.string().default('gemini-3.1-flash-lite'),
-  GEMINI_PROXY_SECRET: z.string().optional(),
   // Internal Python AI backend (ai-backend/): the only implementation of AI Coach chat generation.
   // Optional when merely loading config (db scripts); the server and container require both (see
   // `assertAiBackendConfigured`).
@@ -264,7 +263,7 @@ export type AppConfig = {
   /** Member eligibility policy (MEMBER_MIN_AGE). */
   members: { minimumAge: number };
   security: { hmacSecret: string };
-  gemini: { apiKey?: string; model: string; fallbackModel: string; proxySecret?: string };
+  gemini: { apiKey?: string; model: string; fallbackModel: string };
   /** Internal Python AI backend (serves AI Coach chat). url/serviceSecret are required to start the server. */
   aiBackend: {
     url?: string;
@@ -639,9 +638,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
       apiKey: parsed.GEMINI_API_KEY,
       model: parsed.GEMINI_MODEL,
       fallbackModel: parsed.GEMINI_FALLBACK_MODEL,
-      ...(parsed.GEMINI_PROXY_SECRET?.trim()
-        ? { proxySecret: parsed.GEMINI_PROXY_SECRET.trim() }
-        : {}),
     },
     aiBackend: {
       ...(parsed.AI_BACKEND_URL?.trim() ? { url: parsed.AI_BACKEND_URL.trim() } : {}),

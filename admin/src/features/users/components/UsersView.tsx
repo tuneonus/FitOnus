@@ -55,6 +55,10 @@ export function UsersView() {
   const [isSubmittingAction, setIsSubmittingAction] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const hasActiveFilters = Boolean(
+    search.trim() || statusFilter || onboardingFilter || roleFilter,
+  );
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
@@ -158,6 +162,7 @@ export function UsersView() {
           onSubmit={handleSearchSubmit}
           onResetFilters={handleResetFilters}
           onExportCsv={handleExportCsv}
+          hasActiveFilters={hasActiveFilters}
           totalUsersCount={meta.total || users.length}
         />
 
@@ -166,6 +171,8 @@ export function UsersView() {
           isLoading={isLoading}
           error={error}
           meta={meta}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={handleResetFilters}
           limit={limit}
           onLimitChange={(newLimit) => {
             setLimit(newLimit);

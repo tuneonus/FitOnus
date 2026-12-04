@@ -22,6 +22,7 @@ import { LoginUseCase } from './application/use-cases/login.js';
 import { RefreshSessionUseCase } from './application/use-cases/refresh-session.js';
 import { RegisterUseCase } from './application/use-cases/register.js';
 import { RequestPasswordResetUseCase } from './application/use-cases/request-password-reset.js';
+import { VerifyResetCodeUseCase } from './application/use-cases/verify-reset-code.js';
 import { ResetPasswordUseCase } from './application/use-cases/reset-password.js';
 import { SessionsUseCases } from './application/use-cases/sessions.js';
 import { resolvePasswordResetSettings, type PasswordResetSettings } from './domain/password-reset.js';
@@ -165,6 +166,14 @@ export function createAuthModule(deps: {
               clock,
               settings: passwordReset.settings,
               onFailure: passwordReset.options.onFailure,
+            }),
+            verify: new VerifyResetCodeUseCase({
+              accounts: deps.accounts,
+              tokens: resetTokens,
+              keyedHasher: deps.keyedHasher,
+              uow: deps.uow,
+              clock,
+              settings: passwordReset.settings,
             }),
             reset: new ResetPasswordUseCase({
               accounts: deps.accounts,

@@ -1,6 +1,6 @@
 import { AuthService } from './auth-service';
 import { AuthRepository } from '../api/auth-repository';
-import { isValidEmail, isValidOtp } from '../utils/validation';
+import { isValidEmail, isValidOtp, PASSWORD_MIN_LENGTH } from '../utils/validation';
 
 /**
  * Auth service bridge connecting UI screens to the production AuthService / backend API.
@@ -63,6 +63,29 @@ export const authService = {
     }
   },
 
+  async verifyResetCode(params: {
+    email: string;
+    otp: string;
+  }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const email = (params?.email || '').trim().toLowerCase();
+    const otp = (params?.otp || '').trim();
+    if (!isValidEmail(email)) return { ok: false, error: 'Enter the email you signed up with.' };
+    if (!isValidOtp(otp)) return { ok: false, error: 'Enter the 6-digit code from your email.' };
+    try {
+      await AuthRepository.verifyResetCode({ email, otp });
+      return { ok: true };
+    } catch (error: any) {
+      return {
+        ok: false,
+        error:
+          error?.response?.data?.error?.message ||
+          error?.response?.data?.message ||
+          error?.message ||
+          'That code is invalid or has expired.',
+      };
+    }
+  },
+
   async resetPassword(params: {
     email: string;
     otp: string;
@@ -78,8 +101,8 @@ export const authService = {
       if (!isValidOtp(otp)) {
         return { ok: false, error: 'Enter the 6-digit code from your email.' };
       }
-      if (newPassword.length < 12) {
-        return { ok: false, error: 'Password must be at least 12 characters.' };
+      if (newPassword.length < PASSWORD_MIN_LENGTH) {
+        return { ok: false, error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters.` };
       }
       const res = await AuthRepository.resetPassword({ email, otp, newPassword });
       return { ok: true, message: res?.message };

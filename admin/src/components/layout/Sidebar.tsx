@@ -20,6 +20,7 @@ import {
 import { useAuth } from '@/features/auth';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { BRAND } from '@/lib/brand';
+import { getInitials } from '@/lib/initials';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -61,21 +62,22 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     return pathname.startsWith(path);
   };
 
-  // Close the mobile drawer with Escape.
+  // While the mobile drawer is open: close it with Escape and stop the page behind it scrolling.
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose?.();
     };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [isOpen, onClose]);
 
-  const initials = user?.displayName
-    ? user.displayName.slice(0, 2).toUpperCase()
-    : user?.email
-      ? user.email.slice(0, 2).toUpperCase()
-      : 'AD';
+  const initials = getInitials(user?.displayName, user?.email);
 
   return (
     <>
@@ -90,8 +92,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       <aside
         aria-label="Primary navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-ink-800 bg-ink-900 transition-transform duration-200 ease-out lg:translate-x-0 ${
-          isOpen ? 'translate-x-0 shadow-pop' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-ink-800 bg-ink-900 transition-[transform,visibility] duration-200 ease-out lg:translate-x-0 ${
+          isOpen ? 'translate-x-0 shadow-pop' : '-translate-x-full max-lg:invisible'
         }`}
       >
         {/* Brand */}

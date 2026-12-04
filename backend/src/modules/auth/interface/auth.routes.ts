@@ -9,6 +9,7 @@ import {
   refreshRequest,
   registerRequest,
   resetPasswordRequest,
+  verifyResetCodeRequest,
   revocationSchema,
   sessionIdRequest,
   sessionListSchema,
@@ -173,6 +174,26 @@ export function createAuthRoutes(
         },
         errorStatuses: [400, 429, 503],
         handler: controller.forgotPassword,
+      }),
+      defineRoute({
+        method: 'post',
+        path: '/verify-reset-code',
+        summary: 'Check the e-mailed 6-digit reset code without using it',
+        description:
+          'Lets the app confirm the code before asking for a new password. The code is not consumed; /reset-password verifies it again. ' +
+          'Wrong guesses count toward the same 5-guess limit, and every unusable code gets the same 400.',
+        tags,
+        access: { kind: 'public' },
+        middleware: [limiters.sensitive],
+        request: verifyResetCodeRequest,
+        response: {
+          status: 200,
+          description: 'Code is valid',
+          message: 'Code verified',
+          schema: messageResponseSchema,
+        },
+        errorStatuses: [400, 429, 503],
+        handler: controller.verifyResetCode,
       }),
       defineRoute({
         method: 'post',

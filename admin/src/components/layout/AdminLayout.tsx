@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
@@ -29,6 +29,11 @@ export function AdminLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, isLoading } = useAuth();
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+
+  // Give every admin page its own tab title so several open tabs can be told apart.
+  useEffect(() => {
+    document.title = `${title} · ${BRAND.productName} Admin`;
+  }, [title]);
 
   if (isLoading) {
     return (

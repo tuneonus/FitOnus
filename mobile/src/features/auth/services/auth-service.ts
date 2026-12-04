@@ -59,7 +59,7 @@ export function extractApiErrorMessage(error: any, fallback: string): string {
     if (Array.isArray(details) && details.length > 0) {
       const messages = details.map((d: any) => {
         if (d.path === 'password') {
-          return 'Password must be between 12 and 128 characters.';
+          return 'Password must be between 8 and 128 characters.';
         }
         if (d.path === 'email') {
           return 'Please enter a valid email address.';
@@ -78,7 +78,7 @@ export function extractApiErrorMessage(error: any, fallback: string): string {
       return message || 'Invalid email or password. Please try again.';
     }
     if (code === 'PASSWORD_POLICY_VIOLATION') {
-      return message || 'Password must be between 12 and 128 characters.';
+      return message || 'Password must be between 8 and 128 characters.';
     }
     if (code === 'REGISTRATION_DISABLED') {
       return 'Registration is currently disabled.';

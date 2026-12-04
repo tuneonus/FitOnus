@@ -6,12 +6,13 @@ The admin application uses Next.js App Router and TypeScript. Its package manife
 | --- | --- |
 | `app/` | Routes, root layout, global styles, and application error boundary |
 | `src/features/` | Feature-specific views, hooks, API calls, and types |
-| `src/components/` | Shared layout, controls, and design components |
+| `src/components/` | Shared layout, controls, and design components (`PasswordField` for password inputs, `TableSkeleton` for table loading states, `Modal` with entrance motion that honours reduced-motion) |
 | `src/features/auth/` | Login, account settings, and authentication context |
 | `src/features/media/` | Shared image upload field, thumbnail and file rules (used by notifications and exercises) |
 | `src/lib/api-client.ts` | Backend URL, bearer token header, timeout, and response handling |
 | `src/lib/token-storage.ts` | Browser token persistence adapter |
 | `src/lib/error-normalizer.ts` | User-facing API error messages |
+| `src/lib/initials.ts` | Avatar initials used by every person row, menu and modal; do not slice names inline |
 | `src/context/ToastContext.tsx` | Shared toast notifications |
 | `tests/` | Admin behavior and backend contract checks |
 

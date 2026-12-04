@@ -8,7 +8,7 @@ from google import genai
 from onusfit_ai.shared.config.config import Settings, get_settings
 from onusfit_ai.shared.langsmith.llm import TracedTextGenerator, trace_gemini_sdk
 from onusfit_ai.shared.langsmith.runtime import current_parent_run, get_langsmith_runtime
-from onusfit_ai.shared.llm.gemini import GeminiClient, build_genai_client, get_coach_tools
+from onusfit_ai.shared.llm.gemini import GeminiClient, get_coach_tools
 from onusfit_ai.shared.llm.ports import EmbeddingsGenerator, TextGenerator
 
 __all__ = ["get_llm", "get_embeddings_generator", "get_coach_tools"]
@@ -22,7 +22,7 @@ _shared_lock = threading.Lock()
 
 def _shared_client(settings: Settings) -> GeminiClient:
     traced = get_langsmith_runtime() is not None
-    key = (settings.gemini_api_key, settings.gemini_proxy_secret, traced)
+    key = (settings.gemini_api_key, traced)
     with _shared_lock:
         if key not in _shared:
             _shared.clear()
@@ -31,16 +31,10 @@ def _shared_client(settings: Settings) -> GeminiClient:
                 # The same SDK client GeminiClient would create lazily, wrapped so that every real
                 # Gemini call becomes a LangSmith run. Without a key nothing is injected, so the
                 # client still fails fast with PROVIDER_NOT_CONFIGURED exactly as before.
-                sdk = trace_gemini_sdk(
-                    build_genai_client(
-                        settings.gemini_api_key,
-                        proxy_secret=settings.gemini_proxy_secret,
-                    )
-                )
+                sdk = trace_gemini_sdk(genai.Client(api_key=settings.gemini_api_key))
             _shared[key] = GeminiClient(
                 settings.gemini_api_key,
                 attempt_timeout_s=settings.gemini_attempt_timeout_s,
-                proxy_secret=settings.gemini_proxy_secret,
                 sdk_client=sdk,
             )
         return _shared[key]

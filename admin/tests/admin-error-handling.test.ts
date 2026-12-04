@@ -65,13 +65,13 @@ describe('Admin Global Error Normalization & Handling', () => {
   it('7. preserves structured validation details and field errors', () => {
     const validationError = new ApiError('The request is invalid.', 400, 'VALIDATION_FAILED', [
       { location: 'body', path: 'email', message: 'Email already exists' },
-      { location: 'body', path: 'password', message: 'Password must be at least 12 characters' },
+      { location: 'body', path: 'password', message: 'Password must be at least 8 characters' },
     ]);
     const norm = normalizeAdminApiError(validationError);
     assert.equal(norm.status, 400);
     assert.notEqual(norm.fieldErrors, undefined);
     assert.equal(norm.fieldErrors?.email, 'Email already exists');
-    assert.equal(norm.fieldErrors?.password, 'Password must be at least 12 characters');
+    assert.equal(norm.fieldErrors?.password, 'Password must be at least 8 characters');
     assert.match(norm.userMessage, /Email already exists/);
   });
 

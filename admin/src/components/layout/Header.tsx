@@ -8,6 +8,7 @@ import { useAuth, AdminAccountSettingsModal } from '@/features/auth';
 import { SystemHealthIndicator } from './SystemHealthIndicator';
 import { NAVIGATION_GROUPS } from './Sidebar';
 import { BRAND } from '@/lib/brand';
+import { getInitials } from '@/lib/initials';
 
 interface HeaderProps {
   title: string;
@@ -30,11 +31,7 @@ export function Header({ title, onOpenSidebar }: HeaderProps) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const crumb = useBreadcrumb(title);
 
-  const initials = user?.displayName
-    ? user.displayName.slice(0, 2).toUpperCase()
-    : user?.email
-      ? user.email.slice(0, 2).toUpperCase()
-      : 'AD';
+  const initials = getInitials(user?.displayName, user?.email);
 
   return (
     <>

@@ -35,12 +35,13 @@ describe('HmacKeyedHasher', () => {
 
 describe('password policy and random tokens', () => {
   it('enforces length, not composition', () => {
-    expect(() => assertPasswordPolicy('short')).toThrow(
+    expect(() => assertPasswordPolicy('1234567')).toThrow(
       expect.objectContaining({ code: 'PASSWORD_POLICY_VIOLATION' }),
     );
     expect(() => assertPasswordPolicy(' '.repeat(20))).toThrow();
     expect(() => assertPasswordPolicy('x'.repeat(129))).toThrow();
-    expect(() => assertPasswordPolicy('all lowercase words are fine')).not.toThrow();
+    expect(() => assertPasswordPolicy('12345678')).not.toThrow();
+    expect(() => assertPasswordPolicy('lowercase')).not.toThrow();
   });
 
   it('generates 256-bit url-safe tokens', () => {

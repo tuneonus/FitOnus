@@ -56,8 +56,10 @@ describe('password reset: 6-digit OTP (mobile)', () => {
 
   describe('resetPasswordSchema', () => {
     const base = { email: 'user@example.com', otp: '123456', newPassword: PASSWORD };
-    it('accepts email + 6-digit OTP + strong password', () => {
+    it('accepts email + 6-digit OTP + 8+ character password (without complexity rules)', () => {
       assert.equal(resetPasswordSchema.safeParse(base).success, true);
+      assert.equal(resetPasswordSchema.safeParse({ ...base, newPassword: 'simple88' }).success, true);
+      assert.equal(resetPasswordSchema.safeParse({ ...base, newPassword: 'abcdefgh' }).success, true);
     });
     it('rejects a missing email, a bad OTP and a short password', () => {
       assert.equal(resetPasswordSchema.safeParse({ ...base, email: '' }).success, false);

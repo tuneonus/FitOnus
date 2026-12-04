@@ -253,11 +253,11 @@ export function normalizeMobileApiError(
 
   if (code === 'PASSWORD_POLICY_VIOLATION') {
     return {
-      userMessage: rawMessage || 'Password must be between 12 and 128 characters.',
+      userMessage: rawMessage || 'Password must be between 8 and 128 characters.',
       status: status || 400,
       code,
       tone: 'error',
-      fieldErrors: { password: rawMessage || 'Password must be between 12 and 128 characters.' },
+      fieldErrors: { password: rawMessage || 'Password must be between 8 and 128 characters.' },
       isNetworkError: false,
       isTimeout: false,
       isRateLimit: false,

@@ -69,7 +69,6 @@ export interface CreateAppSettingsModuleOptions {
   encryptionKey: string;
   fallbackApiKey?: string;
   fallbackModel?: string;
-  geminiProxySecret?: string;
   /** Shared AI burst counters (Redis) when configured; the in-process store otherwise. */
   aiRateLimitStore?: AiRateLimitStore;
   /** Subscription AI allowances (the subscriptions module). Omitted: only the daily limits apply. */
@@ -118,7 +117,6 @@ export function createAppSettingsModule(options: CreateAppSettingsModuleOptions)
     encryptionKey: options.encryptionKey,
     fallbackApiKey: options.fallbackApiKey,
     fallbackModel: options.fallbackModel,
-    proxySecret: options.geminiProxySecret,
   });
 
   const rollbackGeminiKey = new RollbackGeminiKeyUseCase({

@@ -29,6 +29,16 @@ export const forgotPasswordRequest = {
   body: z.strictObject({ email }),
 };
 
+export const verifyResetCodeRequest = {
+  body: z.strictObject({
+    email,
+    otp: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'The code must be exactly 6 digits'),
+  }),
+};
+
 export const resetPasswordRequest = {
   body: z.strictObject({
     email,

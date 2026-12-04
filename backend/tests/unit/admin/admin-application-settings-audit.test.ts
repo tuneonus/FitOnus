@@ -380,11 +380,11 @@ describe('FitOnus Admin Application Settings Audit & Security Verification', () 
   });
 
   // 5. Input Validation Verification
-  it('5. rejects short password (<12 chars) with 400 validation error', async () => {
+  it('5. rejects short password (<8 chars) with 400 validation error', async () => {
     const app = createTestServer({ actorRole: 'admin' });
     const res = await request(app).post('/api/v1/admin/auth/change-password').send({
       currentPassword: initialPassword,
-      newPassword: 'TooShort1!',
+      newPassword: 'Short1!',
     });
 
     expect(res.status).toBe(400);
