@@ -63,6 +63,29 @@ export const authService = {
     }
   },
 
+  async verifyResetCode(params: {
+    email: string;
+    otp: string;
+  }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const email = (params?.email || '').trim().toLowerCase();
+    const otp = (params?.otp || '').trim();
+    if (!isValidEmail(email)) return { ok: false, error: 'Enter the email you signed up with.' };
+    if (!isValidOtp(otp)) return { ok: false, error: 'Enter the 6-digit code from your email.' };
+    try {
+      await AuthRepository.verifyResetCode({ email, otp });
+      return { ok: true };
+    } catch (error: any) {
+      return {
+        ok: false,
+        error:
+          error?.response?.data?.error?.message ||
+          error?.response?.data?.message ||
+          error?.message ||
+          'That code is invalid or has expired.',
+      };
+    }
+  },
+
   async resetPassword(params: {
     email: string;
     otp: string;

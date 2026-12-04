@@ -10,6 +10,7 @@ import type { LoginUseCase } from '../application/use-cases/login.js';
 import type { RefreshSessionUseCase } from '../application/use-cases/refresh-session.js';
 import type { RegisterUseCase } from '../application/use-cases/register.js';
 import type { RequestPasswordResetUseCase } from '../application/use-cases/request-password-reset.js';
+import type { VerifyResetCodeUseCase } from '../application/use-cases/verify-reset-code.js';
 import type { ResetPasswordUseCase } from '../application/use-cases/reset-password.js';
 import type { SessionsUseCases, SessionView } from '../application/use-cases/sessions.js';
 import {
@@ -19,6 +20,7 @@ import {
   refreshRequest,
   registerRequest,
   resetPasswordRequest,
+  verifyResetCodeRequest,
   sessionIdRequest,
   type tokensSchema,
 } from './auth.schemas.js';
@@ -30,7 +32,7 @@ export interface AuthUseCases {
   sessions: SessionsUseCases;
   changePassword: ChangePasswordUseCase;
   /** Absent until a PasswordResetNotifier is configured; the two endpoints then answer 503 for everyone. */
-  passwordReset?: { request: RequestPasswordResetUseCase; reset: ResetPasswordUseCase };
+  passwordReset?: { request: RequestPasswordResetUseCase; reset: ResetPasswordUseCase; verify: VerifyResetCodeUseCase };
 }
 
 type TokensView = z.output<typeof tokensSchema>;
@@ -111,6 +113,20 @@ export function createAuthController(useCases: AuthUseCases) {
       }
       await passwordReset.request.execute(body, clientMeta(req));
       return { data: { message: FORGOT_PASSWORD_MESSAGE }, headers: NO_STORE };
+    },
+
+    verifyResetCode: async (req: Request): Promise<RouteResult<{ message: string }>> => {
+      const { body } = getValidated(req, verifyResetCodeRequest);
+      const { passwordReset } = useCases;
+      if (!passwordReset) {
+        throw new AppError(
+          'unavailable',
+          'SERVICE_UNAVAILABLE',
+          'Password reset service is currently unavailable. Please contact support.',
+        );
+      }
+      await passwordReset.verify.execute(body);
+      return { data: { message: 'Code verified.' }, headers: NO_STORE };
     },
 
     resetPassword: async (req: Request): Promise<RouteResult<{ message: string }>> => {

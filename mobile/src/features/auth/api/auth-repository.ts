@@ -191,6 +191,11 @@ export const AuthRepository = {
     return response.data.data;
   },
 
+  verifyResetCode: async (data: { email: string; otp: string }): Promise<{ message: string }> => {
+    const response = await apiClient.post<ApiResponse<{ message: string }>>('/auth/verify-reset-code', data);
+    return response.data.data;
+  },
+
   resetPassword: async (data: ResetPasswordRequest): Promise<{ message: string }> => {
     const response = await apiClient.post<ApiResponse<{ message: string }>>('/auth/reset-password', data);
     return response.data.data;
