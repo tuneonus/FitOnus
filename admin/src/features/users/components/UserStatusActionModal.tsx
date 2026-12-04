@@ -5,6 +5,7 @@ import { Loader2, AlertTriangle } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import type { AdminUserListItem } from '../types';
 import { BRAND } from '@/lib/brand';
+import { getInitials } from '@/lib/initials';
 
 interface UserStatusActionModalProps {
   targetUser: AdminUserListItem | null;
@@ -83,7 +84,7 @@ export function UserStatusActionModal({
 
         <div className="card-inset flex items-center gap-3 p-3">
           <span className="avatar h-9 w-9 text-xs">
-            {targetUser.displayName ? targetUser.displayName.slice(0, 2).toUpperCase() : 'US'}
+            {getInitials(targetUser.displayName, targetUser.email, 'US')}
           </span>
           <div className="min-w-0">
             <p className="truncate text-[13px] font-medium text-white">{targetUser.displayName}</p>

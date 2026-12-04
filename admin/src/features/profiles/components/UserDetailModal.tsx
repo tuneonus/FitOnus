@@ -5,6 +5,7 @@ import { Dumbbell, Activity, Flame, Scale, Target } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { getInitials } from '@/lib/initials';
 import { profilesApi } from '../api';
 import type { AdminUserDetail, AdminUserActivity } from '../types';
 
@@ -106,9 +107,7 @@ export function UserDetailModal({
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <span className="avatar h-12 w-12 rounded-xl text-sm text-brand-300">
-                {userDetail.user.displayName
-                  ? userDetail.user.displayName.slice(0, 2).toUpperCase()
-                  : 'US'}
+                {getInitials(userDetail.user.displayName, userDetail.user.email, 'US')}
               </span>
               <div className="min-w-0">
                 <h3 className="truncate text-base font-semibold text-white">

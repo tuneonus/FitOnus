@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Panel } from '@/components/ui/Panel';
 import { UserDetailModal, useUserDetail } from '@/features/profiles';
 import { BRAND } from '@/lib/brand';
+import { getInitials } from '@/lib/initials';
 import type { RecentUserItem } from '../types';
 import { formatRelativeDay } from '../utils/chart-metrics';
 
@@ -21,11 +22,6 @@ function formatFullDate(isoDate: string): string {
     day: 'numeric',
     year: 'numeric',
   });
-}
-
-function initialsFor(displayName: string, email: string): string {
-  const source = displayName?.trim() || email?.trim() || 'US';
-  return source.slice(0, 2).toUpperCase();
 }
 
 export function RecentUsersTable({ users }: RecentUsersTableProps) {
@@ -96,7 +92,7 @@ export function RecentUsersTable({ users }: RecentUsersTableProps) {
                                 u.role === 'admin' ? 'border-purple-500/30 bg-purple-500/10 text-purple-300' : ''
                               }`}
                             >
-                              {initialsFor(u.displayName, u.email)}
+                              {getInitials(u.displayName, u.email, 'US')}
                             </span>
                             <div className="min-w-0">
                               <p className="truncate font-medium text-white transition-colors group-hover:text-brand-300">
@@ -168,7 +164,7 @@ export function RecentUsersTable({ users }: RecentUsersTableProps) {
                         className="flex min-w-0 items-center gap-3 text-left"
                       >
                         <span className="avatar h-9 w-9 text-xs">
-                          {initialsFor(u.displayName, u.email)}
+                          {getInitials(u.displayName, u.email, 'US')}
                         </span>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-white">{u.displayName}</p>

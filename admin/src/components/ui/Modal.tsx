@@ -43,8 +43,10 @@ export function Modal({
     document.body.style.overflow = 'hidden';
 
     const dialog = dialogRef.current;
+    // Skip read-only and aria-hidden inputs (e.g. the hidden username field that password
+    // managers need) so focus lands on a field the user can actually type in.
     const firstField = dialog?.querySelector<HTMLElement>(
-      'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])',
+      'input:not([disabled]):not([type="hidden"]):not([readonly]):not([aria-hidden="true"]), select:not([disabled]), textarea:not([disabled])',
     );
     (firstField ?? dialog)?.focus({ preventScroll: true });
 
@@ -92,7 +94,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-black/65 backdrop-blur-[2px]"
+        className="animate-fade-in fixed inset-0 bg-black/65 backdrop-blur-[2px]"
         onClick={onClose}
       />
 
@@ -103,7 +105,7 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-ink-800 bg-ink-900 shadow-pop outline-none sm:max-h-[88vh] sm:rounded-xl ${maxWidthClasses[maxWidth]}`}
+        className={`animate-dialog-in relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-ink-800 bg-ink-900 shadow-pop outline-none sm:max-h-[88vh] sm:rounded-xl ${maxWidthClasses[maxWidth]}`}
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-ink-800 px-5 py-4 sm:px-6">
           <div className="min-w-0">

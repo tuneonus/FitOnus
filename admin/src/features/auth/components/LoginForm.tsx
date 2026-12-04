@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ShieldAlert, Lock, Mail, ArrowRight, Loader2, Users, Dumbbell, Utensils, Trophy, Sliders } from 'lucide-react';
 import { BrandMark } from '@/components/ui/BrandMark';
+import { PasswordField } from '@/components/ui/PasswordField';
 import { useAuth } from '../hooks/useAuth';
 import { ApiError } from '@/lib/api-client';
 import { BRAND } from '@/lib/brand';
@@ -133,24 +134,16 @@ export function LoginForm() {
               </div>
             </div>
 
-            <div>
-              <label htmlFor="login-password" className="field-label">
-                Password
-              </label>
-              <div className="relative">
-                <Lock aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" />
-                <input
-                  id="login-password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="input h-10 pl-9"
-                />
-              </div>
-            </div>
+            <PasswordField
+              label="Password"
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+              placeholder="••••••••••••"
+              icon={<Lock />}
+              required
+              large
+            />
 
             <button
               type="submit"

@@ -1,12 +1,13 @@
 'use client';
 
 import React from 'react';
-import { Users, Eye, UserCheck, UserX } from 'lucide-react';
+import { Users, Eye, UserCheck, UserX, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { TablePagination } from '@/components/ui/TablePagination';
+import { getInitials } from '@/lib/initials';
 import type { AdminUserListItem } from '../types';
 import type { PaginationMeta } from '@/types';
 
@@ -15,6 +16,9 @@ interface UsersTableProps {
   isLoading: boolean;
   error: string | null;
   meta: PaginationMeta;
+  /** True when a search or filter is applied, which changes what an empty result means. */
+  hasActiveFilters: boolean;
+  onResetFilters: () => void;
   limit: number;
   onLimitChange: (limit: number) => void;
   onPageChange: (page: number) => void;
@@ -22,11 +26,15 @@ interface UsersTableProps {
   onOpenActionModal: (user: AdminUserListItem, type: 'suspend' | 'reactivate') => void;
 }
 
+const USER_TABLE_HEADERS = ['User', 'Role', 'Status', 'Onboarding', 'Registered', 'Actions'];
+
 export function UsersTable({
   users,
   isLoading,
   error,
   meta,
+  hasActiveFilters,
+  onResetFilters,
   limit,
   onLimitChange,
   onPageChange,
@@ -36,9 +44,13 @@ export function UsersTable({
   return (
     <div className="table-shell">
       {isLoading ? (
-        <div className="flex h-80 items-center justify-center">
-          <LoadingSpinner size="lg" label="Loading users…" />
-        </div>
+        <TableSkeleton
+          headers={USER_TABLE_HEADERS}
+          minWidthClass="min-w-[860px]"
+          leadingAvatar
+          trailingActions
+          label="Loading users…"
+        />
       ) : error ? (
         <div className="p-4 sm:p-6">
           <ErrorState title="Couldn't load users" message={error} compact />
@@ -47,8 +59,20 @@ export function UsersTable({
         <EmptyState
           bare
           icon={<Users />}
-          title="No users match your criteria"
-          description="Try adjusting your search query or filter settings to locate member accounts."
+          title={hasActiveFilters ? 'No users match your criteria' : 'No users yet'}
+          description={
+            hasActiveFilters
+              ? 'Try a different search or loosen the filters to find member accounts.'
+              : 'Member accounts appear here as people sign up.'
+          }
+          action={
+            hasActiveFilters ? (
+              <button type="button" onClick={onResetFilters} className="btn btn-secondary">
+                <RotateCcw className="h-3.5 w-3.5" />
+                Clear filters
+              </button>
+            ) : undefined
+          }
         />
       ) : (
         <div className="table-scroll">
@@ -69,7 +93,7 @@ export function UsersTable({
                   <td className="pl-5">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="avatar h-9 w-9 text-xs">
-                        {u.displayName ? u.displayName.slice(0, 2).toUpperCase() : 'US'}
+                        {getInitials(u.displayName, u.email, 'US')}
                       </span>
                       <div className="min-w-0">
                         <button

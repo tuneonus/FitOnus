@@ -15,6 +15,7 @@ interface UsersFilterBarProps {
   onSubmit: (e: React.FormEvent) => void;
   onResetFilters: () => void;
   onExportCsv: () => void;
+  hasActiveFilters: boolean;
   totalUsersCount: number;
 }
 
@@ -30,12 +31,9 @@ export function UsersFilterBar({
   onSubmit,
   onResetFilters,
   onExportCsv,
+  hasActiveFilters,
   totalUsersCount,
 }: UsersFilterBarProps) {
-  const hasActiveFilters = Boolean(
-    search.trim() || statusFilter || onboardingFilter || roleFilter,
-  );
-
   return (
     <form onSubmit={onSubmit} role="search" aria-label="Filter users" className="toolbar">
       <div className="relative min-w-0 flex-1">
